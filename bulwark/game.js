@@ -21,6 +21,12 @@ function vnoise(x, seed) {
   return a + (b - a) * s;
 }
 
+// the browser's storage may be missing or blocked (private mode, embedded viewers): carry on without it
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* not saved */ } },
+};
+
 // ---------------------------------------------------------------- the field
 // Everything that plays sits on the plane z = 0. Units: the field is 22 wide.
 const FW = 22, HALF = FW / 2;
@@ -577,7 +583,7 @@ const bombHaloGeo = new THREE.SphereGeometry(0.3, 8, 6);
 const bombHaloMat = additive(0xff4a20, 0.4);
 
 // ---------------------------------------------------------------- audio (synthesized)
-let actx = null, master = null, noiseBuf = null, muted = localStorage.getItem('bulwark.mute') === '1';
+let actx = null, master = null, noiseBuf = null, muted = store.get('bulwark.mute') === '1';
 function initAudio() {
   if (actx) { if (actx.state === 'suspended' && !G.paused && !document.hidden) actx.resume(); return; }
   try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
@@ -620,7 +626,7 @@ const sfx = {
   start: () => { [0, 0.09, 0.18].forEach((w, i) => tone('triangle', [392, 523, 659][i], [392, 523, 659][i], 0.16, 0.08, w)); },
 };
 function setMuted(m) {
-  muted = m; localStorage.setItem('bulwark.mute', m ? '1' : '0');
+  muted = m; store.set('bulwark.mute', m ? '1' : '0');
   if (master) master.gain.value = m ? 0 : 0.55;
   $('mute').style.opacity = m ? 0.4 : 1;
 }
@@ -628,7 +634,7 @@ function setMuted(m) {
 // ---------------------------------------------------------------- game state
 const G = {
   state: 'title', paused: false, t: 0, score: 0, wave: 1, lives: 3,
-  best: +(localStorage.getItem('bulwark.best') || 0),
+  best: +(store.get('bulwark.best') || 0),
   stateT: 0, invuln: 0, fireCD: 0, bombT: 2, shake: 0, stepN: 0,
 };
 const ship = { x: 0, tx: 0, vx: 0, alive: true, group: buildShip() };
@@ -693,7 +699,7 @@ function drawLives() {
 function gameOver() {
   G.state = 'over'; G.stateT = 0;
   const score = G.score, isBest = score > G.best;
-  if (isBest) { G.best = score; localStorage.setItem('bulwark.best', String(score)); }
+  if (isBest) { G.best = score; store.set('bulwark.best', String(score)); }
   $('finalscore').textContent = score.toLocaleString();
   $('newbest').classList.toggle('hidden', !isBest);
   $('overinfo').textContent = `WAVE ${G.wave} · BEST ${G.best.toLocaleString()}`;
