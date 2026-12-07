@@ -6,7 +6,7 @@ One-thumb arcade games for phones held upright, made alongside Interrobang. This
 |---|---|---|---|
 | **HIVEFALL** | `hivefall/` | interrobang-game.com/hivefall/ | A hack and slash up and down the girders of a city spire. Canvas 2D, no libraries. |
 | **RIFTWING** | `riftwing/` | interrobang-game.com/riftwing/ | A 3D side-scroller: fly over alien mountains and through caves, shoot saucers, bomb missile silos, and grab power-ups. Uses three.js. |
-| **BULWARK** | `bulwark/` | not published yet | A 3D shooter: forty aliens march and descend; shoot them down from behind crumbling shields. Uses three.js. |
+| **BULWARK** | `bulwark/` | interrobang-game.com/bulwark/ | A 3D shooter: forty aliens march and descend; shoot them down from behind crumbling shields. Uses three.js. |
 
 Each game's own README has its controls and details.
 
@@ -17,10 +17,10 @@ The games are plain web pages: serve the repo with `python3 -m http.server` and 
 The site's copies live in the same folders of dezboi/interrobang-site. After a change here, copy the game's folder across and open a pull request there:
 
 ```
-tools/publish.sh ../interrobang-site        # copies hivefall/ and riftwing/ into the site checkout
+tools/publish.sh ../interrobang-site        # copies hivefall/, riftwing/ and bulwark/ into the site checkout
 ```
 
-The landing page's buttons (‽ HIVEFALL, ‽ RIFTWING) link to those folders, so they don't change.
+The landing page's buttons (‽ HIVEFALL, ‽ RIFTWING, ‽ BULWARK) link to those folders, so they don't change.
 
 ## History
 Until 2026-12-07 the games were made directly in dezboi/interrobang-site; their earlier history is there.
