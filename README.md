@@ -7,7 +7,7 @@ One-thumb arcade games for phones held upright, made alongside Interrobang. This
 | **HIVEFALL** | `hivefall/` | interrobang-game.com/hivefall/ | A hack and slash up and down the girders of a city spire. Canvas 2D, no libraries. |
 | **RIFTWING** | `riftwing/` | interrobang-game.com/riftwing/ | A 3D side-scroller: fly over alien mountains and through caves, shoot saucers, bomb missile silos, and grab power-ups. Uses three.js. |
 | **BULWARK** | `bulwark/` | interrobang-game.com/bulwark/ | A 3D shooter: forty aliens march and descend; shoot them down from behind crumbling shields. Uses three.js. |
-| **OVERCLOCK** | `overclock/` | interrobang-game.com/overclock/ (not yet published) | A 3D shooter: clear a room of plodding robots without touching the live walls, then get out before the clock runs down and the Master Robot comes through the walls. Uses three.js. |
+| **OVERCLOCK** | `overclock/` | interrobang-game.com/overclock/ | A 3D shooter: clear a room of plodding robots without touching the live walls, then get out before the clock runs down and the Master Robot comes through the walls. Uses three.js. |
 
 Each game's own README has its controls and details.
 
@@ -21,7 +21,7 @@ The site's copies live in the same folders of dezboi/interrobang-site. After a c
 tools/publish.sh ../interrobang-site        # copies hivefall/, riftwing/, bulwark/ and overclock/ into the site checkout
 ```
 
-The landing page's buttons (‽ HIVEFALL, ‽ RIFTWING, ‽ BULWARK) link to those folders, so they don't change. OVERCLOCK needs its own ‽ OVERCLOCK button added to the landing page the first time it's published.
+The landing page's buttons (‽ HIVEFALL, ‽ RIFTWING, ‽ BULWARK, ‽ OVERCLOCK) link to those folders, so they don't change.
 
 ## History
 Until 2026-12-07 the games were made directly in dezboi/interrobang-site; their earlier history is there.
