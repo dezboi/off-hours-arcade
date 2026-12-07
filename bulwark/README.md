@@ -1,4 +1,4 @@
-# BULWARK (working title)
+# BULWARK
 
 A one-thumb 3D arcade shooter for phones held upright. Forty aliens, ten across and four deep, march from side to side and step lower every time they reach an edge, dropping bombs. Shoot them all down from your cannon at the bottom. Four shields give you cover, but they crumble under the bombs, and your own shots can't get through them either, so you have to come out into the open to fire.
 

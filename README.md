@@ -6,7 +6,7 @@ One-thumb arcade games for phones held upright, made alongside Interrobang. This
 |---|---|---|---|
 | **HIVEFALL** | `hivefall/` | interrobang-game.com/hivefall/ | A hack and slash up and down the girders of a city spire. Canvas 2D, no libraries. |
 | **RIFTWING** | `riftwing/` | interrobang-game.com/riftwing/ | A 3D side-scroller: fly over alien mountains and through caves, shoot saucers, bomb missile silos, and grab power-ups. Uses three.js. |
-| **BULWARK** (working title) | `bulwark/` | not published yet | A 3D shooter: forty aliens march and descend; shoot them down from behind crumbling shields. Uses three.js. |
+| **BULWARK** | `bulwark/` | not published yet | A 3D shooter: forty aliens march and descend; shoot them down from behind crumbling shields. Uses three.js. |
 
 Each game's own README has its controls and details.
 
