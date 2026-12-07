@@ -1,0 +1,25 @@
+# Off-Hours Arcade
+
+One-thumb arcade games for phones held upright, made alongside Interrobang. This repo is where the games are worked on. They're played on the Interrobang website (interrobang-game.com), which carries a published copy of each.
+
+| Game | Folder | On the site | What it is |
+|---|---|---|---|
+| **HIVEFALL** | `hivefall/` | interrobang-game.com/hivefall/ | A hack and slash up and down the girders of a city spire. Canvas 2D, no libraries. |
+| **RIFTWING** | `riftwing/` | interrobang-game.com/riftwing/ | A 3D side-scroller: fly over alien mountains and through caves, shoot saucers, bomb missile silos, and grab power-ups. Uses three.js. |
+
+Each game's own README has its controls and details.
+
+## Playing locally
+The games are plain web pages: serve the repo with `python3 -m http.server` and open `/hivefall/` or `/riftwing/`. RIFTWING is an ES module, so it needs to be served this way rather than opened as a file.
+
+## Publishing to the site
+The site's copies live in the same folders of dezboi/interrobang-site. After a change here, copy the game's folder across and open a pull request there:
+
+```
+tools/publish.sh ../interrobang-site        # copies hivefall/ and riftwing/ into the site checkout
+```
+
+The landing page's buttons (‽ HIVEFALL, ‽ RIFTWING) link to those folders, so they don't change.
+
+## History
+Until 2026-12-07 the games were made directly in dezboi/interrobang-site; their earlier history is there.
