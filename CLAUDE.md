@@ -1,7 +1,7 @@
 # Working on Off-Hours Arcade
 
 - The user directs the design and is not a programmer. Claude writes all code and explains it in plain terms.
-- This repo holds HIVEFALL and RIFTWING (the user's decision, 2026-12-07). Work on them happens here. dezboi/interrobang-site carries a published copy of each folder; publish with `tools/publish.sh <site checkout>` and a pull request on the site.
+- This repo holds HIVEFALL and RIFTWING (the user's decision, 2026-12-07). BULWARK was made here and added to the site the same day. Work on them happens here. dezboi/interrobang-site carries a published copy of each folder; publish with `tools/publish.sh <site checkout>` and a pull request on the site.
 - The games are plain static web pages for phones held upright, played with one thumb, and should also work with a keyboard on a computer. No build step.
 - Raise open questions one at a time (the user often works from a phone). Simple build-choice confirmations can go in one numbered list.
 - Don't add story or design details the user hasn't approved.
