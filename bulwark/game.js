@@ -581,6 +581,58 @@ const bombGeo = new THREE.OctahedronGeometry(0.16, 0);
 const bombMat = new THREE.MeshPhongMaterial({ color: 0xff7030, emissive: 0xc02a10, flatShading: true, shininess: 80 });
 const bombHaloGeo = new THREE.SphereGeometry(0.3, 8, 6);
 const bombHaloMat = additive(0xff4a20, 0.4);
+const orbGeo = new THREE.IcosahedronGeometry(0.14, 0);
+const orbMat = new THREE.MeshBasicMaterial({ color: 0xffd0f4 });
+const orbHaloGeo = new THREE.SphereGeometry(0.32, 8, 6);
+const orbHaloMat = additive(0xff4ad0, 0.5);
+
+// ---------------------------------------------------------------- power-ups and the drone
+// Sometimes a hit alien drops a power-up. It drifts down, passing through the
+// shields; touch it with the cannon to take it.
+const POWER = {
+  multi: { color: 0x50e8ff, name: 'TRIPLE SHOT', dur: 12, css: 'pw-m' },
+  rapid: { color: 0xffd040, name: 'RAPID FIRE', dur: 12, css: 'pw-r' },
+  drone: { color: 0xff5ad8, name: 'DRONE', css: 'pw-d' },
+};
+function buildDrone(scale = 1) {
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+  const shell = new THREE.Mesh(new THREE.IcosahedronGeometry(0.26, 0), phong(0xd8d0e8));
+  shell.scale.set(1, 0.8, 1); body.add(shell);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.06, 4, 10), phong(0xff5ad8, { emissive: 0x5a0a48 }));
+  ring.rotation.x = Math.PI / 2 - 0.3; body.add(ring);
+  for (const sx of [-1, 1]) {
+    const pod = new THREE.Mesh(new THREE.OctahedronGeometry(0.1, 0), phong(0x4a3a60));
+    pod.position.set(sx * 0.42, 0, 0); pod.scale.set(1.4, 0.8, 0.8); body.add(pod);
+  }
+  const eye = new THREE.Mesh(new THREE.OctahedronGeometry(0.09, 0), new THREE.MeshBasicMaterial({ color: 0xffb8f0 }));
+  eye.position.set(0, 0.02, 0.22); body.add(eye);
+  const halo = new THREE.Mesh(new THREE.SphereGeometry(0.55, 10, 8), additive(0xff4ad0, 0.12));
+  body.add(halo);
+  g.scale.setScalar(scale);
+  g.userData = { body, ring };
+  return g;
+}
+function buildPowerup(type) {
+  const P = POWER[type], g = new THREE.Group(), spin = new THREE.Group(); g.add(spin);
+  const mat = phong(P.color, { emissive: new THREE.Color(P.color).multiplyScalar(0.35) });
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.07, 4, 12), mat);
+  spin.add(ring);
+  if (type === 'multi') {          // three darts in a fan
+    for (const a of [-0.45, 0, 0.45]) {
+      const c = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.42, 4), mat);
+      c.position.set(Math.sin(a) * 0.12, 0, 0); c.rotation.z = -a; spin.add(c);
+    }
+  } else if (type === 'rapid') {   // two stacked chevrons
+    for (const y of [-0.1, 0.12]) {
+      const c = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.18, 4), mat);
+      c.position.y = y; spin.add(c);
+    }
+  } else spin.add(buildDrone(0.6));
+  const halo = new THREE.Mesh(new THREE.SphereGeometry(0.7, 10, 8), additive(P.color, 0.18));
+  g.add(halo);
+  g.userData = { spin, halo };
+  return g;
+}
 
 // ---------------------------------------------------------------- audio (synthesized)
 let actx = null, master = null, noiseBuf = null, muted = store.get('bulwark.mute') === '1';
@@ -623,6 +675,9 @@ const sfx = {
   step: n => { const f = n % 2 ? 61.7 : 73.4; tone('triangle', f * 2, f, 0.13, 0.22); tone('sine', f, f * 0.8, 0.16, 0.18); },
   drop: () => tone('triangle', 98, 55, 0.25, 0.2),
   clear: () => { [0, 0.11, 0.22, 0.4].forEach((w, i) => tone('square', [523, 659, 784, 1047][i], [523, 659, 784, 1047][i], 0.14, 0.05, w)); },
+  power: () => { [0, 0.06, 0.12, 0.18].forEach((w, i) => tone('square', [660, 880, 1100, 1320][i], [660, 880, 1100, 1320][i], 0.08, 0.045, w)); },
+  droneShot: () => tone('sine', 700, 1300, 0.12, 0.05),
+  droneLost: () => { noise(0.6, 0.25, 'lowpass', 2200, 80); tone('sawtooth', 600, 60, 0.5, 0.06); },
   start: () => { [0, 0.09, 0.18].forEach((w, i) => tone('triangle', [392, 523, 659][i], [392, 523, 659][i], 0.16, 0.08, w)); },
 };
 function setMuted(m) {
@@ -636,12 +691,14 @@ const G = {
   state: 'title', paused: false, t: 0, score: 0, wave: 1, lives: 3,
   best: +(store.get('bulwark.best') || 0),
   stateT: 0, invuln: 0, fireCD: 0, bombT: 2, shake: 0, stepN: 0,
+  multi: 0, rapid: 0, lastDrop: -99,
 };
 const ship = { x: 0, tx: 0, vx: 0, alive: true, group: buildShip() };
 scene.add(ship.group);
 const F = { x: 0, y: TOP_Y, dir: 1, timer: 0, enter: 0 };   // the formation
 let aliens = [];
-const bolts = [], bombs = [];
+const bolts = [], bombs = [], orbs = [], powerups = [];
+let drone = null;
 
 const alienX = a => F.x + (a.col - (COLS - 1) / 2) * SP_X;
 const alienY = a => F.y - a.row * SP_Y;
@@ -672,7 +729,7 @@ function newWave(fromTitle) {
 function startGame() {
   initAudio();
   G.state = 'play'; G.score = 0; G.wave = 1; G.lives = 3; G.invuln = 0; G.fireCD = 0;
-  clearShots();
+  clearShots(); clearPowers(); G.lastDrop = -99;
   ship.x = ship.tx = 0; ship.alive = true; ship.group.visible = true;
   newWave(false);
   rebuildShields(false);
@@ -685,7 +742,14 @@ function startGame() {
 function clearShots() {
   for (const b of bolts) scene.remove(b.m);
   for (const b of bombs) scene.remove(b.m);
-  bolts.length = 0; bombs.length = 0;
+  for (const o of orbs) scene.remove(o.m);
+  bolts.length = 0; bombs.length = 0; orbs.length = 0;
+}
+function clearPowers() {
+  for (const p of powerups) scene.remove(p.m);
+  powerups.length = 0;
+  if (drone) { scene.remove(drone.m); drone = null; }
+  G.multi = G.rapid = 0;
 }
 function banner(text, small) {
   const el = $('banner');
@@ -774,13 +838,21 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('pagehide', () => { if (actx) actx.suspend(); });
 
 // ---------------------------------------------------------------- firing
+// Normally two shots can be in the air. Rapid fire: quicker, and five in the air.
+// Triple shot: three at a time in a fan, and three times as many in the air.
+const BOLT_V = 30;
 function fire() {
-  if (!ship.alive || G.fireCD > 0 || bolts.length >= 2 || F.enter > 0) return;
-  G.fireCD = 0.3;
+  if (!ship.alive || G.fireCD > 0 || F.enter > 0) return;
+  const angles = G.multi > 0 ? [-0.17, 0, 0.17] : [0];
+  const maxB = (G.rapid > 0 ? 5 : 2) * angles.length;
+  if (bolts.length + angles.length > maxB) return;
+  G.fireCD = G.rapid > 0 ? 0.12 : 0.3;
   const x = ship.x, y = SHIP_Y + 1.25;
-  const core = new THREE.Mesh(boltGeo, boltMat), halo = new THREE.Mesh(boltHaloGeo, boltHaloMat);
-  core.add(halo); core.position.set(x, y, 0); core.renderOrder = 3; scene.add(core);
-  bolts.push({ x, y, m: core });
+  for (const a of angles) {
+    const core = new THREE.Mesh(boltGeo, boltMat), halo = new THREE.Mesh(boltHaloGeo, boltHaloMat);
+    core.add(halo); core.position.set(x, y, 0); core.rotation.z = -a; core.renderOrder = 3; scene.add(core);
+    bolts.push({ x, y, vx: Math.sin(a) * BOLT_V, vy: Math.cos(a) * BOLT_V, m: core });
+  }
   ship.recoil = 1;
   glow.emit(x, y - 0.1, 0.3, 0, 2, 0, 0.12, 0.9, 0.2, 0.6, 0.95, 1, 1, 0, 0);
   flash(x, y, 0x60e0ff, 18, 5, 0.12);
@@ -807,6 +879,119 @@ function dropBomb() {
   sfx.bomb();
 }
 
+function spawnPowerup(x, y, type) {
+  if (!type) {
+    const opts = drone ? ['multi', 'rapid'] : ['multi', 'rapid', 'drone'];
+    type = opts[(Math.random() * opts.length) | 0];
+  }
+  const m = buildPowerup(type);
+  m.position.set(x, y, 0.3); scene.add(m);
+  powerups.push({ type, x, y, m, t: 0, landed: 0 });
+  G.lastDrop = G.t;
+}
+function takePowerup(p) {
+  const P = POWER[p.type];
+  if (p.type === 'drone') {
+    if (!drone) {
+      const m = buildDrone(1.35);
+      m.position.set(p.x, p.y, 0); scene.add(m);
+      drone = { x: p.x, y: p.y, vx: 0, side: ship.x > 0 ? -1 : 1, cd: 0.8, m, target: null };
+    }
+  } else G[p.type] = P.dur;   // taking the same again starts its time over
+  burst(ship.x, SHIP_Y + 0.3, P.color, 30, 7, 0.4);
+  flash(ship.x, SHIP_Y + 0.5, P.color, 50, 6, 0.5);
+  sfx.power();
+}
+function destroyDrone() {
+  if (!drone) return;
+  const { x, y } = drone;
+  burst(x, y, 0xff5ad8, 30, 9, 0.45); burst(x, y, 0xffffff, 10, 5, 0.3);
+  for (let i = 0; i < 8; i++) spawnDebris(x, y, rand(-0.2, 0.4), i % 2 ? 0xd8d0e8 : 0xff5ad8, rand(0.07, 0.13), 7);
+  flash(x, y, 0xff5ad8, 80, 8, 0.6);
+  G.shake = Math.max(G.shake, 0.3);
+  scene.remove(drone.m); drone = null;
+  sfx.droneLost();
+}
+// the drone's attack: a slow orb that steers itself toward the nearest alien
+function droneFire() {
+  const m = new THREE.Mesh(orbGeo, orbMat), halo = new THREE.Mesh(orbHaloGeo, orbHaloMat);
+  m.add(halo); m.position.set(drone.x, drone.y + 0.3, 0); m.renderOrder = 3; scene.add(m);
+  orbs.push({ x: drone.x, y: drone.y + 0.3, vx: 0, vy: 11, m, life: 4, target: null });
+  burst(drone.x, drone.y + 0.3, 0xff5ad8, 6, 3, 0.3);
+  sfx.droneShot();
+}
+function nearestAlien(x, y) {
+  let best = null, bd = Infinity;
+  for (const a of aliens) if (a.alive) { const d = (a.vx - x) ** 2 + (a.vy - y) ** 2; if (d < bd) { bd = d; best = a; } }
+  return best;
+}
+function updatePowers(dt, st) {
+  if (st === 'play') { G.multi = Math.max(0, G.multi - dt); G.rapid = Math.max(0, G.rapid - dt); }
+  for (let i = powerups.length - 1; i >= 0; i--) {
+    const p = powerups[i];
+    p.t += dt;
+    if (p.y > 0.55) p.y = Math.max(0.55, p.y - 3.5 * dt);
+    else p.landed += dt;                         // it lies on the ground a moment, blinking, then goes
+    p.m.position.set(p.x, p.y + Math.sin(p.t * 4) * 0.08, 0.3);
+    const sp = p.m.userData.spin;
+    sp.rotation.y += dt * 2.6; sp.rotation.x = Math.sin(p.t * 1.7) * 0.4;
+    p.m.userData.halo.material.opacity = 0.14 + Math.sin(p.t * 8) * 0.06;
+    p.m.visible = p.landed < 1.5 || ((p.t * 10) | 0) % 2 === 0;
+    reqLight(p.x, p.y, 1, POWER[p.type].color, 5, 4);
+    if (ship.alive && (st === 'play') && Math.abs(p.x - ship.x) < 1.05 && Math.abs(p.y - SHIP_Y) < 0.85) {
+      takePowerup(p); scene.remove(p.m); powerups.splice(i, 1); continue;
+    }
+    if (p.landed > 3) { scene.remove(p.m); powerups.splice(i, 1); }
+  }
+
+  // the drone flies just above the shields, beside the cannon on its open side
+  if (drone) {
+    const d = drone;
+    if (ship.x > HALF - 3.2) d.side = -1; else if (ship.x < -HALF + 3.2) d.side = 1;
+    const tx = clamp(ship.x + d.side * 1.3, -HALF + 0.6, HALF - 0.6), ty = S_TOP + 1.2;
+    const want = clamp((tx - d.x) * 6, -18, 18);
+    d.vx += (want - d.vx) * (1 - Math.exp(-dt * 8));
+    d.x += d.vx * dt;
+    d.y += (ty - d.y) * (1 - Math.exp(-dt * 4));
+    const body = d.m.userData.body;
+    d.m.position.set(d.x, d.y + Math.sin(G.t * 2.4) * 0.12, 0.2);
+    body.rotation.z = -d.vx * 0.05; body.rotation.y = Math.sin(G.t * 0.9) * 0.4;
+    d.m.userData.ring.rotation.z += dt * 3;
+    reqLight(d.x, d.y, 0.9, 0xff5ad8, 5, 4);
+    if (st === 'play' && F.enter <= 0) {
+      d.cd -= dt;
+      if (d.cd <= 0 && aliveCount()) { droneFire(); d.cd = 1.3; }
+    }
+  }
+
+  for (let i = orbs.length - 1; i >= 0; i--) {
+    const o = orbs[i];
+    o.life -= dt;
+    if (!o.target || !o.target.alive) o.target = nearestAlien(o.x, o.y);
+    if (o.target) {
+      const dx = o.target.vx - o.x, dy = o.target.vy - o.y, L = Math.hypot(dx, dy) || 1;
+      const k = 1 - Math.exp(-dt * 3.5);
+      o.vx += (dx / L * 13 - o.vx) * k; o.vy += (dy / L * 13 - o.vy) * k;
+    }
+    o.x += o.vx * dt; o.y += o.vy * dt;
+    let hit = false;
+    if (shieldCell(o.x, o.y)) {
+      hit = true; blast(o.x, o.y, 0.28, 1); burst(o.x, o.y, 0xff8ae0, 8, 4, 0.25); sfx.crumble();
+    }
+    if (!hit) for (const a of aliens) {
+      if (a.alive && Math.abs(o.x - a.vx) < A_HW + 0.1 && Math.abs(o.y - a.vy) < A_HH + 0.1) { killAlien(a); hit = true; break; }
+    }
+    if (hit || o.life <= 0 || o.y > view.y1 + 1) {
+      if (!hit) burst(o.x, o.y, 0xff5ad8, 6, 2, 0.25);
+      scene.remove(o.m); orbs.splice(i, 1); continue;
+    }
+    o.m.position.set(o.x, o.y, 0);
+    o.m.rotation.x += dt * 6; o.m.rotation.y += dt * 4;
+    glow.emit(o.x, o.y, 0, 0, 0, 0, 0.3, 0.35, 0.05, 1, 0.35, 0.85, 0.6, 0, 0);
+    reqLight(o.x, o.y, 0.6, 0xff5ad8, 5, 4);
+  }
+}
+
 function killAlien(a) {
   a.alive = false;
   scene.remove(a.m);
@@ -818,6 +1003,8 @@ function killAlien(a) {
   flash(a.vx, a.vy, K.spark, 60, 7, 0.45);
   G.shake = Math.max(G.shake, 0.12);
   sfx.alien(a.kind);
+  // now and then, a power-up: one falling at a time, a few seconds apart
+  if (G.state === 'play' && !powerups.length && G.t - G.lastDrop > 7 && Math.random() < 0.12) spawnPowerup(a.vx, a.vy);
   if (aliveCount() === 0) waveCleared();
 }
 function waveCleared() {
@@ -831,6 +1018,7 @@ function hitShip() {
   if (!ship.alive || G.invuln > 0) return;
   ship.alive = false; ship.group.visible = false;
   G.lives--;
+  G.multi = G.rapid = 0;
   drawLives();
   burst(ship.x, SHIP_Y, 0x60e0ff, 40, 12, 0.5);
   burst(ship.x, SHIP_Y, 0xffb040, 30, 8, 0.45);
@@ -936,14 +1124,15 @@ function update(dt) {
 
   // shots
   for (let i = bolts.length - 1; i >= 0; i--) {
-    const b = bolts[i], y0 = b.y;
-    b.y += 30 * dt;
+    const b = bolts[i], y0 = b.y, x0 = b.x;
+    b.x += b.vx * dt; b.y += b.vy * dt;
     let hit = false;
-    for (let y = y0; y <= b.y && !hit; y += 0.1) {
-      const c = shieldCell(b.x, y + 0.35);
-      if (c) {
-        hit = true; blast(b.x, y + 0.35, 0.32, 1);
-        burst(b.x, y + 0.35, 0x80f0d0, 8, 4, 0.25); flash(b.x, y + 0.35, 0x60e0ff, 25, 5, 0.2); sfx.crumble();
+    const n = Math.max(1, Math.ceil((b.y - y0) / 0.1));
+    for (let k = 0; k <= n && !hit; k++) {
+      const x = lerp(x0, b.x, k / n), y = lerp(y0, b.y, k / n) + 0.35;
+      if (shieldCell(x, y)) {
+        hit = true; blast(x, y, 0.32, 1);
+        burst(x, y, 0x80f0d0, 8, 4, 0.25); flash(x, y, 0x60e0ff, 25, 5, 0.2); sfx.crumble();
       }
     }
     if (!hit) for (const a of aliens) {
@@ -957,8 +1146,8 @@ function update(dt) {
         scene.remove(o.m); bombs.splice(j, 1); hit = true; G.score += 5; sfx.clash(); break;
       }
     }
-    if (hit || b.y > view.y1 + 1) { scene.remove(b.m); bolts.splice(i, 1); continue; }
-    b.m.position.y = b.y;
+    if (hit || b.y > view.y1 + 1 || Math.abs(b.x) > HALF + 2) { scene.remove(b.m); bolts.splice(i, 1); continue; }
+    b.m.position.set(b.x, b.y, 0);
     reqLight(b.x, b.y, 0.6, 0x50d8ff, 6, 4);
   }
 
@@ -989,6 +1178,9 @@ function update(dt) {
     if (!gone && ship.alive && G.invuln <= 0 && Math.abs(o.x - ship.x) < 0.95 && o.y < SHIP_Y + 0.55 && o.y > SHIP_Y - 0.55) {
       gone = true; hitShip();
     }
+    if (!gone && drone && Math.abs(o.x - drone.x) < 0.7 && Math.abs(o.y - drone.y) < 0.55) {
+      gone = true; destroyDrone();
+    }
     if (!gone && o.y < 0.15) {
       gone = true;
       burst(o.x, 0.2, 0xff7030, 10, 4, 0.3); smokePuff(o.x, 0.2, 3, 0.8);
@@ -1006,6 +1198,7 @@ function update(dt) {
       if (bot < S_TOP) crushShields(a.vx - A_HW, a.vx + A_HW, bot, a.vy + A_HH);
       lowest = Math.min(lowest, bot);
       if (ship.alive && Math.abs(a.vx - ship.x) < A_HW + 0.8 && bot < SHIP_Y + 0.4) hitShip();
+      if (drone && Math.abs(a.vx - drone.x) < A_HW + 0.45 && bot < drone.y + 0.55) destroyDrone();
     }
     if (lowest < SHIP_Y + 0.5) overrun();
   }
@@ -1026,6 +1219,8 @@ function update(dt) {
   }
   if (st === 'over' && G.stateT > 1.2) $('overtap').style.visibility = 'visible';
 
+  updatePowers(dt, st);
+
   // effects
   updateShields(dt);
   updateDebris(dt);
@@ -1044,6 +1239,11 @@ function update(dt) {
   if (G.score !== G.shownScore) { G.shownScore = G.score; $('score').textContent = G.score.toLocaleString(); }
   const bestNow = Math.max(G.best, G.score);
   if (bestNow !== G.shownBest) { G.shownBest = bestNow; $('hudbest').textContent = 'BEST ' + bestNow.toLocaleString(); }
+  let pw = '';
+  if (G.multi > 0) pw += `<span class="pw-m">TRIPLE SHOT ${Math.ceil(G.multi)}</span>`;
+  if (G.rapid > 0) pw += `<span class="pw-r">RAPID FIRE ${Math.ceil(G.rapid)}</span>`;
+  if (drone) pw += '<span class="pw-d">DRONE</span>';
+  if (pw !== G.shownPw) { G.shownPw = pw; $('powers').innerHTML = pw; }
   if (G.wave !== G.shownWave) { G.shownWave = G.wave; $('sector').textContent = 'WAVE ' + G.wave; }
 }
 
@@ -1074,4 +1274,4 @@ rebuildShields(true);
 showTitle();
 setMuted(muted);
 requestAnimationFrame(frame);
-window.__bulwark = { G, F, ship, aliens: () => aliens, shields, bolts, bombs, startGame, fire, killAlien };
+window.__bulwark = { G, F, ship, powerups, spawnPowerup, orbs, drone: () => drone, aliens: () => aliens, shields, bolts, bombs, startGame, fire, killAlien };
