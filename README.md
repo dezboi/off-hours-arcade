@@ -8,11 +8,12 @@ One-thumb arcade games for phones held upright, made alongside Interrobang. This
 | **RIFTWING** | `riftwing/` | interrobang-game.com/riftwing/ | A 3D side-scroller: fly over alien mountains and through caves, shoot saucers, bomb missile silos, and grab power-ups. Uses three.js. |
 | **BULWARK** | `bulwark/` | interrobang-game.com/bulwark/ | A 3D shooter: forty aliens march and descend; shoot them down from behind crumbling shields. Uses three.js. |
 | **OVERCLOCK** | `overclock/` | interrobang-game.com/overclock/ | A 3D shooter: clear a room of plodding robots without touching the live walls, then get out before the clock runs down and the Master Robot comes through the walls. Uses three.js. |
+| **SWELL** | `swell/` | not yet | A 3D bubble game: hold to blow bubbles and fill the field while spike balls bounce around; they pop a bubble you're still blowing. Plays upright or sideways. Uses three.js. |
 
 Each game's own README has its controls and details.
 
 ## Playing locally
-The games are plain web pages: serve the repo with `python3 -m http.server` and open `/hivefall/`, `/riftwing/`, `/bulwark/` or `/overclock/`. RIFTWING, BULWARK and OVERCLOCK are ES modules, so they need to be served this way rather than opened as a file.
+The games are plain web pages: serve the repo with `python3 -m http.server` and open `/hivefall/`, `/riftwing/`, `/bulwark/`, `/overclock/` or `/swell/`. RIFTWING, BULWARK, OVERCLOCK and SWELL are ES modules, so they need to be served this way rather than opened as a file.
 
 ## Publishing to the site
 The site's copies live in the same folders of dezboi/interrobang-site. After a change here, copy the game's folder across and open a pull request there:
