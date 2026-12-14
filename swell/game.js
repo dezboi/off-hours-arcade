@@ -654,7 +654,7 @@ function newLevel(n) {
   return { ...d, walls: d.walls.map(tpRect), balls: d.balls.map(o => ({ x: o.z, z: o.x, vx: o.vz, vz: o.vx })) };
 }
 function startGame() {
-  G.score = 0; G.level = 1;
+  G.score = 0; G.level = 1; G.startScore = 0;
   // the title screen already shows level 1
   startLevel(G.def && G.def.n === 1 ? G.def : newLevel(1));
   G.state = 'play';
@@ -667,9 +667,18 @@ function startGame() {
 }
 function nextLevel() {
   G.level++;
+  G.startScore = G.score;
   startLevel(newLevel(G.level));
   G.state = 'play';
   banner('LEVEL ' + G.level, `REACH ${G.target.toLocaleString()} POINTS`);
+  sfx.start();
+}
+// out of bubbles: the same level again, same walls and spike balls, its points taken back
+function retryLevel() {
+  G.score = G.startScore;
+  startLevel(G.def);
+  G.state = 'play';
+  banner('TRY AGAIN', `LEVEL ${G.level} · REACH ${G.target.toLocaleString()}`);
   sfx.start();
 }
 function gameOver() {
@@ -740,6 +749,7 @@ function startFizzle(b) {
 function levelClear() {
   G.state = 'clear'; G.stateT = 0;
   if (held) release();
+  if (G.score > G.best) { G.best = G.score; store.set('swell.best', String(G.score)); }
   banner('LEVEL CLEAR', `${G.levelPts.toLocaleString()} POINTS`);
   sfx.clear();
   balls.forEach((b, i) => setTimeout(() => { if (balls.includes(b)) startFizzle(b); }, 250 + i * 160));
@@ -759,6 +769,8 @@ function drawTarget() {
   $('fill').classList.toggle('done', k >= 1);
   $('target').textContent = `${G.levelPts.toLocaleString()} / ${G.target.toLocaleString()}`;
   $('level').textContent = 'LEVEL ' + G.level;
+  $('score').textContent = G.score.toLocaleString();
+  $('hudbest').textContent = 'BEST ' + Math.max(G.best, G.score).toLocaleString();
 }
 const pv = new THREE.Vector3();
 function showPts(b, pts) {
@@ -1012,7 +1024,7 @@ function update(dt) {
     banner('OUT OF BUBBLES', '', true);
     G.state = 'ending'; G.stateT = 0;
   }
-  if (G.state === 'ending' && G.stateT > 1.6) gameOver();
+  if (G.state === 'ending' && G.stateT > 1.8) retryLevel();
   if (G.state === 'clear' && G.stateT > 2.8) nextLevel();
   if (G.state === 'over' && G.stateT > 1.2) $('overtap').style.visibility = 'visible';
 }

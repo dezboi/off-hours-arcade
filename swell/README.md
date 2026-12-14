@@ -26,7 +26,8 @@ They bounce around at a steady speed, off the walls, the edges, set bubbles and 
 ## Levels and scoring
 - Each set bubble scores by its size: 10 points per unit of area (the field is 10 by 16 units).
 - Each level has a target, shown under the level number with a bar. Reach it and the level is clear: any spike balls left fizzle out and the next level starts.
-- You get 10 bubbles a level, refilled each level. Run out before reaching the target and the game is over.
+- You get 10 bubbles a level, refilled each level. Run out before reaching the target and you try the level again: the same walls and spike balls, 10 fresh bubbles, and your score goes back to what it was when the level began. There's no limit on tries.
+- Best score is saved each time you clear a level.
 - Level 1 has 2 spike balls and 2 walls. Each level adds one of each (up to 8 spike balls and 7 walls), the spike balls get a little faster, and the target rises from 40% to at most 60% of the open floor.
 - Best score is kept in the browser.
 
