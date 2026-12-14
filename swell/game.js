@@ -622,7 +622,7 @@ function setMuted(m) {
 
 // ---------------------------------------------------------------- game state
 const G = {
-  state: 'title', paused: false, t: 0, stateT: 0, score: 0, level: 1, left: PER_LEVEL, levelPts: 0, target: 0,
+  state: 'title', tries: 3, paused: false, t: 0, stateT: 0, score: 0, level: 1, left: PER_LEVEL, levelPts: 0, target: 0,
   best: +(store.get('swell.best') || 0), def: null,
 };
 const finger = { x: 0, z: 0 };
@@ -654,7 +654,7 @@ function newLevel(n) {
   return { ...d, walls: d.walls.map(tpRect), balls: d.balls.map(o => ({ x: o.z, z: o.x, vx: o.vz, vz: o.vx })) };
 }
 function startGame() {
-  G.score = 0; G.level = 1; G.startScore = 0;
+  G.score = 0; G.level = 1; G.startScore = 0; G.tries = 3;
   // the title screen already shows level 1
   startLevel(G.def && G.def.n === 1 ? G.def : newLevel(1));
   G.state = 'play';
@@ -673,12 +673,14 @@ function nextLevel() {
   banner('LEVEL ' + G.level, `REACH ${G.target.toLocaleString()} POINTS`);
   sfx.start();
 }
-// out of bubbles: the same level again, same walls and spike balls, its points taken back
+// out of bubbles: the same level again, same walls and spike balls, its points taken back.
+// Three retries a game; out of bubbles with none left is game over.
 function retryLevel() {
+  G.tries--;
   G.score = G.startScore;
   startLevel(G.def);
   G.state = 'play';
-  banner('TRY AGAIN', `LEVEL ${G.level} · REACH ${G.target.toLocaleString()}`);
+  banner('TRY AGAIN', G.tries ? `${G.tries} MORE ${G.tries > 1 ? 'TRIES' : 'TRY'} AFTER THIS` : 'LAST TRY');
   sfx.start();
 }
 function gameOver() {
@@ -770,6 +772,7 @@ function drawTarget() {
   $('target').textContent = `${G.levelPts.toLocaleString()} / ${G.target.toLocaleString()}`;
   $('level').textContent = 'LEVEL ' + G.level;
   $('score').textContent = G.score.toLocaleString();
+  $('tries').textContent = 'RETRIES ' + G.tries;
   $('hudbest').textContent = 'BEST ' + Math.max(G.best, G.score).toLocaleString();
 }
 const pv = new THREE.Vector3();
@@ -1024,7 +1027,7 @@ function update(dt) {
     banner('OUT OF BUBBLES', '', true);
     G.state = 'ending'; G.stateT = 0;
   }
-  if (G.state === 'ending' && G.stateT > 1.8) retryLevel();
+  if (G.state === 'ending' && G.stateT > 1.8) { if (G.tries > 0) retryLevel(); else gameOver(); }
   if (G.state === 'clear' && G.stateT > 2.8) nextLevel();
   if (G.state === 'over' && G.stateT > 1.2) $('overtap').style.visibility = 'visible';
 }
