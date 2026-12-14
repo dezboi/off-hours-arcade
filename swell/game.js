@@ -30,6 +30,7 @@ const KEEP = 0.85;                   // a bubble always stays under the finger: 
 const PER_LEVEL = 10;                // bubbles each level
 const FIZZLE_AREA = 2.4;             // a spike ball whose room to roam (for its centre) is smaller than this fizzles
 const PTS = 10;                      // points per unit of bubble area
+const BONUS = 100;                   // points for each bubble left over when a level is cleared
 
 // rectangles on the floor: { x0, x1, z0, z1 }
 const rectGap = (a, b) => Math.hypot(Math.max(0, a.x0 - b.x1, b.x0 - a.x1), Math.max(0, a.z0 - b.z1, b.z0 - a.z1));
@@ -751,9 +752,15 @@ function startFizzle(b) {
 function levelClear() {
   G.state = 'clear'; G.stateT = 0;
   if (held) release();
+  // every bubble left over is a bonus
+  const bonus = G.left * BONUS;
+  G.score += bonus;
   if (G.score > G.best) { G.best = G.score; store.set('swell.best', String(G.score)); }
-  banner('LEVEL CLEAR', `${G.levelPts.toLocaleString()} POINTS`);
+  banner('LEVEL CLEAR', bonus ? `BONUS ${G.left} × ${BONUS} = ${bonus.toLocaleString()}` : `${G.levelPts.toLocaleString()} POINTS`);
   sfx.clear();
+  for (let i = 0; i < G.left; i++) tone('triangle', 1568, 1568, 0.06, 0.04, 0.6 + i * 0.07);
+  G.left = 0;
+  drawBubbles(); drawTarget();
   balls.forEach((b, i) => setTimeout(() => { if (balls.includes(b)) startFizzle(b); }, 250 + i * 160));
 }
 
