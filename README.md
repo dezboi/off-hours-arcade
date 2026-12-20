@@ -1,6 +1,6 @@
 # Off-Hours Arcade
 
-One-thumb arcade games for phones held upright, made alongside Interrobang. This repo is where the games are worked on. They're played on the Interrobang website (interrobang-game.com), which carries a published copy of each.
+One-thumb arcade games for phones held upright, made alongside Interrobang. This repo is where the games are worked on, and it is also the site at off-hour-studios.com (GitHub Pages, served from the root; `CNAME` names the domain, `index.html` is the landing page). The Interrobang website (interrobang-game.com) carries a published copy of each game too.
 
 | Game | Folder | On the site | What it is |
 |---|---|---|---|
@@ -9,17 +9,19 @@ One-thumb arcade games for phones held upright, made alongside Interrobang. This
 | **BULWARK** | `bulwark/` | interrobang-game.com/bulwark/ | A 3D shooter: forty aliens march and descend; shoot them down from behind crumbling shields. Uses three.js. |
 | **OVERCLOCK** | `overclock/` | interrobang-game.com/overclock/ | A 3D shooter: clear a room of plodding robots without touching the live walls, then get out before the clock runs down and the Master Robot comes through the walls. Uses three.js. |
 | **SWELL** | `swell/` | interrobang-game.com/swell/ | A 3D bubble game: hold to blow bubbles and fill the field while spike balls bounce around; they pop a bubble you're still blowing. Plays upright or sideways. Uses three.js. |
+| **BLASTWAY** | `blastway/` | interrobang-game.com/blastway/ | A 3D maze game: drop bombs whose fire runs down the hallways, and catch every creature without being caught yourself. Uses three.js. |
+| **LOWPASS** | `lowpass/` | interrobang-game.com/lowpass/ | Not a game: a low, fast flight along a winding valley through mountains made of glowing particles. Uses three.js. |
 
 Each game's own README has its controls and details.
 
 ## Playing locally
-The games are plain web pages: serve the repo with `python3 -m http.server` and open `/hivefall/`, `/riftwing/`, `/bulwark/`, `/overclock/` or `/swell/`. RIFTWING, BULWARK, OVERCLOCK and SWELL are ES modules, so they need to be served this way rather than opened as a file.
+The games are plain web pages: serve the repo with `python3 -m http.server` and open `/hivefall/`, `/riftwing/`, `/bulwark/`, `/overclock/`, `/swell/`, `/blastway/` or `/lowpass/`. RIFTWING, BULWARK, OVERCLOCK, SWELL, BLASTWAY and LOWPASS are ES modules, so they need to be served this way rather than opened as a file.
 
 ## Publishing to the site
 The site's copies live in the same folders of dezboi/interrobang-site. After a change here, copy the game's folder across and open a pull request there:
 
 ```
-tools/publish.sh ../interrobang-site        # copies hivefall/, riftwing/, bulwark/, overclock/ and swell/ into the site checkout
+tools/publish.sh ../interrobang-site        # copies hivefall/, riftwing/, bulwark/, overclock/, swell/, blastway/ and lowpass/ into the site checkout
 ```
 
 The landing page's buttons (‽ HIVEFALL, ‽ RIFTWING, ‽ BULWARK, ‽ OVERCLOCK, ‽ SWELL) link to those folders, so they don't change.
