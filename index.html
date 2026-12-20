@@ -19,9 +19,18 @@
       gap: 2rem; padding: 2rem 1rem;
     }
     h1 { font-weight: 700; font-size: clamp(1.8rem, 8vw, 3.2rem); letter-spacing: .08em; text-transform: uppercase; text-align: center; }
-    img { display: block; width: min(100%, 56rem); height: auto; }
-    nav { display: flex; flex-direction: column; align-items: stretch; gap: .9rem; width: min(100%, 22rem); }
-    nav a[href] { text-align: center; font-size: 1rem; padding: .8em 1em .8em 1.3em; }
+    /* the picture with the game buttons laid over it, left and right of the cabinet */
+    .stage { position: relative; width: min(100%, 56rem); container-type: inline-size; }
+    .stage img { display: block; width: 100%; height: auto; }
+    .stage nav { position: absolute; inset: 0; pointer-events: none; }
+    .stage .col {
+      position: absolute; top: 0; bottom: 0; width: 33%;
+      display: flex; flex-direction: column; justify-content: center; align-items: stretch; gap: 2.4cqw;
+      pointer-events: auto;
+    }
+    .stage .left { left: 2%; }
+    .stage .right { right: 2%; }
+    .stage a[href] { text-align: center; font-size: clamp(.55rem, 2.7cqw, .85rem); padding: .65em .6em .65em .9em; }
     /* ---- per-game button flares, copied from the Interrobang landing page ---- */
     .glitch {
       position: relative;
@@ -357,15 +366,21 @@
 </head>
 <body>
   <h1>Off-Hour Studios</h1>
-  <img src="images/off-hour-arcade-box.jpg" width="1344" height="756" alt="A worn arcade cabinet standing alone in a dark, empty room under a single beam of light, marked Off-Hour Games">
-  <nav aria-label="Games">
-    <a class="glitch" href="hivefall/" data-text="‽ HIVEFALL">‽ HIVEFALL</a>
-    <a class="rift" href="riftwing/">‽ RIFTWING</a>
-    <a class="bulwark" href="bulwark/">‽ BULWARK</a>
-    <a class="overclock" href="overclock/">‽ OVERCLOCK</a>
-    <a class="swell" href="swell/">‽ SWELL</a>
-    <a class="blastway" href="blastway/">‽ BLASTWAY</a>
-    <a class="lowpass" href="lowpass/">‽ LOWPASS</a>
-  </nav>
+  <div class="stage">
+    <img src="images/off-hour-arcade-box.jpg" width="1344" height="756" alt="A worn arcade cabinet standing alone in a dark, empty room under a single beam of light, marked Off-Hour Games">
+    <nav aria-label="Games">
+      <div class="col left">
+        <a class="glitch" href="hivefall/" data-text="‽ HIVEFALL">‽ HIVEFALL</a>
+        <a class="rift" href="riftwing/">‽ RIFTWING</a>
+        <a class="bulwark" href="bulwark/">‽ BULWARK</a>
+        <a class="overclock" href="overclock/">‽ OVERCLOCK</a>
+      </div>
+      <div class="col right">
+        <a class="swell" href="swell/">‽ SWELL</a>
+        <a class="blastway" href="blastway/">‽ BLASTWAY</a>
+        <a class="lowpass" href="lowpass/">‽ LOWPASS</a>
+      </div>
+    </nav>
+  </div>
 </body>
 </html>
