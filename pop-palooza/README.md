@@ -1,0 +1,39 @@
+# POP PALOOZA
+
+A 3D platform game in the spirit of Tumble Pop, Bubble Bobble, Pang and Snow Bros. You're a ghosthunter with a vacuum on your back. Suck monsters up, throw them back as bouncing balls, and clean up ten places. For one player on a phone, or one or two on a computer.
+
+Plain JavaScript and [three.js](https://threejs.org) (r171, MIT licence, in `lib/`), no build step. Everything you see and hear is made in code, except the shout "Let's clean up!", which is a voice recording made with ElevenLabs (`audio/lets-clean-up.mp3`).
+
+## Controls
+| Touch | One player | Two players | Action |
+|---|---|---|---|
+| Slide the left thumb | Arrows or A D | A D / arrows | Move |
+| JUMP | Up or W | W / Up | Jump, up through platforms too |
+| Hold VACUUM | Hold Space | Hold Space / Enter | Suck up monsters |
+| Let go | Let go | Let go | Throw everything in the tank |
+| | P, M | P, M | Pause, sound |
+
+## Rules
+- **The vacuum:** the beam stuns monsters. Keep it on one until it's sucked in; break contact and it recovers. The tank holds 3, more with power-ups.
+- **Don't hold on too long:** after 6.5 seconds they break out and it costs a life. The tank shakes and flashes from 3.6 seconds, and the red ring on the VACUUM button fills up.
+- **The ball:** until its first bounce off a wall it sweeps monsters up into itself. After that it bowls over any it hits. It drops through the gaps and shatters against a wall at the bottom. It never hurts you.
+- **Platforms:** four floors sideways, five upright. You can jump up anywhere, but only go down through gaps. Monsters need a gap to go up as well.
+- **Being hit** costs a life and your power-ups. You start again at once from where the stage began. With no lives left, insert a coin (free) to carry on where you were.
+- **Drops:** coins, notes, gems, rubies, and power-ups for reach, power (faster suction, bigger tank) and speed.
+- **POP PALOOZA:** letters float by in bubbles. Finish the word for a 25-second bonus level with an extra life in it, then you go back to where you were.
+- **The vampire** comes when time runs out (80 seconds, 150 with a boss, 25 in the bonus level). Nothing hurts it.
+- **Bosses** wait at stages 4 and 8 of every level, tougher the second time. On the Moon the final battle is stage 10. Only thrown monsters hurt them; they keep calling helpers for you to throw.
+- The title screen lets you start from any level you've reached. The best score and levels reached are kept in the browser.
+
+## Levels
+Ten levels of ten stages: Moscow, Egypt, Paris, New York City, Rio de Janeiro, Antarctica, Australia, Japan, Outer Space, the Moon.
+
+## Files
+- `js/levels.js` places, monsters, bosses, platform layouts
+- `js/sim.js` the rules
+- `js/bot.js` a simple player, for the demo behind the title and for the tests
+- `js/kit.js`, `js/models.js`, `js/world.js` shapes and lighting, characters, places
+- `js/render.js` drawing; `js/audio.js` sound and music; `js/main.js` screens and controls
+
+## Checking it
+`node pop-palooza/test.mjs` has the bot play all 100 stages both ways up and checks the rules. To jump somewhere in the browser, add `?level=8&stage=4` to the address.

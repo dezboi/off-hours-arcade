@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>POP PALOOZA</title>
+  <meta name="description" content="POP PALOOZA: a 3D platform game. Suck up monsters with your vacuum, throw them as bouncing balls, and clean up ten places from Moscow to the Moon.">
+  <meta name="theme-color" content="#1a0b3a">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="icon" type="image/svg+xml" href="icon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bungee&family=Nunito:wght@700;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="game" aria-label="POP PALOOZA game"></canvas>
+  <div id="safe"></div>
+  <div id="pops"></div>
+
+  <div id="hud" class="hidden">
+    <div class="who"><b id="s1">0</b><span id="l1"></span><small id="u1"></small></div>
+    <div class="mid"><span id="where"></span><b id="time"></b></div>
+    <div class="right">
+      <div class="who p2 hidden" id="p2"><b id="s2">0</b><span id="l2"></span><small id="u2"></small></div>
+      <button id="mute" type="button" aria-label="Sound on or off">♪</button>
+      <button id="pbtn" type="button" aria-label="Pause">II</button>
+    </div>
+  </div>
+  <div id="bossbar" class="hidden"><span id="bossname"></span><div><i id="bossfill"></i></div></div>
+  <div id="word" class="hidden" aria-label="Letters collected"></div>
+
+  <div id="controls" class="hidden">
+    <div id="zone"></div>
+    <div id="stick"><i></i></div>
+    <button id="jump" type="button">JUMP</button>
+    <button id="vac" type="button"><span>VACUUM</span><b id="vacn"></b></button>
+  </div>
+
+  <div id="banner"><div id="big"></div><div id="small"></div><div id="route" class="hidden"></div></div>
+
+  <main id="title" class="screen hidden">
+    <a class="home" href="../">‹ OFF-HOUR STUDIOS</a>
+    <h1><span>POP</span><span>PALOOZA</span></h1>
+    <p class="how touchonly"><b>HOLD VACUUM</b> to suck up monsters. <b>LET GO</b> to throw them.</p>
+    <p class="how keysonly"><b>HOLD SPACE</b> to suck up monsters. <b>LET GO</b> to throw them.</p>
+    <p class="how warn">Hold them too long and they break out!</p>
+    <div id="pick"><button id="prev" type="button" aria-label="Earlier level">‹</button><span id="place"></span><button id="nextl" type="button" aria-label="Later level">›</button></div>
+    <div class="row"><button id="one" class="go" type="button">PLAY</button><button id="two" class="go alt" type="button">2 PLAYERS</button></div>
+    <p class="keys keysonly">Move: arrows or A D · Jump: up or W · Vacuum: space · Pause: P · Sound: M<br>Two players: A D W + space, and arrows + enter</p>
+    <p id="best"></p>
+  </main>
+
+  <section id="pause" class="screen dim hidden"><h2>PAUSED</h2><button id="resume" class="go" type="button">RESUME</button><button id="quit" class="plain" type="button">Quit to title</button></section>
+  <section id="cont" class="screen dim hidden"><h2>CONTINUE?</h2><div id="count">10</div><button id="coin" class="go" type="button">INSERT COIN</button><p class="keys">Credits are free. You keep your score and your place.</p></section>
+  <section id="end" class="screen dim hidden"><h2 id="endhead"></h2><p id="endtext"></p><div id="final"></div><p id="newbest"></p><p id="coins" class="keys"></p><button id="again" class="go" type="button">BACK TO TITLE</button></section>
+  <p id="nogl" class="screen dim hidden">This device could not start 3D graphics (WebGL).</p>
+  <noscript>POP PALOOZA needs JavaScript.</noscript>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

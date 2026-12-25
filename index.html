@@ -403,6 +403,50 @@
     @media (prefers-reduced-motion: reduce) {
       .hivebreak::after { animation: none; display: none; }
     }
+    /* ---- POP PALOOZA: a caught monster in its bubble, bouncing from wall to wall ---- */
+    .palooza {
+      position: relative;
+      display: inline-block;
+      overflow: hidden;
+      font-family: "Exo 2", system-ui, sans-serif;
+      font-weight: 700;
+      font-size: .78rem;
+      letter-spacing: .2em;
+      text-transform: uppercase;
+      text-decoration: none;
+      color: #ffe04a;
+      padding: .45em .7em .45em 1em;
+      background: linear-gradient(180deg, rgba(60,16,90,.75), rgba(20,8,50,.75));
+      border: 2px solid rgba(106,232,255,.75);
+      border-radius: 8px;
+      text-shadow: 0 0 8px rgba(255,80,160,.9);
+      isolation: isolate;
+    }
+    .palooza::after {
+      content: "";
+      position: absolute;
+      left: 2px; bottom: 1px;
+      width: 13px; height: 13px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 50% 55%, #ff7a12 0 38%, rgba(106,232,255,.35) 42%, rgba(160,245,255,.95) 100%);
+      animation: palooza-roll 2.6s infinite linear;
+      pointer-events: none;
+      z-index: -1;
+    }
+    .palooza:hover, .palooza:focus-visible {
+      outline: none;
+      color: #fff;
+      background: linear-gradient(180deg, rgba(110,30,150,.9), rgba(40,16,90,.9));
+    }
+    .palooza:hover::after, .palooza:focus-visible::after { animation-duration: 1s; }
+    @keyframes palooza-roll {
+      0%, 100% { left: 2px; bottom: 1px; }
+      25%, 75% { bottom: 45%; }
+      50% { left: calc(100% - 15px); bottom: 1px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .palooza::after { animation: none; display: none; }
+    }
   </style>
 </head>
 <body>
@@ -415,6 +459,7 @@
         <a class="rift" href="riftwing/">‽ RIFTWING</a>
         <a class="bulwark" href="bulwark/">‽ BULWARK</a>
         <a class="overclock" href="overclock/">‽ OVERCLOCK</a>
+        <a class="palooza" href="pop-palooza/">‽ POP PALOOZA</a>
       </div>
       <div class="col right">
         <a class="swell" href="swell/">‽ SWELL</a>
