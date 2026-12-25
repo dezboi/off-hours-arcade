@@ -7,19 +7,21 @@ Plain JavaScript and [three.js](https://threejs.org) (r171, MIT licence, in `lib
 ## Controls
 | Touch | One player | Two players | Action |
 |---|---|---|---|
-| Slide the left thumb | Arrows or A D | A D / arrows | Move |
-| JUMP | Up or W | W / Up | Jump, up through platforms too |
+| Slide the left thumb sideways | Arrows or A D | A D / arrows | Move |
+| Slide the left thumb up, or JUMP | Up or W | W / Up | Jump, up through platforms too |
 | Hold VACUUM | Hold Space | Hold Space / Enter | Suck up monsters |
 | Let go | Let go | Let go | Throw everything in the tank |
-| | P, M | P, M | Pause, sound |
+| Corner buttons | P, M, N | P, M, N | Pause, music on/off, game sounds on/off |
 
 ## Rules
 - **The vacuum:** the beam stuns monsters. Keep it on one until it's sucked in; break contact and it recovers. The tank holds 3, more with power-ups.
+- **Shots:** the beam swallows anything monsters or bosses fire, and fire left on the floor. It takes no room in the tank. Shots from behind still hurt.
+- **Fair warning:** monsters hold fire for their first 3 seconds, then swell and flash for a second before each attack. Bosses wind up a touch longer.
 - **Don't hold on too long:** after 6.5 seconds they break out and it costs a life. The tank shakes and flashes from 3.6 seconds, and the red ring on the VACUUM button fills up.
 - **The ball:** until its first bounce off a wall it sweeps monsters up into itself. After that it bowls over any it hits. It drops through the gaps and shatters against a wall at the bottom. It never hurts you.
 - **Platforms:** four floors sideways, five upright. You can jump up anywhere, but only go down through gaps. Monsters need a gap to go up as well.
 - **Being hit** costs a life and your power-ups. You start again at once from where the stage began. With no lives left, insert a coin (free) to carry on where you were.
-- **Drops:** coins, notes, gems, rubies, and power-ups for reach, power (faster suction, bigger tank) and speed.
+- **Drops:** coins, notes, gems, rubies, and power-ups for a longer beam (up to three times, the commonest until you have one), power (faster suction, bigger tank) and speed.
 - **POP PALOOZA:** letters float by in bubbles. Finish the word for a 25-second bonus level with an extra life in it, then you go back to where you were.
 - **The vampire** comes when time runs out (80 seconds, 150 with a boss, 25 in the bonus level). Nothing hurts it.
 - **Bosses** wait at stages 4 and 8 of every level, tougher the second time. On the Moon the final battle is stage 10. Only thrown monsters hurt them; they keep calling helpers for you to throw.

@@ -1,15 +1,16 @@
 // All sound is made here except the one shout, "Let's clean up!" (audio/lets-clean-up.mp3).
-let ctx = null, master, music, sfx, noise, voice = null, beamNode = null;
-export const sound = { muted: false, tune: null };
+let ctx = null, master, music, sfx, musicOut, sfxOut, noise, voice = null, beamNode = null;
+export const sound = { music: true, sfx: true, tune: null };
 
 export function unlockAudio() {
   try {
     if (!ctx) {
       ctx = new (window.AudioContext || window.webkitAudioContext)();
       const comp = ctx.createDynamicsCompressor();
-      master = ctx.createGain(); music = ctx.createGain(); sfx = ctx.createGain();
-      music.gain.value = 0.3; sfx.gain.value = 0.8; master.gain.value = sound.muted ? 0 : 0.8;
-      music.connect(master); sfx.connect(master); master.connect(comp).connect(ctx.destination);
+      master = ctx.createGain(); music = ctx.createGain(); sfx = ctx.createGain(); musicOut = ctx.createGain(); sfxOut = ctx.createGain();
+      music.gain.value = 0.3; sfx.gain.value = 0.8; master.gain.value = 0.8;
+      musicOut.gain.value = +sound.music; sfxOut.gain.value = +sound.sfx; // the two on/off switches
+      music.connect(musicOut).connect(master); sfx.connect(sfxOut).connect(master); master.connect(comp).connect(ctx.destination);
       noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
       const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
       fetch(new URL('../audio/lets-clean-up.mp3', import.meta.url)).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)).then((b) => { voice = b; if (shoutAt && ctx.currentTime - shoutAt < 2) shout(); }).catch(() => {});
@@ -19,14 +20,18 @@ export function unlockAudio() {
 }
 export const suspendAudio = () => ctx?.suspend();
 export const resumeAudio = () => ctx?.resume();
-export function setMuted(m) { sound.muted = m; if (ctx) master.gain.setTargetAtTime(m ? 0 : 0.8, ctx.currentTime, 0.02); }
+export function setSound(k, on) { // k is 'music' or 'sfx'
+  sound[k] = on;
+  if (ctx) (k === 'music' ? musicOut : sfxOut).gain.setTargetAtTime(+on, ctx.currentTime, 0.02);
+}
 
 let shoutAt = 0;
 export function shout() {
   if (!ctx) return;
   if (!voice) { shoutAt = ctx.currentTime || 0.001; return; }
   shoutAt = 0;
-  const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = voice; g.gain.value = 1.5; s.connect(g).connect(master); s.start();
+  const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = voice; g.gain.value = 1.5; s.connect(g).connect(sfxOut); s.start();
+  if (!sound.sfx) return; // nothing to make room for
   music.gain.setTargetAtTime(0.08, ctx.currentTime, 0.05); music.gain.setTargetAtTime(0.3, ctx.currentTime + voice.duration, 0.3);
 }
 
@@ -61,6 +66,7 @@ export function play(e) {
     case 'jump': tone('square', 260, 620, 0.14, 0.06); break;
     case 'land': tone('triangle', 150, 80, 0.06, 0.08); break;
     case 'suck': tone('sine', 300, 1500, 0.2, 0.14); hiss(500, 3000, 2, 0.2, 0.18); break;
+    case 'gulp': tone('sine', 380, 1100, 0.08, 0.16); break;
     case 'caught': tone('sine', 700, 160, 0.13, 0.25); tone('square', 520, 780, 0.08, 0.06, 0.06); break;
     case 'warn': arp([880, 660, 880, 660], 'square', 0.09, 0.07, 0.07); break;
     case 'throw': tone('sine', 180, 520, 0.14, 0.3); hiss(1800, 400, 1, 0.16, 0.25); break;

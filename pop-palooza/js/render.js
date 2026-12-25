@@ -4,7 +4,7 @@ import { fx, FX } from './kit.js';
 import { creature, thing } from './models.js';
 import { Place } from './world.js';
 import { FH, PLAT } from './levels.js';
-import { HOLD_WARN, HOLD_MAX } from './sim.js';
+import { HOLD_WARN, HOLD_MAX, WINDUP, BOSS_WINDUP } from './sim.js';
 
 const D = 30, BIG = 1.2,   // characters are drawn a touch bigger than their hit boxes
   lerp = THREE.MathUtils.lerp, clamp = THREE.MathUtils.clamp;
@@ -224,7 +224,7 @@ export class View {
     c.rotation.z = moving ? -e.dir * (e.charge > 0 ? 0.3 : 0.06) + Math.sin(u.ph) * 0.05 : 0;
     c.scale.set(1, 1, 1);
     if (P.jaw) P.jaw.rotation.x = 0.15 + Math.abs(Math.sin(this.t * 5 + e.t)) * 0.45;
-    if (e.tele > 0) { const k = 1 - e.tele / 0.5; c.scale.set(1 + k * 0.12, 1 - k * 0.14, 1 + k * 0.12); u.mat.userData.uFlash.value = Math.max(0, Math.sin(this.t * 40)) * 0.35; if (P.armR) P.armR.rotation.x = -1.8 * k; }
+    if (e.tele > 0) { const k = 1 - e.tele / WINDUP; c.scale.set(1 + k * 0.12, 1 - k * 0.14, 1 + k * 0.12); u.mat.userData.uFlash.value = Math.max(0, Math.sin(this.t * 40)) * 0.35; if (P.armR) P.armR.rotation.x = -1.8 * k; }
     else u.mat.userData.uFlash.value = 0;
     if (e.stun > 0 || e.state === 'suck') { // caught in the beam: stretched and shaken towards the nozzle
       const k = clamp(e.suck, 0, 1), j = Math.sin(this.t * 46 + e.t);
@@ -243,7 +243,7 @@ export class View {
   boss(b, g, dt) {
     const k = b.kind, o = this.get(b.id, () => { const h = new THREE.Group(); h.userData = { m: [] }; const add = (n) => { const c = creature(n); h.add(c); h.userData.m.push(c); return c; }; add(k); if (k === 'dragon') for (let i = 0; i < 6; i++) add('dragonseg'); if (k === 'twohead') { add('planthead'); add('planthead'); for (let i = 0; i < 16; i++) add('vine'); } return h; });
     const u = o.userData, c = u.m[0], P = c.userData.parts, t = this.t, z = 2;
-    const rage = b.tele > 0 ? 1 - b.tele / 0.65 : 0;
+    const rage = b.tele > 0 ? 1 - b.tele / BOSS_WINDUP : 0;
     const fl = b.flash > 0 ? 0.8 * (b.flash / 0.35) : b.dying ? Math.max(0, Math.sin(t * 40)) * 0.6 : rage * Math.max(0, Math.sin(t * 36)) * 0.35;
     for (const m of u.m) m.userData.mat.userData.uFlash.value = fl;
     let s = b.dying ? Math.max(0.1, 1 - Math.max(0, b.dying - 1.6) * 1.1) : 1;
@@ -299,7 +299,7 @@ export class View {
   }
   shot(s, dt) {
     const o = this.get(s.id, () => thing(s.type)), col = SHOTC[s.type] || 0xffffff;
-    this.put(o, s.x, s.y, s.through ? 2.3 : 0.4, s.r / 0.28);
+    this.put(o, s.x, s.y, s.through ? 2.3 : 0.4, (s.r / 0.28) * (s.by ? Math.max(0.15, 1 - s.pull * 0.8) : 1)); // shrinking into the nozzle
     if (s.type === 'laser' || s.type === 'fire' || s.type === 'missile' || s.type === 'water') { o.rotation.set(0, 0, 0); o.lookAt(o.position.x + s.vx, o.position.y + s.vy, o.position.z + 0.001); }
     else if (s.type === 'flame') { const k = Math.min(1, s.t * 6, s.life * 4); o.scale.multiplyScalar(k * (1 + Math.sin(this.t * 24 + s.id) * 0.1)); o.scale.y *= 1 + Math.sin(this.t * 31 + s.id) * 0.18; }
     else { o.rotation.z -= Math.sign(s.vx || 1) * dt * 9; o.rotation.y = s.type === 'mini' || s.type === 'pumpkin' ? 0.4 : this.t * 3; }
@@ -352,6 +352,7 @@ export class View {
       case 'shatter': for (const c of [0xffe060, 0xff7a30, 0x70e8ff, 0xffffff]) this.spark(e.x, e.y, c, { n: 22 + e.n * 5, v: 9 + e.n, up: 4, life: 1.05, g: 14, size: 0.42 }); this.flash(e.x, e.y, 0xffd070, 8, 3.2, 0.55); this.shake = 0.3; break;
       case 'die': case 'escape': this.spark(e.x, e.y + 0.7, 0xff4050, { n: 30, v: 7 }); this.flash(e.x, e.y + 0.7, 0xff3040, 6, 2.6, 0.5); this.shake = 0.35; break;
       case 'respawn': case 'summon': this.spark(e.x, e.y + 0.5, 0x90d0ff, { n: 18, v: 4, g: 0 }); break;
+      case 'gulp': this.spark(e.x, e.y, SHOTC[e.kind] || 0xffffff, { n: 5, v: 2, life: 0.25 }); break;
       case 'puff': this.spark(e.x, e.y, SHOTC[e.kind] || 0xffffff, { n: 8, v: 3, life: 0.35 }); break;
       case 'item': case 'power': case 'life': this.spark(e.x, e.y + 0.4, 0xffe070, { n: 12, v: 4, g: 0, life: 0.4 }); break;
       case 'letter': case 'popped': s(0x9adfff, { n: 24, v: 6, g: 2, life: 0.5 }); this.flash(e.x, e.y, 0x9adfff, 4); break;

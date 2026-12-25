@@ -1,6 +1,6 @@
 // node pop-palooza/test.mjs - a bot plays all 100 stages, upright and sideways, and the rules are checked.
 import assert from 'node:assert';
-import { Game, HOLD_MAX } from './js/sim.js';
+import { Game, HOLD_MAX, HOLD_FIRE, WINDUP } from './js/sim.js';
 import { Bot } from './js/bot.js';
 import { LEVELS, STAGES, FH, WORD, isBoss, makeLayout } from './js/levels.js';
 
@@ -49,6 +49,19 @@ const dummy = (g, x, y = 0) => { const e = g.addEnemy('spitter', x, y); e.stun =
   const e = dummy(g, 2); run(g, 0.3, { beam: true }); assert(e.suck > 0 && !p.load.length);
   run(g, 0.6); assert.equal(e.suck, 0, 'progress is lost when the beam stops');
   run(g, 1.2, { beam: true }); assert.equal(p.load.length, 1, 'held beam captures');
+}
+{ // the beam swallows shots, but only in front
+  const g = empty(), p = g.players[0]; Object.assign(p, { x: 0, face: 1 }); dummy(g, 9.5).kind = 'mummy';
+  g.shoot(2.5, 0.7, -8, 0, 'fire'); g.shoot(1.5, 0.3, 0, 0, 'flame', 0, 9);
+  const ev = run(g, 1, { beam: true }); assert.equal(ev.filter((e) => e === 'gulp').length, 2); assert.equal(p.lives, 3); assert.equal(p.load.length, 0);
+  g.shoot(-2.5, 0.7, 8, 0, 'fire'); run(g, 1, { beam: true }); assert.equal(p.lives, 2, 'a shot from behind still hurts');
+  const h = empty(); dummy(h, 9.5); h.shoot(2.5, 0.7, -8, 0, 'fire'); run(h, 1); assert.equal(h.players[0].lives, 2, 'no beam, no help');
+}
+{ // monsters wait before firing, and the longer beam works
+  const g = empty(), p = g.players[0]; p.inv = 1e9; g.addEnemy('spitter', 5, 0); let t = 0;
+  while (!g.w.shots.length && t < 30) { g.update(DT, []); t += DT; }
+  assert(t >= HOLD_FIRE + WINDUP - 0.05 && t < 30, 'first shot after ' + t);
+  const a = g.reach(p); g.take(p, { kind: 'range', x: 0, y: 0 }); assert(g.reach(p) > a + 1);
 }
 { // kept too long, it breaks out and costs a life and the power-ups
   const g = empty(), p = g.players[0]; Object.assign(p, { face: 1, power: 2, speed: 2 });
