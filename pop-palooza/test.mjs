@@ -1,0 +1,101 @@
+// node pop-palooza/test.mjs - a bot plays all 100 stages, upright and sideways, and the rules are checked.
+import assert from 'node:assert';
+import { Game, HOLD_MAX } from './js/sim.js';
+import { Bot } from './js/bot.js';
+import { LEVELS, STAGES, FH, WORD, isBoss, makeLayout } from './js/levels.js';
+
+const DT = 1 / 60;
+for (const land of [true, false]) for (let l = 1; l <= 10; l++) for (let s = 1; s <= STAGES; s++) {
+  const m = makeLayout(l, s, land);
+  assert.equal(m.n, land ? 4 : 5, 'four floors sideways, five upright');
+  assert.deepEqual(m.floors[0].gaps, [], 'the bottom is solid');
+  for (const f of m.floors.slice(1)) { assert(f.gaps.length, 'every upper floor has a way down'); for (const g of f.gaps) assert(g[1] - g[0] >= 2, 'gap is wide enough'); }
+}
+
+let clears = 0, runs = 0, slow = [], deaths = 0, bonuses = 0;
+const only = process.argv[2];
+for (const land of [true, false]) for (let l = 1; l <= 10; l++) for (let s = 1; s <= STAGES; s++) {
+  if (only && only !== `${l}-${s}`) continue;
+  const g = new Game({ land, level: l, stage: s, seed: l * 100 + s });
+  const bot = new Bot(g);
+  let t = 0, done = false;
+  for (; t < 400 && !done; t += DT) {
+    g.update(DT, [bot.think(DT)]);
+    for (const e of g.events) {
+      if (e.type === 'clear') done = true;
+      if (e.type === 'die') deaths++;
+      if (e.type === 'bonus') bonuses++;
+    }
+    g.events.length = 0;
+    if (g.state === 'continue') g.insertCoin();
+    const m = g.w.map;
+    for (const b of [...g.players.filter((p) => !p.dead), ...g.w.enemies, ...g.w.balls, ...g.w.items]) {
+      assert(Number.isFinite(b.x + b.y), `finite ${l}-${s}`);
+      assert(Math.abs(b.x) <= m.half + 0.01 && b.y >= -0.01, `inside the field ${l}-${s}`);
+    }
+  }
+  runs++; if (done) clears++; else slow.push(`${land ? 'L' : 'P'}${l}-${s}`);
+}
+console.log(`bot cleared ${clears}/${runs} stages, ${deaths} deaths, ${bonuses} bonus levels; not cleared: ${slow.join(' ') || 'none'}`);
+if (only) process.exit();
+assert(clears === runs, 'every stage can be finished');
+
+// ---- rules
+const empty = (o = {}) => { const g = new Game({ land: true, seed: 3, ...o }); g.w.enemies = []; g.w.map.blocks = []; g.setState('play'); g.w.nextBubble = 1e9; g.players[0].inv = 0; return g; };
+const run = (g, secs, inp = {}) => { const ev = []; for (let t = 0; t < secs; t += DT) { g.update(DT, [inp]); ev.push(...g.events); g.events.length = 0; } return ev.map((e) => e.type); };
+const dummy = (g, x, y = 0) => { const e = g.addEnemy('spitter', x, y); e.stun = 1e9; return e; };
+{ // beam contact must be kept up
+  const g = empty(), p = g.players[0]; Object.assign(p, { x: 0, face: 1 });
+  const e = dummy(g, 2); run(g, 0.3, { beam: true }); assert(e.suck > 0 && !p.load.length);
+  run(g, 0.6); assert.equal(e.suck, 0, 'progress is lost when the beam stops');
+  run(g, 1.2, { beam: true }); assert.equal(p.load.length, 1, 'held beam captures');
+}
+{ // kept too long, it breaks out and costs a life and the power-ups
+  const g = empty(), p = g.players[0]; Object.assign(p, { face: 1, power: 2, speed: 2 });
+  dummy(g, 2); const ev = run(g, HOLD_MAX + 1.5, { beam: true });
+  assert(ev.includes('warn') && ev.includes('escape') && p.lives === 2 && p.power === 0 && p.speed === 0);
+}
+{ // swept up before the first bounce, bowled over after it, shatters at the bottom, never hurts the player
+  const g = empty(), p = g.players[0]; Object.assign(p, { x: 0, face: 1, load: ['spitter'] });
+  dummy(g, 4); dummy(g, -6);
+  const ev = run(g, 5);
+  assert.deepEqual(ev.filter((e) => ['sweep', 'bounce', 'bowl', 'shatter'].includes(e)), ['sweep', 'bounce', 'bowl', 'shatter']);
+  assert.equal(p.lives, 3); assert(ev.includes('clear'));
+}
+{ // a ball thrown on the top floor works its way down to the bottom
+  const g = empty(), p = g.players[0]; Object.assign(p, { x: g.w.map.floors[3].segs[0][0] + 1, y: 3 * FH, face: 1, load: ['spitter'] });
+  dummy(g, 0, 0).hide = 1e9; g.w.enemies[0].kind = 'mudman';
+  let low = 99; for (let t = 0; t < 12; t += DT) { g.update(DT, []); for (const b of g.w.balls) low = Math.min(low, b.y); }
+  assert(low < 0.5, 'ball reached the bottom'); assert.equal(g.w.balls.length, 0);
+}
+for (const boss of [false, true]) { // the word sends you to the bonus level and back, even mid-boss
+  const g = empty(boss ? { stage: 4 } : {}), w = g.w; dummy(g, 9);
+  g.word.fill(true); run(g, 0.02); assert(g.w.bonus && g.word.every((v) => !v), 'word resets');
+  assert(g.w.items.some((i) => i.kind === 'life'), 'extra life on offer');
+  const p = g.players[0]; g.setState('play'); g.w.time = 0.01; p.inv = 0;
+  assert(run(g, 25).includes('vampire'), 'vampire comes when time is up');
+  assert(g.w === w && !w.bonus, 'back where we were');
+}
+{ // bosses only take damage from thrown monsters
+  const g = empty({ stage: 4 }), b = g.w.boss, p = g.players[0];
+  p.inv = 1e9; b.hp = 2; g.w.balls.push({ id: -1, x: b.parts[0].x, y: b.parts[0].y - 0.5, vx: 1, vy: 0, hw: 0.5, r: 0.5, kinds: ['spitter', 'spitter'], n: 2, bounces: 0, spin: 0, p, t: 0 });
+  const ev = run(g, 4); assert(ev.includes('bossDown') && ev.includes('clear'));
+}
+{ // out of lives, insert a coin
+  const g = empty(), p = g.players[0]; dummy(g, 9); p.lives = 1; g.kill(p); run(g, 1.2);
+  assert.equal(g.state, 'continue'); g.insertCoin(); assert.equal(g.state, 'play'); assert.equal(p.lives, 3);
+}
+{ // turning the phone keeps the stage going
+  const g = empty(); dummy(g, 5, FH); g.turn(false); assert.equal(g.w.map.n, 5); run(g, 1); assert.equal(g.w.enemies.length, 1);
+}
+for (let l = 1; l <= 10; l++) for (const s of [3, 4]) { // and turning it over and over breaks nothing, bosses and bonus level included
+  const g = new Game({ land: false, level: l, stage: s, seed: l }), bot = new Bot(g);
+  for (let i = 1; i < 3600; i++) {
+    if (i % 97 === 0) g.turn(!g.land);
+    if (i === 1500) g.word.fill(true);
+    g.update(DT, [bot.think(DT)]); g.events.length = 0; if (g.state === 'continue') g.insertCoin();
+  }
+}
+{ const g = empty({ level: 10, stage: 10 }); assert(g.w.boss); g.w.boss = null; run(g, 8); assert.equal(g.state, 'won'); }
+assert.equal(WORD.length, 10); assert.equal(LEVELS.length, 10); assert(isBoss(1, 4) && isBoss(1, 8) && !isBoss(1, 10) && isBoss(10, 10));
+console.log('ok: rules hold');
