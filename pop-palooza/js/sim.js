@@ -3,6 +3,8 @@ import { LEVELS, STAGES, FH, WORD, KINDS, BOSSES, isBoss, makeLayout, rng } from
 
 const G = 40, JUMP = 17.2;
 export const HOLD_MAX = 6.5, HOLD_WARN = 3.6, BALL_V = 11.5;
+// monsters hold fire when they first appear, then wind up in plain sight before every attack
+export const HOLD_FIRE = 3, WINDUP = 1, BOSS_WINDUP = 1.1;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const VALUE = { coin: 200, bill: 500, gem: 1000, ruby: 2000 };
 const POWER = ['range', 'power', 'speed'];
@@ -66,7 +68,7 @@ export class Game {
   addEnemy(kind, x, y) {
     const K = KINDS[kind];
     const e = { id: uid++, kind, x, y, vx: 0, vy: 0, hw: 0.42, dir: this.rand() < 0.5 ? -1 : 1, on: -1, state: 'walk', stun: 0, suck: 0, inBeam: false,
-      cd: K.cd * (0.6 + this.rand()), tele: 0, charge: 0, hide: 0, burst: 0, hopCd: 1 + this.rand() * 2, fall: null, mad: 1, t: this.rand() * 9 };
+      cd: Math.max(HOLD_FIRE, K.cd * (0.6 + this.rand())), tele: 0, charge: 0, hide: 0, burst: 0, hopCd: 1 + this.rand() * 2, fall: null, mad: 1, t: this.rand() * 9 };
     this.w.enemies.push(e);
     return e;
   }
@@ -165,7 +167,7 @@ export class Game {
 
   // ---------------------------------------------------------------- players
   resetPower(p) { p.range = p.power = p.speed = 0; }
-  reach(p) { return 3 + p.range * 0.9; }
+  reach(p) { return 3 + p.range * 1.4; }
   cap(p) { return 3 + p.power; }
   stepPlayer(p, inp, dt) {
     if (p.out) return;
@@ -199,6 +201,11 @@ export class Game {
     p.pulling = false;
     if (p.beam) {
       const R = this.reach(p);
+      // anything fired at you is swallowed too; it takes no room in the tank
+      for (const s of this.w.shots) {
+        const dx = (s.x - p.x) * p.face;
+        if (!s.by && dx > -0.2 && dx < R && Math.abs(s.y - p.y - 0.65) < 0.95) { s.by = p; s.pull = 0; }
+      }
       for (const e of this.w.enemies) {
         const dx = (e.x - p.x) * p.face, dy = e.y - p.y;
         if (e.state === 'suck' || e.hide > 0 || dx < -0.2 || dx > R || Math.abs(dy) > 0.95) continue;
@@ -276,7 +283,7 @@ export class Game {
       const same = Math.abs(target.y - e.y) < 1.4;
       if (K.atk === 'trail' || K.atk === 'hide' || same || (K.atk === 'lob' && Math.abs(target.x - e.x) < 6 && target.y < e.y + 1)) {
         if (same) e.dir = Math.sign(target.x - e.x) || e.dir;
-        e.tele = K.atk === 'trail' ? 0.12 : 0.5; e.cd = K.cd * (0.8 + this.rand() * 0.5);
+        e.tele = K.atk === 'trail' ? 0.12 : WINDUP; e.cd = K.cd * (1 + this.rand() * 0.5);
       } else e.cd = 0.4;
     }
     e.vx = e.on >= 0 || e.vy > 0 ? e.dir * speed : e.vx * 0.9;
@@ -320,6 +327,12 @@ export class Game {
   }
   stepShot(s, dt) {
     const { map } = this.w, py = s.y;
+    if (s.by) { // caught in a vacuum: harmless, and gone in a moment
+      const p = s.by, k = Math.min(1, dt * 16);
+      s.pull += dt * 6; s.x += (p.x + p.face * 0.6 - s.x) * k; s.y += (p.y + 0.7 - s.y) * k;
+      if (s.pull >= 1 || p.dead || p.out) { s.gone = true; this.emit('gulp', { x: s.x, y: s.y, kind: s.type }); }
+      return;
+    }
     s.t += dt; s.life -= dt; s.vy -= s.g * dt;
     if (s.home) {
       const p = this.nearest(s.x, s.y);
@@ -378,8 +391,13 @@ export class Game {
     if (this.w.bonus) return;
     const q = this.rand();
     if (q < 0.17 && !this.w.boss) this.addBubble(x, y);
-    const k = q > 0.86 ? POWER[Math.floor(this.rand() * 3)] : n >= 4 && q > 0.45 ? 'ruby' : q > 0.6 ? 'gem' : q > 0.38 ? 'bill' : 'coin';
+    const k = q > 0.84 ? this.pickPower() : n >= 4 && q > 0.45 ? 'ruby' : q > 0.6 ? 'gem' : q > 0.38 ? 'bill' : 'coin';
     this.addItem(k, x, y);
+  }
+  // the longer beam turns up most until someone has one
+  pickPower() {
+    const need = !this.players.some((p) => p.range) && !this.w.items.some((i) => i.kind === 'range');
+    return need && this.rand() < 0.7 ? 'range' : POWER[Math.floor(this.rand() * 3)];
   }
   addItem(kind, x, y, still) {
     const lim = this.w.map.half - 0.6;
@@ -503,7 +521,7 @@ export class Game {
   spawnBoss() {
     const kind = LEVELS[this.level - 1].boss, B = BOSSES[kind], { map } = this.w;
     const hp = B.hp + (this.stage === 8 ? 4 : this.stage === 10 ? 10 : 0);
-    this.w.boss = { id: uid++, kind, hp, max: hp, x: map.half - 2.6, y: 0, tx: 0, ty: 0, t: 0, cd: 2.5, tele: 0, flash: 0, spawn: 1.2, parts: [], dying: 0, away: 0, move: 2, arc: null, dir: -1, trail: [], shotN: 0 };
+    this.w.boss = { id: uid++, kind, hp, max: hp, x: map.half - 2.6, y: 0, tx: 0, ty: 0, t: 0, cd: HOLD_FIRE, tele: 0, flash: 0, spawn: 1.2, parts: [], dying: 0, away: 0, move: 2, arc: null, dir: -1, trail: [], shotN: 0 };
     this.moveBoss(this.w.boss, 0);
   }
   moveBoss(b, dt) {
@@ -571,7 +589,7 @@ export class Game {
       if (b.dying > 2.4) {
         this.w.boss = null;
         for (let i = 0; i < 12; i++) this.addItem(i % 3 === 0 ? 'ruby' : i % 3 === 1 ? 'gem' : 'bill', b.x, b.y + 1.5);
-        this.addItem(POWER[Math.floor(this.rand() * 3)], b.x, b.y + 1.5);
+        this.addItem(this.pickPower(), b.x, b.y + 1.5);
         this.emit('bossDead', { x: b.x, y: b.y + 1.5 });
       }
       return;
@@ -590,7 +608,7 @@ export class Game {
     }
     const rage = 1 + 0.6 * (1 - b.hp / b.max) + this.level * 0.03;
     if (b.tele > 0) { b.tele -= dt; if (b.tele <= 0 && !b.away) this.bossAttack(b); }
-    else if ((b.cd -= dt * rage) <= 0 && !b.away) { b.cd = 3.1; b.tele = 0.65; this.emit('bossTele', { x: b.x, y: b.y + 1.5 }); }
+    else if ((b.cd -= dt * rage) <= 0 && !b.away) { b.cd = 3.1; b.tele = BOSS_WINDUP; this.emit('bossTele', { x: b.x, y: b.y + 1.5 }); }
   }
   bossAttack(b) {
     const p = this.nearest(b.x, b.y), x = b.x, y = b.y + 1.5, k = b.kind;

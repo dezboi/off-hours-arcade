@@ -13,7 +13,7 @@ document.body.classList.toggle('touch', touch);
 let best = +store.get('best') || 0, reached = clampLevel(+store.get('reached') || 1), pick = clampLevel(+Q.get('level') || reached), players = 1;
 if (Q.has('level')) reached = Math.max(reached, pick);
 let mode = 'title', paused = false, game = null, bots = [], view = null;
-A.sound.muted = store.get('mute') === '1';
+for (const k of ['music', 'sfx']) A.sound[k] = (store.get(k) ?? (store.get('mute') === '1' ? '0' : '1')) === '1'; // 'mute' is the old single switch
 function clampLevel(n) { return Math.max(1, Math.min(10, Math.round(n) || 1)); }
 
 // ---------------------------------------------------------------- layout
@@ -28,20 +28,21 @@ function resize() {
 }
 
 // ---------------------------------------------------------------- keys and touch
-const keys = new Set(), pad = { x: 0, jump: false, beam: false };
+const keys = new Set(), pad = { x: 0, up: false, jump: false, beam: false };
 const any = (...k) => k.some((c) => keys.has(c));
 function inputs() {
   if (players === 2) return [
     { x: any('KeyD') - any('KeyA'), jump: any('KeyW'), beam: any('Space', 'KeyF') },
     { x: any('ArrowRight') - any('ArrowLeft'), jump: any('ArrowUp'), beam: any('Enter', 'NumpadEnter', 'ShiftRight', 'Slash') }];
-  return [{ x: any('ArrowRight', 'KeyD') - any('ArrowLeft', 'KeyA') || pad.x, jump: any('ArrowUp', 'KeyW', 'KeyZ') || pad.jump, beam: any('Space', 'KeyX', 'ShiftLeft', 'ShiftRight') || pad.beam }];
+  return [{ x: any('ArrowRight', 'KeyD') - any('ArrowLeft', 'KeyA') || pad.x, jump: any('ArrowUp', 'KeyW', 'KeyZ') || pad.jump || pad.up, beam: any('Space', 'KeyX', 'ShiftLeft', 'ShiftRight') || pad.beam }];
 }
 addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   if (/^(Arrow|Space)/.test(e.code)) e.preventDefault();
   if (e.repeat) return;
   const go = e.code === 'Enter' || e.code === 'Space';
-  if (e.code === 'KeyM') mute();
+  if (e.code === 'KeyM') flip('music');
+  else if (e.code === 'KeyN') flip('sfx');
   else if (e.code === 'KeyP' || e.code === 'Escape') { if (mode === 'play') pause(!paused); }
   else if (go && document.activeElement?.tagName === 'BUTTON' && !document.activeElement.closest('.hidden') && (mode !== 'play' || paused || game.state === 'continue')) return; // the button handles it
   else if (go && mode === 'title') start(1);
@@ -51,20 +52,26 @@ addEventListener('keydown', (e) => {
   else keys.add(e.code);
 });
 addEventListener('keyup', (e) => keys.delete(e.code));
-addEventListener('blur', () => { keys.clear(); Object.assign(pad, { x: 0, jump: false, beam: false }); });
+addEventListener('blur', () => { keys.clear(); Object.assign(pad, { x: 0, up: false, jump: false, beam: false }); });
 
-// left thumb: put it down anywhere on the left and slide. right thumb: two buttons.
+// left thumb: put it down anywhere on the left and slide sideways to move, up to jump. right thumb: two buttons.
 const stick = $('stick'), nub = stick.firstElementChild;
-let sid = null, sx = 0;
+let sid = null, sx = 0, sy = 0;
+const REACH = 44, UP = 26; // how far the nub slides, and how far up counts as a jump
 const place = (x, y) => { stick.style.left = x + 'px'; stick.style.top = y + 'px'; };
-$('zone').addEventListener('pointerdown', (e) => { sid = e.pointerId; try { $('zone').setPointerCapture(sid); } catch { /* fine */ } sx = e.clientX; place(e.clientX, e.clientY); stick.classList.add('on'); e.preventDefault(); });
+$('zone').addEventListener('pointerdown', (e) => { sid = e.pointerId; try { $('zone').setPointerCapture(sid); } catch { /* fine */ } sx = e.clientX; sy = e.clientY; place(e.clientX, e.clientY); stick.classList.add('on'); e.preventDefault(); });
 $('zone').addEventListener('pointermove', (e) => {
   if (e.pointerId !== sid) return;
-  let d = e.clientX - sx;
-  if (Math.abs(d) > 44) { sx += d - Math.sign(d) * 44; d = Math.sign(d) * 44; stick.style.left = sx + 'px'; } // the stick follows, so turning back is quick
-  pad.x = Math.abs(d) > 9 ? Math.sign(d) : 0; nub.style.transform = `translate(${d}px,0)`;
+  let d = e.clientX - sx, u = sy - e.clientY;
+  // the stick follows, so turning back or flicking up again is quick
+  if (Math.abs(d) > REACH) { sx += d - Math.sign(d) * REACH; d = Math.sign(d) * REACH; }
+  if (u > REACH) { sy -= u - REACH; u = REACH; } else if (u < 0) { sy -= u; u = 0; }
+  place(sx, sy);
+  pad.x = Math.abs(d) > 9 ? Math.sign(d) : 0;
+  pad.up = u > (pad.up ? UP - 8 : UP); stick.classList.toggle('up', pad.up);
+  nub.style.transform = `translate(${d}px,${-u}px)`;
 });
-const lift = (e) => { if (e.pointerId === sid) { sid = null; pad.x = 0; nub.style.transform = ''; stick.classList.remove('on'); stick.style.left = stick.style.top = ''; } };
+const lift = (e) => { if (e.pointerId === sid) { sid = null; pad.x = 0; pad.up = false; nub.style.transform = ''; stick.classList.remove('on', 'up'); stick.style.left = stick.style.top = ''; } };
 for (const t of ['pointerup', 'pointercancel']) $('zone').addEventListener(t, lift);
 for (const [id, k] of [['jump', 'jump'], ['vac', 'beam']]) {
   const b = $(id);
@@ -103,7 +110,15 @@ function pause(p) {
   if (mode !== 'play' || game.state === 'continue' && p) return;
   paused = p; show('pause', p); A.beam(false); p ? A.suspendAudio() : A.resumeAudio();
 }
-function mute() { A.unlockAudio(); A.setMuted(!A.sound.muted); store.set('mute', A.sound.muted ? '1' : '0'); $('mute').classList.toggle('off', A.sound.muted); }
+// music and game sounds switch off separately, in the corner or on the pause screen
+function flip(k) { A.unlockAudio(); if (paused) A.suspendAudio(); A.setSound(k, !A.sound[k]); store.set(k, A.sound[k] ? '1' : '0'); switches(); }
+function switches() {
+  for (const b of document.querySelectorAll('[data-sound]')) {
+    const on = A.sound[b.dataset.sound];
+    b.classList.toggle('off', !on); b.setAttribute('aria-pressed', on);
+    const t = b.querySelector('b'); if (t) t.textContent = on ? 'ON' : 'OFF';
+  }
+}
 function coin() { game.insertCoin(); show('cont', false); keys.clear(); }
 let endT = 0;
 function finish(won) {
@@ -117,10 +132,11 @@ function finish(won) {
 }
 $('one').onclick = () => start(1); $('two').onclick = () => start(2); show('two', !touch);
 $('prev').onclick = () => { pick = clampLevel(pick - 1); picker(); }; $('nextl').onclick = () => { pick = Math.min(reached, pick + 1); picker(); };
-$('pbtn').onclick = () => { pause(!paused); $('pbtn').blur(); }; $('mute').onclick = () => { mute(); $('mute').blur(); };
+$('pbtn').onclick = () => { pause(!paused); $('pbtn').blur(); };
+for (const b of document.querySelectorAll('[data-sound]')) b.onclick = () => { flip(b.dataset.sound); b.blur(); };
 $('resume').onclick = () => pause(false); $('quit').onclick = () => { A.resumeAudio(); title(); };
 $('coin').onclick = coin; $('again').onclick = title;
-$('mute').classList.toggle('off', A.sound.muted);
+switches();
 // phones keep a hidden page's sound playing, so go quiet when hidden
 document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(true); A.suspendAudio(); } else if (!paused) A.resumeAudio(); });
 addEventListener('pagehide', () => A.suspendAudio());
@@ -133,7 +149,7 @@ let shown = {};
 const put = (id, v) => { if (shown[id] !== v) { shown[id] = v; $(id).textContent = v; } };
 function hud() {
   const w = game.w, t = Math.max(0, Math.ceil(w.time));
-  game.players.forEach((p, i) => { put('s' + (i + 1), p.score.toLocaleString()); put('l' + (i + 1), p.out ? 'OUT' : '♥'.repeat(Math.min(5, Math.max(0, p.lives))) + (p.lives > 5 ? '+' + (p.lives - 5) : '')); const up = ['range', 'power', 'speed'].map((k) => p[k]); put('u' + (i + 1), ['REACH', 'POWER', 'SPEED'].map((n, k) => (up[k] ? `${n} ${up[k]}` : '')).filter(Boolean).join(' · ')); });
+  game.players.forEach((p, i) => { put('s' + (i + 1), p.score.toLocaleString()); put('l' + (i + 1), p.out ? 'OUT' : '♥'.repeat(Math.min(5, Math.max(0, p.lives))) + (p.lives > 5 ? '+' + (p.lives - 5) : '')); const up = ['range', 'power', 'speed'].map((k) => p[k]); put('u' + (i + 1), ['BEAM', 'POWER', 'SPEED'].map((n, k) => (up[k] ? `${n} ${up[k]}` : '')).filter(Boolean).join(' · ')); });
   put('where', w.bonus ? 'BONUS LEVEL' : `${LEVELS[game.level - 1].name} ${game.level}-${game.stage}`);
   put('time', w.vampire ? 'RUN!' : String(t)); $('time').classList.toggle('red', w.hurry);
   const word = game.word.map((v) => +v).join('');
@@ -164,7 +180,7 @@ function handle(e) {
       break;
     case 'clear': banner('CLEAN!', `TIME BONUS ${e.bonus.toLocaleString()}`, 'gold'); break;
     case 'points': popup(e.x, e.y, e.pts.toLocaleString(), e.pts >= 2000 ? 'big' : ''); break;
-    case 'power': popup(e.x, e.y + 1, { range: 'LONGER REACH', power: 'MORE POWER', speed: 'FASTER' }[e.kind], 'big'); break;
+    case 'power': popup(e.x, e.y + 1, { range: 'LONGER BEAM!', power: 'MORE POWER', speed: 'FASTER' }[e.kind], 'big'); break;
     case 'life': popup(e.x, e.y + 1, '1UP', 'big'); break;
     case 'letter': popup(e.x, e.y, e.slot >= 0 ? e.letter : '500', 'big'); break;
     case 'warn': popup(e.p.x, e.p.y + 2.2, 'LET GO!', 'red'); break;
