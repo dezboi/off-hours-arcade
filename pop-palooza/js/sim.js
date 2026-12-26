@@ -1,7 +1,7 @@
 // The rules of POP PALOOZA. No graphics in here, so node can play it (see test.mjs).
-import { LEVELS, STAGES, FH, WORD, KINDS, BOSSES, isBoss, makeLayout, rng } from './levels.js';
+import { LEVELS, STAGES, FH, WORD, KINDS, BOSSES, isBoss, ramp, makeLayout, rng } from './levels.js';
 
-const G = 40, JUMP = 17.2;
+const G = 40, JUMP = 17.2, VAULT = 9.6;
 export const HOLD_MAX = 6.5, HOLD_WARN = 3.6, BALL_V = 11.5;
 // monsters hold fire when they first appear, then wind up in plain sight before every attack
 export const HOLD_FIRE = 3, WINDUP = 1, BOSS_WINDUP = 1.1;
@@ -54,9 +54,9 @@ export class Game {
   }
   spawnWave() {
     const { map } = this.w, L = LEVELS[this.level - 1];
-    const count = Math.min(map.land ? 10 : 7, 3 + Math.floor(this.stage / 2) + Math.floor(this.level / 3) + (map.land ? 1 : 0));
-    // the Moon brings a different handful of earlier creatures to each stage
-    const pool = L.id === 'moon' ? [0, 1, 2, 3].map((i) => L.enemies[(this.stage * 4 + i * 5) % L.enemies.length]) : L.enemies;
+    const count = Math.min(map.land ? 10 : 7, 3 + Math.floor(ramp(this.stage) / 2) + Math.floor(this.level / 3) + (map.land ? 1 : 0));
+    // the Moon brings a different handful of earlier creatures to each stage, and all of them by the fourth
+    const pool = L.id === 'moon' ? [0, 1, 2, 3, 4].slice(0, this.stage === 4 ? 5 : 4).map((i) => L.enemies[(((this.stage - 1) * 4 + i) * 5) % L.enemies.length]) : L.enemies;
     for (let i = 0; i < count; i++) {
       const f = 1 + (i % (map.n - 1)), segs = map.floors[f].segs;
       const s = segs[Math.floor(this.rand() * segs.length)];
@@ -192,6 +192,8 @@ export class Game {
     if (p.jumpBuf > 0 && p.coyote > 0) { p.vy = JUMP; p.jumpBuf = p.coyote = 0; this.emit('jump', { x: p.x, y: p.y }); }
     const air = p.on < 0;
     this.move(p, dt);
+    // walking into a low wall hops it, so you can get past without jumping up to the next floor
+    if (dir && p.on >= 0 && p.wall === dir && Math.abs(p.x) < this.w.map.half - p.hw - 0.01) { p.vy = VAULT; p.on = -1; p.coyote = 0; this.emit('vault', { x: p.x, y: p.y }); }
     if (air && p.on >= 0) this.emit('land', { x: p.x, y: p.y });
 
     // the vacuum: hold to suck, let go to throw
@@ -272,7 +274,7 @@ export class Game {
     }
     if (e.stun > 0) { e.stun -= dt; e.vx = 0; this.move(e, dt); return; }
 
-    const target = this.nearest(e.x, e.y), scale = (1 + this.level * 0.03 + this.stage * 0.02) * e.mad;
+    const target = this.nearest(e.x, e.y), scale = (1 + this.level * 0.03 + ramp(this.stage) * 0.02) * e.mad;
     let speed = K.speed * scale;
     e.cd -= dt; e.hopCd -= dt;
     if (e.hide > 0) { e.hide -= dt; speed *= e.kind === 'yurei' ? 1.5 : 0.25; if (e.hide <= 0) this.emit('unhide', { x: e.x, y: e.y }); }
@@ -520,7 +522,7 @@ export class Game {
   // ---------------------------------------------------------------- bosses
   spawnBoss() {
     const kind = LEVELS[this.level - 1].boss, B = BOSSES[kind], { map } = this.w;
-    const hp = B.hp + (this.stage === 8 ? 4 : this.stage === 10 ? 10 : 0);
+    const hp = B.hp + (this.level === LEVELS.length ? 10 : 0);
     this.w.boss = { id: uid++, kind, hp, max: hp, x: map.half - 2.6, y: 0, tx: 0, ty: 0, t: 0, cd: HOLD_FIRE, tele: 0, flash: 0, spawn: 1.2, parts: [], dying: 0, away: 0, move: 2, arc: null, dir: -1, trail: [], shotN: 0 };
     this.moveBoss(this.w.boss, 0);
   }

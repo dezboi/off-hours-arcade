@@ -39,11 +39,10 @@ h1, h2, .go, #big, #where, #time, #word, #final, #count, .pop, .who b, #controls
 #stick b { position: absolute; top: 9px; font-size: 11px; opacity: .75; } #stick.up b { opacity: 1; color: #ffe04a; } #stick.up { border-color: #ffe04a; }
 #stick i { width: 54px; height: 54px; border-radius: 50%; background: rgba(255,255,255,.75); z-index: 1; } #stick.on { background: rgba(60,30,120,.55); }
 #controls button { position: fixed; z-index: 5; border-radius: 50%; display: grid; place-items: center; text-shadow: 0 2px 0 rgba(0,0,0,.35); border: 3px solid rgba(255,255,255,.75); font-size: 13px; touch-action: none; }
-#jump { right: 118px; bottom: calc(26px + env(safe-area-inset-bottom)); width: 82px; height: 82px; background: rgba(255,90,130,.72); }
-#vac { right: 14px; bottom: calc(66px + env(safe-area-inset-bottom)); width: 98px; height: 98px; background: conic-gradient(#ff3050 calc(var(--h, 0) * 360deg), rgba(40,150,255,.75) 0); }
+#vac { right: 36px; bottom: calc(36px + env(safe-area-inset-bottom)); width: 120px; height: 120px; background: conic-gradient(#ff3050 calc(var(--h, 0) * 360deg), rgba(40,150,255,.75) 0); }
 #vac b { font-size: 26px; line-height: 1; } #vac b:empty { display: none; } #vac { align-content: center; }
 #controls button.on { filter: brightness(1.35); transform: scale(.94); }
-.land #controls #jump { right: 10px; bottom: 10px; width: 74px; height: 74px; } .land #controls #vac { right: 6px; bottom: 94px; width: 86px; height: 86px; font-size: 11px; } .land #zone { height: 78%; }
+.land #controls #vac { right: 6px; bottom: 34px; width: 86px; height: 86px; font-size: 11px; } .land #zone { height: 78%; }
 .land #stick { left: 56px; top: calc(100% - 62px); width: 104px; height: 104px; margin: -52px 0 0 -52px; } .land #stick i { width: 40px; height: 40px; }
 
 #banner { position: fixed; z-index: 4; left: 0; right: 0; top: 30%; text-align: center; opacity: 0; pointer-events: none; padding: 0 12px; }

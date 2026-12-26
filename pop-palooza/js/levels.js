@@ -1,6 +1,7 @@
 // The ten places, who lives there, and how each stage's platforms are laid out.
 export const WORD = 'POPPALOOZA';      // shown as POP PALOOZA
-export const STAGES = 10;              // stages in each level
+export const STAGES = 5;               // stages in each level: four of monsters, then the boss
+export const ramp = (stage) => stage * 2 - 1; // how hard each stage is: 1, 3, 5, 7
 export const FH = 3.1;                 // height of one floor
 export const PLAT = 0.42;              // platform thickness
 
@@ -18,7 +19,7 @@ export const LEVELS = [
 ];
 
 // Every fourth stage is a boss (4 and 8). The Moon's last stage is the final showdown.
-export const isBoss = (level, stage) => stage % 4 === 0 || (level === LEVELS.length && stage === STAGES);
+export const isBoss = (level, stage) => stage === STAGES;
 
 // speed: walking speed. suck: seconds of beam needed. atk: what it does. cd: seconds between attacks.
 export const KINDS = {
@@ -88,9 +89,9 @@ export function makeLayout(level, stage, land) {
     floors.push({ segs, gaps });
     last = gaps;
   }
-  // low walls to hop over; enemies turn back at them and balls bounce off them
+  // low walls, which you hop over just by walking into them; enemies turn back at them and balls bounce off them
   if (stage > 1 && !isBoss(level, stage)) {
-    const want = Math.min(land ? 3 : 2, Math.floor((stage + level) / 4));
+    const want = Math.min(land ? 3 : 2, Math.floor((ramp(stage) + level) / 4));
     for (let i = 0; i < want; i++) {
       const f = 1 + Math.floor(r() * (n - 1));
       const long = floors[f].segs.filter((s) => s[1] - s[0] > 5.6);

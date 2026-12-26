@@ -1,4 +1,4 @@
-// node pop-palooza/test.mjs - a bot plays all 100 stages, upright and sideways, and the rules are checked.
+// node pop-palooza/test.mjs - a bot plays all 50 stages, upright and sideways, and the rules are checked.
 import assert from 'node:assert';
 import { Game, HOLD_MAX, HOLD_FIRE, WINDUP } from './js/sim.js';
 import { Bot } from './js/bot.js';
@@ -82,7 +82,7 @@ const dummy = (g, x, y = 0) => { const e = g.addEnemy('spitter', x, y); e.stun =
   assert(low < 0.5, 'ball reached the bottom'); assert.equal(g.w.balls.length, 0);
 }
 for (const boss of [false, true]) { // the word sends you to the bonus level and back, even mid-boss
-  const g = empty(boss ? { stage: 4 } : {}), w = g.w; dummy(g, 9);
+  const g = empty(boss ? { stage: 5 } : {}), w = g.w; dummy(g, 9);
   g.word.fill(true); run(g, 0.02); assert(g.w.bonus && g.word.every((v) => !v), 'word resets');
   assert(g.w.items.some((i) => i.kind === 'life'), 'extra life on offer');
   const p = g.players[0]; g.setState('play'); g.w.time = 0.01; p.inv = 0;
@@ -90,7 +90,7 @@ for (const boss of [false, true]) { // the word sends you to the bonus level and
   assert(g.w === w && !w.bonus, 'back where we were');
 }
 { // bosses only take damage from thrown monsters
-  const g = empty({ stage: 4 }), b = g.w.boss, p = g.players[0];
+  const g = empty({ stage: 5 }), b = g.w.boss, p = g.players[0];
   p.inv = 1e9; b.hp = 2; g.w.balls.push({ id: -1, x: b.parts[0].x, y: b.parts[0].y - 0.5, vx: 1, vy: 0, hw: 0.5, r: 0.5, kinds: ['spitter', 'spitter'], n: 2, bounces: 0, spin: 0, p, t: 0 });
   const ev = run(g, 4); assert(ev.includes('bossDown') && ev.includes('clear'));
 }
@@ -98,10 +98,22 @@ for (const boss of [false, true]) { // the word sends you to the bonus level and
   const g = empty(), p = g.players[0]; dummy(g, 9); p.lives = 1; g.kill(p); run(g, 1.2);
   assert.equal(g.state, 'continue'); g.insertCoin(); assert.equal(g.state, 'play'); assert.equal(p.lives, 3);
 }
+{ // beat the boss and you're in the next place
+  const g = empty({ level: 1, stage: 5 }); assert(g.w.boss); g.w.boss = null; run(g, 8); assert.equal(`${g.level}-${g.stage}`, '2-1');
+  const seen = new Set(); for (let s = 1; s <= 4; s++) new Game({ level: 10, stage: s }).w.enemies.forEach((e) => seen.add(e.kind)); assert.equal(seen.size, LEVELS[9].enemies.length, 'the Moon has every monster');
+}
+{ // walking into a block hops it without going up a floor, both ways, slow or with the vacuum on
+  for (const [x, inp] of [[1, { x: 1 }], [-1, { x: -1 }], [1, { x: 1, beam: true }]]) {
+    const g = empty(), p = g.players[0], f = 1; g.w.map.floors[f] = { segs: [[-10, 10]], gaps: [] }; g.w.map.blocks = [{ f, x: 0, w: 0.8, h: 0.95 }]; dummy(g, 9, 2 * FH);
+    Object.assign(p, { x: -2 * x, y: f * FH, on: f }); let top = 0;
+    for (let t = 0; t < 1.6; t += DT) { g.update(DT, [inp]); top = Math.max(top, p.y); }
+    assert(p.x * x > 1, 'past the block'); assert(top < 2 * FH - 0.5 && Math.abs(p.y - f * FH) < 0.01, 'still on the same floor');
+  }
+}
 { // turning the phone keeps the stage going
   const g = empty(); dummy(g, 5, FH); g.turn(false); assert.equal(g.w.map.n, 5); run(g, 1); assert.equal(g.w.enemies.length, 1);
 }
-for (let l = 1; l <= 10; l++) for (const s of [3, 4]) { // and turning it over and over breaks nothing, bosses and bonus level included
+for (let l = 1; l <= 10; l++) for (const s of [3, 5]) { // and turning it over and over breaks nothing, bosses and bonus level included
   const g = new Game({ land: false, level: l, stage: s, seed: l }), bot = new Bot(g);
   for (let i = 1; i < 3600; i++) {
     if (i % 97 === 0) g.turn(!g.land);
@@ -109,6 +121,6 @@ for (let l = 1; l <= 10; l++) for (const s of [3, 4]) { // and turning it over a
     g.update(DT, [bot.think(DT)]); g.events.length = 0; if (g.state === 'continue') g.insertCoin();
   }
 }
-{ const g = empty({ level: 10, stage: 10 }); assert(g.w.boss); g.w.boss = null; run(g, 8); assert.equal(g.state, 'won'); }
-assert.equal(WORD.length, 10); assert.equal(LEVELS.length, 10); assert(isBoss(1, 4) && isBoss(1, 8) && !isBoss(1, 10) && isBoss(10, 10));
+{ const g = empty({ level: 10, stage: 5 }); assert(g.w.boss); g.w.boss = null; run(g, 8); assert.equal(g.state, 'won'); }
+assert.equal(WORD.length, 10); assert.equal(LEVELS.length, 10); assert([1, 2, 3, 4].every((s) => !isBoss(1, s)) && isBoss(1, 5) && isBoss(10, 5));
 console.log('ok: rules hold');
