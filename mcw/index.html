@@ -33,9 +33,13 @@
   </div>
 
   <div id="controls" class="hidden">
-    <div id="pad" aria-label="Directional pad"><b class="l">◀</b><b class="u">▲</b><b class="r">▶</b><s></s></div>
+    <div id="shell"></div>
+    <div id="pad" aria-label="Directional pad"><s></s><b class="l">◀</b><b class="u">▲</b><b class="r">▶</b></div>
     <button id="blow" type="button" aria-label="Fire a bubble"><span>BUBBLE</span></button>
   </div>
+
+  <button id="egg1" class="egg hidden" type="button" aria-label="Super Mode"><i></i></button>
+  <button id="egg2" class="egg hidden" type="button" aria-label="Extra sparks"><i></i></button>
 
   <div id="banner"><div id="big"></div><div id="small"></div></div>
 
@@ -47,6 +51,7 @@
     <p class="how">Catch them in bubbles, then touch the bubbles to pop them.<br>Stand on a bubble to ride it up.</p>
     <div class="row"><button id="play" class="go" type="button">PLAY</button><button id="resumeAt" class="go alt hidden" type="button"></button></div>
     <p class="keys keysonly">Move: ← → or A D · Jump: ↑ or W · Bubble: space<br>Pause: P · Music: M · Sounds: N</p>
+    <div class="row"><button class="switch" data-sound="music" type="button">MUSIC <b></b></button><button class="switch" data-sound="sfx" type="button">SOUNDS <b></b></button></div>
     <p id="best"></p>
   </main>
 

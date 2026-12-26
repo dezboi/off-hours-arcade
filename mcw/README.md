@@ -12,7 +12,11 @@ Plain JavaScript and [three.js](https://threejs.org) (r171, MIT licence, in `lib
 | BUBBLE | Space | Blow a bubble (hold to keep blowing) |
 | SUPER FIRE, one tap | Q | Super Fire (Super Mode) |
 | SUPER FIRE, two quick taps | E | Super Fire Wave, once a level (Super Mode) |
-| Corner buttons | P, M, N | Pause, music on/off, game sounds on/off |
+| Buttons by the pause button | P, M, N | Pause, music on/off, game sounds on/off |
+
+On a phone the pad and the bubble button sit on one controller: across the bottom when upright, wrapped round the picture like a handheld when sideways.
+
+Two specks are hidden in the top corners of the title screen and the game. The left one switches Super Mode on or off. The right one turns every pop into a shower of glowing sparks that falls to the ground. Both are remembered.
 
 ## Rules
 - **Bubbles** catch any enemy or shot in their way until they have gone their distance. Then they turn solid, float up and gather under the roof. They burst by themselves in time.

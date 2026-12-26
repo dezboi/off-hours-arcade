@@ -41,8 +41,8 @@ export class View {
     for (const l of 'EXTND') { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); g.font = '96px "Lilita One", Arial Black, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 16; g.lineJoin = 'round'; g.strokeStyle = '#5a1450'; g.strokeText(l, 64, 68); g.fillStyle = '#ffe44a'; g.fillText(l, 64, 68); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; this.letters[l] = new THREE.SpriteMaterial({ map: t, depthWrite: false, toneMapped: false, fog: false }); }
   }
   makeParticles() {
-    const N = (this.N = 1200), g = new THREE.BufferGeometry(), f = (k) => new Float32Array(N * k);
-    Object.assign(this, { pp: f(3), pc: f(3), ps: f(1), pv: f(3), pl: f(1), pm: f(1).fill(1), pg: f(1), pz: f(1), pi: 0 });
+    const N = (this.N = 4200), g = new THREE.BufferGeometry(), f = (k) => new Float32Array(N * k);
+    Object.assign(this, { pp: f(3), pc: f(3), ps: f(1), pv: f(3), pl: f(1), pm: f(1).fill(1), pg: f(1), pz: f(1), pf: new Uint8Array(N), pi: 0 }); this.rings = []; this.fest = false;
     g.setAttribute('position', new THREE.BufferAttribute(this.pp, 3)); g.setAttribute('color', new THREE.BufferAttribute(this.pc, 3)); g.setAttribute('size', new THREE.BufferAttribute(this.ps, 1));
     this.pmat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { k: { value: 30 } },
       vertexShader: 'attribute float size; attribute vec3 color; varying vec3 c; uniform float k; void main(){ c=color; vec4 p=modelViewMatrix*vec4(position,1.); gl_Position=projectionMatrix*p; gl_PointSize=size*k*30./-p.z; }',
@@ -51,7 +51,21 @@ export class View {
   }
   spark(x, y, col, { n = 10, v = 5, size = 0.32, life = 0.6, g = 9, up = 0, z = 1.3 } = {}) {
     const c = new THREE.Color(col);
-    for (let k = 0; k < n; k++) { const i = (this.pi = (this.pi + 1) % this.N), a = Math.random() * 6.283, s = v * (0.3 + Math.random() * 0.7), h = 0.75 + Math.random() * 0.5; this.pp.set([x, y, z], i * 3); this.pv.set([Math.cos(a) * s, Math.sin(a) * s + up, (Math.random() - 0.4) * s * 0.7], i * 3); this.pc.set([c.r * h, c.g * h, c.b * h], i * 3); this.pm[i] = this.pl[i] = life * (0.5 + Math.random() * 0.7); this.pz[i] = size * (0.5 + Math.random() * 0.8); this.pg[i] = g; }
+    for (let k = 0; k < n; k++) { const i = (this.pi = (this.pi + 1) % this.N), a = Math.random() * 6.283, s = v * (0.3 + Math.random() * 0.7), h = 0.75 + Math.random() * 0.5; this.pp.set([x, y, z], i * 3); this.pv.set([Math.cos(a) * s, Math.sin(a) * s + up, (Math.random() - 0.4) * s * 0.7], i * 3); this.pc.set([c.r * h, c.g * h, c.b * h], i * 3); this.pm[i] = this.pl[i] = life * (0.5 + Math.random() * 0.7); this.pz[i] = size * (0.5 + Math.random() * 0.8); this.pg[i] = g; this.pf[i] = 0; }
+  }
+  // the hidden button's fireworks: every pop throws glowing sparks that rain down to the ground, bounce and glimmer there
+  party(x, y, big, rank = 1) {
+    const n = big ? Math.min(260, 130 + rank * 25) : 42, hue = Math.random(), c = new THREE.Color();
+    for (let k = 0; k < n; k++) {
+      const i = (this.pi = (this.pi + 1) % this.N), a = Math.random() * 6.283, s = (big ? 8 : 5) * (0.25 + Math.random() ** 0.6 * 0.75);
+      this.pp.set([x, y, 0.9 + Math.random() * 0.5], i * 3); this.pv.set([Math.cos(a) * s, Math.sin(a) * s + (big ? 3.5 : 2), (Math.random() - 0.5) * 1.2], i * 3);
+      if (k % 5 === 0) c.set(0xfff4d0); else if (big) c.setHSL(Math.random(), 1, 0.6); else c.setHSL((hue + Math.random() * 0.18) % 1, 1, 0.62);
+      this.pc.set([c.r * 1.3, c.g * 1.3, c.b * 1.3], i * 3); this.pm[i] = this.pl[i] = 2.2 + Math.max(0, y) * 0.07 + Math.random() * 1.8; this.pz[i] = (big ? 0.34 : 0.25) * (0.5 + Math.random() * 0.8); this.pg[i] = 7 + Math.random() * 5; this.pf[i] = 1;
+    }
+    const glow = c.setHSL(hue, 1, 0.62).getHex(), other = c.setHSL((hue + 0.4) % 1, 1, 0.62).getHex();
+    this.flash(x, y, glow, big ? 8 : 4.5, big ? 2.6 : 1.5, big ? 0.7 : 0.4); this.rings.push({ id: 'ring' + this.pi + '-' + this.t, x, y, t: 0, r: big ? 4 : 1.9, len: big ? 0.6 : 0.4, col: glow }); if (this.rings.length > 14) this.rings.shift();
+    // and the ground lights up as they land
+    if (big) this.flashes.push({ x, y: 0.3, col: other, reach: 6.5, power: 1.7, life: 1.5, t: 1.5, wait: Math.sqrt(Math.max(0.1, y) / 5) + 0.45 });
   }
   flash(x, y, col, reach = 5, power = 2, life = 0.35) { this.flashes.push({ x, y, col, reach, power, life, t: life }); }
   light(x, y, col, reach, power, z = 1.1) { this.lights.push({ x, y, z, col, reach, power }); }
@@ -107,18 +121,21 @@ export class View {
       for (const b of w.bubbles) this.bubble(b);
       for (const s of w.shots) this.shot(s, dt);
       for (const o of w.foods) this.food(o, dt);
-      this.attacks(w, dt); if (w.chaser) this.chaser(w.chaser, dt); if (w.door) this.door(w.door, dt); if (w.waffle) this.waffle(w.waffle, dt);
+      this.attacks(w, dt); this.shocks(dt); if (w.chaser) this.chaser(w.chaser, dt); if (w.door) this.door(w.door, dt); if (w.waffle) this.waffle(w.waffle, dt);
     }
     for (const [id, o] of this.objs) if (o.userData.seen !== this.frame) { this.scene.remove(o); o.traverse((m) => { if (m.material && (m.material.isShaderMaterial || m.material === o.userData.mat || m.material === o.userData.c?.userData.mat)) m.material.dispose(); }); this.objs.delete(id); }
     this.particles(dt); this.glow(dt, this.cam.position); this.r.render(this.scene, this.cam);
   }
   glow(dt, c) {
-    for (const f of this.flashes) { f.t -= dt; if (f.t > 0) this.light(f.x, f.y, f.col, f.reach, (f.power * f.t) / f.life, 1.4); }
+    for (const f of this.flashes) { if (f.wait > 0) { f.wait -= dt; continue; } f.t -= dt; if (f.t > 0) this.light(f.x, f.y, f.col, f.reach, (f.power * f.t) / f.life, 1.4); }
     this.flashes = this.flashes.filter((f) => f.t > 0); this.lights.sort((a, b) => b.power * b.reach - a.power * a.reach);
     for (let i = 0; i < FX; i++) { const l = this.lights[i], P = fx.uFx.value[i], C = fx.uFxC.value[i]; if (l) { P.set(l.x, l.y, l.z, 1).applyMatrix4(this.cam.matrixWorldInverse); P.w = l.reach; C.set(l.col).multiplyScalar(l.power); } else { P.set(0, -999, 0, 0.001); C.setRGB(0, 0, 0); } }
   }
   particles(dt) {
-    for (let i = 0; i < this.N; i++) { if (this.pl[i] <= 0) { this.ps[i] = 0; continue; } this.pl[i] -= dt; const j = i * 3; this.pv[j + 1] -= this.pg[i] * dt; for (let q = 0; q < 3; q++) this.pp[j + q] += this.pv[j + q] * dt; this.ps[i] = this.pz[i] * Math.max(0, this.pl[i] / this.pm[i]); }
+    for (let i = 0; i < this.N; i++) { if (this.pl[i] <= 0) { this.ps[i] = 0; continue; } this.pl[i] -= dt; const j = i * 3; this.pv[j + 1] -= this.pg[i] * dt; for (let q = 0; q < 3; q++) this.pp[j + q] += this.pv[j + q] * dt; const left = Math.max(0, this.pl[i] / this.pm[i]);
+      if (!this.pf[i]) { this.ps[i] = this.pz[i] * left; continue; }
+      const m = this.fit; if (m) { if (Math.abs(this.pp[j]) > m.half - 0.1) { this.pp[j] = Math.sign(this.pp[j]) * (m.half - 0.1); this.pv[j] *= -0.6; } if (this.pp[j + 1] < 0.1 && this.pp[j + 1] > -0.4 && this.pv[j + 1] < 0 && m.floors[0].segs.some((s) => this.pp[j] > s[0] && this.pp[j] < s[1])) { this.pp[j + 1] = 0.1; this.pv[j + 1] *= -0.45; this.pv[j] *= 0.75; } }
+      this.ps[i] = this.pz[i] * Math.min(1, left * 2.2) * (0.7 + 0.45 * Math.sin(this.t * 22 + i * 1.7)); }
     for (const k of ['position', 'color', 'size']) this.points.geometry.attributes[k].needsUpdate = true;
   }
   // turning to face left or right shows a model's sides, and the swing of the camera adds a little more
@@ -179,6 +196,7 @@ export class View {
     if (f.item) { this.light(f.x, f.y + 0.4, 0xffe080, 2, 0.6 + Math.sin(this.t * 6) * 0.2); if (Math.random() < dt * 5) this.spark(f.x + (Math.random() - 0.5) * 0.7, f.y + Math.random() * 0.8, 0xfff0a0, { n: 1, v: 0, g: -0.6, life: 0.5, size: 0.26 }); }
   }
   strip(id, kind, col) { return this.get(id, () => { const m = new THREE.Mesh(this.quad, this.glowMat(col)); m.material.uniforms.kind.value = kind; m.renderOrder = 8; m.frustumCulled = false; return m; }); }
+  shocks(dt) { for (const q of this.rings) { q.t += dt; if (q.t > q.len) continue; const k = q.t / q.len, o = this.strip(q.id, 2, q.col); this.put(o, q.x, q.y, 1.7, q.r * 2 * (1 - (1 - k) ** 2) + 0.1); o.material.uniforms.a.value = (1 - k) * 0.8; } this.rings = this.rings.filter((q) => q.t <= q.len); }
   attacks(w, dt) {
     for (const f of w.flames) {
       const n = 1 + Math.round(f.spread * 2), fade = Math.min(1, (3.4 - f.t) * 2); this.light(f.x, f.y + 0.4, 0xff7a20, 3 + f.spread, 1.5 * fade);
@@ -218,7 +236,7 @@ export class View {
 
   // ---------------------------------------------------------------- answers to what happens
   react(e) {
-    const { x, y } = e;
+    const { x, y } = e; if (this.fest && (e.type === 'pop' || e.type === 'popfoe')) this.party(x, e.type === 'pop' ? y : y + 0.5, e.type === 'popfoe', e.n);
     switch (e.type) {
       case 'land': if (this.last) this.last.userData.squash = 1; this.spark(x, y + 0.1, 0x908878, { n: 4, v: 1.4, life: 0.3, size: 0.2 }); break;
       case 'pop': this.spark(x, y, e.full ? 0x90ffd8 : 0x90dcff, { n: e.full ? 14 : 8, v: 3.4, life: 0.35, g: 4, size: 0.24 }); this.flash(x, y, 0x90e0ff, 3, 1.2, 0.2); break;

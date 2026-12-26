@@ -16,10 +16,10 @@ for (const k of ['music', 'sfx']) A.sound[k] = (store.get(k) ?? '1') === '1';
 // ---------------------------------------------------------------- layout
 const wide = () => innerWidth > innerHeight;
 function resize() {
-  const land = wide(), short = land && innerHeight < 500, st = $('safe').getBoundingClientRect(), sb = parseFloat(getComputedStyle($('safe')).paddingBottom) || 0;
+  const land = wide(), short = land && innerHeight < 500, st = $('safe').getBoundingClientRect(), cs = getComputedStyle($('safe')), sb = parseFloat(cs.paddingBottom) || 0, sl = parseFloat(cs.paddingLeft) || 0, sr = parseFloat(cs.paddingRight) || 0;
   document.body.classList.toggle('land', land); document.body.classList.toggle('short', short);
   const extra = !short && mode === 'play' && (game?.superMode || game?.w.boss) ? 48 : 0;
-  view.insets = { top: short ? 2 : 58 + st.height - sb + extra, bottom: touch && !land ? 160 + sb : 4, left: short ? 140 : touch && land ? 150 : 0, right: short ? 118 : touch && land ? 130 : 0 };
+  view.insets = { top: short ? 2 : 58 + st.height - sb + extra, bottom: touch && !land ? 168 + sb : 4, left: short ? 140 + sl : touch && land ? 150 + sl : 0, right: short ? 118 + sr : touch && land ? 130 + sr : 0 };
   if (game) { game.turn(land); view.resize(innerWidth, innerHeight, game.w.map); }
 }
 
@@ -50,7 +50,7 @@ addEventListener('blur', letGo);
 // the pad: left, right, up, and the corners between them do both
 const P = $('pad'), lit = () => { P.querySelector('.l').classList.toggle('on', pad.x < 0); P.querySelector('.r').classList.toggle('on', pad.x > 0); P.querySelector('.u').classList.toggle('on', pad.up); };
 let pid = null;
-const feel = (e) => { const r = P.getBoundingClientRect(), x = (e.clientX - r.left - r.width / 2) / (r.width / 2), y = (e.clientY - r.top) / r.height; pad.x = Math.abs(x) > 0.24 ? Math.sign(x) : 0; const up = y < 0.44; if (up && !pad.up) tap.jump = true; pad.up = up; lit(); };
+const feel = (e) => { const r = P.getBoundingClientRect(), x = (e.clientX - r.left - r.width / 2) / (r.width / 2), y = (e.clientY - r.top) / r.height; pad.x = Math.abs(x) > 0.27 ? Math.sign(x) : 0; const up = y < 0.35; if (up && !pad.up) tap.jump = true; pad.up = up; lit(); };
 P.addEventListener('pointerdown', (e) => { pid = e.pointerId; try { P.setPointerCapture(pid); } catch { /* fine */ } feel(e); e.preventDefault(); });
 P.addEventListener('pointermove', (e) => { if (e.pointerId === pid) feel(e); });
 for (const t of ['pointerup', 'pointercancel']) P.addEventListener(t, (e) => { if (e.pointerId === pid) { pid = null; pad.x = 0; pad.up = false; lit(); } });
@@ -67,7 +67,7 @@ const show = (id, on = true) => $(id).classList.toggle('hidden', !on);
 function demo() { game = new Game({ land: wide(), level: Q.has('level') && !demo.n ? lvl(Q.get('level')) : 1 + Math.floor(Math.random() * 99) }); demo.n = 1; bot = new Bot(game); view.wipe(); resize(); }
 function title() {
   mode = 'title'; paused = false; A.setTune(null); for (const s of ['end', 'cont', 'pause', 'hud', 'controls', 'scene']) show(s, false);
-  demo(); show('title'); $('best').textContent = best ? `BEST ${best.toLocaleString()}` : ''; show('resumeAt', reached > 1); $('resumeAt').textContent = `LEVEL ${reached}`;
+  demo(); show('title'); eggs(); $('best').textContent = best ? `BEST ${best.toLocaleString()}` : ''; show('resumeAt', reached > 1); $('resumeAt').textContent = `LEVEL ${reached}`;
 }
 function begin(level) {
   A.unlockAudio(); document.activeElement?.blur(); letGo(); show('title', false); const from = Q.has('level') ? lvl(Q.get('level')) : level;
@@ -75,10 +75,19 @@ function begin(level) {
 }
 function start(level) {
   mode = 'play'; bot = null; paused = false; shown = {}; view.wipe();
-  game = new Game({ land: wide(), level, superMode: Q.has('super') || (level > 1 && store.get('super') === '1') }); if (Q.has('unbroken')) { game.unbroken = true; game.enter(level); }
-  for (const k of ['title', 'end', 'cont']) show(k, false); show('hud'); show('controls', touch); resize();
+  game = new Game({ land: wide(), level, superMode: Q.has('super') || superOn || (level > 1 && store.get('super') === '1') }); if (Q.has('unbroken')) { game.unbroken = true; game.enter(level); }
+  for (const k of ['title', 'end', 'cont']) show(k, false); show('hud'); show('controls', touch); resize(); eggs();
 }
-function playScene(name, then) { mode = 'scene'; after = then; for (const s of ['hud', 'controls', 'title']) show(s, false); show('scene'); scene = new Scene(view, name); scene.sound = (t) => A.play({ type: t }); $('line').textContent = ''; A.setTune('story'); }
+// the two specks in the top corners: Super Mode on the left, extra sparks on the right
+let superOn = store.get('superOn') === '1';
+function eggs() { const on = mode === 'title' || mode === 'play'; show('egg1', on); show('egg2', on); const s = mode === 'play' ? game.superMode : superOn; for (const [k, v] of [['egg1', s], ['egg2', view.fest]]) { $(k).classList.toggle('on', v); $(k).setAttribute('aria-pressed', v); } }
+$('egg1').onclick = () => {
+  $('egg1').blur(); const on = !(mode === 'play' ? game.superMode : superOn); superOn = on; store.set('superOn', on ? '1' : '0');
+  if (mode === 'play') { game.superMode = on; store.set('super', on ? '1' : '0'); if (on) banner('SUPER MODE!', touch ? 'TAP SUPER FIRE · DOUBLE TAP FOR THE WAVE' : 'Q: SUPER FIRE · E: SUPER FIRE WAVE', 'fire'); }
+  eggs();
+};
+$('egg2').onclick = () => { $('egg2').blur(); view.fest = !view.fest; store.set('fest', view.fest ? '1' : '0'); eggs(); };
+function playScene(name, then) { mode = 'scene'; eggs(); after = then; for (const s of ['hud', 'controls', 'title']) show(s, false); show('scene'); scene = new Scene(view, name); scene.sound = (t) => A.play({ type: t }); $('line').textContent = ''; A.setTune('story'); }
 function endScene() { if (!scene) return; scene.end(); scene = null; show('scene', false); view.theme = null; const f = after; after = null; f(); }
 function pause(p) { if (mode !== 'play' || (game.state === 'continue' && p)) return; paused = p; letGo(); show('pause', p); p ? A.suspendAudio() : A.resumeAudio(); }
 function flip(k) { A.unlockAudio(); if (paused) A.suspendAudio(); A.setSound(k, !A.sound[k]); store.set(k, A.sound[k] ? '1' : '0'); switches(); }
@@ -86,7 +95,7 @@ function switches() { for (const b of document.querySelectorAll('[data-sound]'))
 function coin() { game.insertCoin(); show('cont', false); letGo(); document.activeElement?.blur(); }
 let endT = 0;
 function finish(won) {
-  mode = 'end'; endT = 0; A.setTune(null); const s = game.score, nb = s > best; if (nb) { best = s; store.set('best', s); }
+  mode = 'end'; eggs(); endT = 0; A.setTune(null); const s = game.score, nb = s > best; if (nb) { best = s; store.set('best', s); }
   if (won) { reached = 1; store.set('reached', 1); store.set('super', '0'); }
   $('endhead').textContent = won ? (game.superMode ? 'THE FAMILY IS SAVED!' : 'CHARLIE IS SAVED!') : 'GAME OVER'; $('endtext').textContent = won ? (game.superMode ? 'You finished in Super Mode.' : 'Morgan’s parents are still out there. Finish in Super Mode to find them.') : `You reached level ${game.level}.`;
   $('final').textContent = s.toLocaleString(); $('newbest').textContent = nb && s ? 'NEW BEST' : ''; $('coins').textContent = game.credits ? `${game.credits} coin${game.credits > 1 ? 's' : ''} used` : ''; show('cont', false); show('hud', false); show('controls', false); show('end');
@@ -122,7 +131,7 @@ function handle(e) {
     case 'life': popup(e.x, e.y + 1.2, '1UP', true); break;
     case 'extend': banner('EXTEND!', 'EXTRA LIFE · ON TO THE NEXT LEVEL', 'gold'); break;
     case 'hurry': banner('HURRY UP!', '', 'red'); break; case 'chaser': banner('RUN!', 'NOTHING CAN HURT IT', 'red'); break;
-    case 'waffle': banner('SUPER MODE!', touch ? 'TAP SUPER FIRE · DOUBLE TAP FOR THE WAVE' : 'Q: SUPER FIRE · E: SUPER FIRE WAVE', 'fire long'); store.set('super', '1'); break;
+    case 'waffle': banner('SUPER MODE!', touch ? 'TAP SUPER FIRE · DOUBLE TAP FOR THE WAVE' : 'Q: SUPER FIRE · E: SUPER FIRE WAVE', 'fire long'); store.set('super', '1'); eggs(); break;
     case 'wave': banner('SUPER FIRE WAVE', '', 'fire'); break; case 'warp': banner('WARP!', 'TO LEVEL 70', 'gold'); break;
     case 'bossTrap': banner('POP IT!', 'TOUCH THE BUBBLE', 'gold'); break;
     case 'continue': show('cont'); letGo(); break; case 'over': finish(false); break;
@@ -153,6 +162,7 @@ function tune(raw) {
 async function boot() {
   await Promise.race([document.fonts.load('40px "Lilita One"', 'EXTND').catch(() => {}), new Promise((r) => setTimeout(r, 1200))]);
   try { view = new View($('game')); } catch { show('nogl'); return; }
+  view.fest = store.get('fest') === '1';
   title(); addEventListener('resize', resize); addEventListener('orientationchange', () => setTimeout(resize, 200));
   if (Q.has('test')) window.mcw = { get game() { return game; }, view, Bot, start, playScene, get scene() { return scene; }, get mode() { return mode; }, auto() { bot = new Bot(game); } };
   requestAnimationFrame(frame);
