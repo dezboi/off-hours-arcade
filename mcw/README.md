@@ -8,11 +8,13 @@ Plain JavaScript and [three.js](https://threejs.org) (r171, MIT licence, in `lib
 | Touch | Keyboard | Action |
 |---|---|---|
 | Pad ◀ ▶ | Arrows or A D | Move |
-| Pad ▲ (the corners do both) | Up or W | Jump, up through ledges too |
+| Pad ▲, or push up from ◀ ▶ | Up or W | Jump, up through ledges too |
 | BUBBLE | Space | Blow a bubble (hold to keep blowing) |
 | SUPER FIRE, one tap | Q | Super Fire (Super Mode) |
 | SUPER FIRE, two quick taps | E | Super Fire Wave, once a level (Super Mode) |
 | Buttons by the pause button | P, M, N | Pause, music on/off, game sounds on/off |
+
+A thumb on ◀ or ▶ only jumps with a deliberate push up from where it rests, so drifting upward doesn't jump, and each push is one jump (`js/thumb.js`; `PUSH` sets how far).
 
 On a phone the pad and the bubble button sit on one controller: across the bottom when upright, wrapped round the picture like a handheld when sideways.
 
@@ -37,7 +39,7 @@ Upright there are eight elevations a level, sideways six.
 ## Files
 - `js/levels.js` rooms, enemies, looks; `js/sim.js` the rules; `js/bot.js` a simple player for the title screen and tests
 - `js/kit.js`, `js/models.js`, `js/cave.js` shapes and lighting, characters, rooms; `js/scenes.js` the cut scenes
-- `js/render.js` drawing; `js/audio.js` sound and music; `js/main.js` screens and controls
+- `js/render.js` drawing; `js/audio.js` sound and music; `js/main.js` screens and controls; `js/thumb.js` reads the thumb on the pad
 
 ## Checking it
 `node mcw/test.mjs` has the bot play all 100 levels both ways up and checks the rules. To jump somewhere in the browser add `?level=20` to the address; `&super` starts in Super Mode and `&unbroken` makes the doorways appear.
