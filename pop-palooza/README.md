@@ -8,7 +8,7 @@ Plain JavaScript and [three.js](https://threejs.org) (r171, MIT licence, in `lib
 | Touch | One player | Two players | Action |
 |---|---|---|---|
 | Slide the left thumb sideways | Arrows or A D | A D / arrows | Move |
-| Slide the left thumb up, or JUMP | Up or W | W / Up | Jump, up through platforms too |
+| Slide the left thumb up | Up or W | W / Up | Jump, up through platforms too |
 | Hold VACUUM | Hold Space | Hold Space / Enter | Suck up monsters |
 | Let go | Let go | Let go | Throw everything in the tank |
 | Corner buttons | P, M, N | P, M, N | Pause, music on/off, game sounds on/off |
@@ -19,16 +19,16 @@ Plain JavaScript and [three.js](https://threejs.org) (r171, MIT licence, in `lib
 - **Fair warning:** monsters hold fire for their first 3 seconds, then swell and flash for a second before each attack. Bosses wind up a touch longer.
 - **Don't hold on too long:** after 6.5 seconds they break out and it costs a life. The tank shakes and flashes from 3.6 seconds, and the red ring on the VACUUM button fills up.
 - **The ball:** until its first bounce off a wall it sweeps monsters up into itself. After that it bowls over any it hits. It drops through the gaps and shatters against a wall at the bottom. It never hurts you.
-- **Platforms:** four floors sideways, five upright. You can jump up anywhere, but only go down through gaps. Monsters need a gap to go up as well.
+- **Platforms:** four floors sideways, five upright. You can jump up anywhere, but only go down through gaps. Monsters need a gap to go up as well. Walk into a low block and you hop over it, staying on the same floor.
 - **Being hit** costs a life and your power-ups. You start again at once from where the stage began. With no lives left, insert a coin (free) to carry on where you were.
 - **Drops:** coins, notes, gems, rubies, and power-ups for a longer beam (up to three times, the commonest until you have one), power (faster suction, bigger tank) and speed.
 - **POP PALOOZA:** letters float by in bubbles. Finish the word for a 25-second bonus level with an extra life in it, then you go back to where you were.
 - **The vampire** comes when time runs out (80 seconds, 150 with a boss, 25 in the bonus level). Nothing hurts it.
-- **Bosses** wait at stages 4 and 8 of every level, tougher the second time. On the Moon the final battle is stage 10. Only thrown monsters hurt them; they keep calling helpers for you to throw.
+- **Bosses** wait at the fifth and last stage of every level. Beat one and you move on to the next place. The Moon's is the final battle, and the toughest. Only thrown monsters hurt them; they keep calling helpers for you to throw.
 - The title screen lets you start from any level you've reached. The best score and levels reached are kept in the browser.
 
 ## Levels
-Ten levels of ten stages: Moscow, Egypt, Paris, New York City, Rio de Janeiro, Antarctica, Australia, Japan, Outer Space, the Moon.
+Ten levels, each with four stages of monsters and then its boss: Moscow, Egypt, Paris, New York City, Rio de Janeiro, Antarctica, Australia, Japan, Outer Space, the Moon.
 
 ## Files
 - `js/levels.js` places, monsters, bosses, platform layouts
@@ -38,4 +38,4 @@ Ten levels of ten stages: Moscow, Egypt, Paris, New York City, Rio de Janeiro, A
 - `js/render.js` drawing; `js/audio.js` sound and music; `js/main.js` screens and controls
 
 ## Checking it
-`node pop-palooza/test.mjs` has the bot play all 100 stages both ways up and checks the rules. To jump somewhere in the browser, add `?level=8&stage=4` to the address.
+`node pop-palooza/test.mjs` has the bot play all 50 stages both ways up and checks the rules. To jump somewhere in the browser, add `?level=8&stage=5` to the address.

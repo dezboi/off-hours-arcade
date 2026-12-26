@@ -28,13 +28,13 @@ function resize() {
 }
 
 // ---------------------------------------------------------------- keys and touch
-const keys = new Set(), pad = { x: 0, up: false, jump: false, beam: false };
+const keys = new Set(), pad = { x: 0, up: false, beam: false };
 const any = (...k) => k.some((c) => keys.has(c));
 function inputs() {
   if (players === 2) return [
     { x: any('KeyD') - any('KeyA'), jump: any('KeyW'), beam: any('Space', 'KeyF') },
     { x: any('ArrowRight') - any('ArrowLeft'), jump: any('ArrowUp'), beam: any('Enter', 'NumpadEnter', 'ShiftRight', 'Slash') }];
-  return [{ x: any('ArrowRight', 'KeyD') - any('ArrowLeft', 'KeyA') || pad.x, jump: any('ArrowUp', 'KeyW', 'KeyZ') || pad.jump || pad.up, beam: any('Space', 'KeyX', 'ShiftLeft', 'ShiftRight') || pad.beam }];
+  return [{ x: any('ArrowRight', 'KeyD') - any('ArrowLeft', 'KeyA') || pad.x, jump: any('ArrowUp', 'KeyW', 'KeyZ') || pad.up, beam: any('Space', 'KeyX', 'ShiftLeft', 'ShiftRight') || pad.beam }];
 }
 addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -52,9 +52,9 @@ addEventListener('keydown', (e) => {
   else keys.add(e.code);
 });
 addEventListener('keyup', (e) => keys.delete(e.code));
-addEventListener('blur', () => { keys.clear(); Object.assign(pad, { x: 0, up: false, jump: false, beam: false }); });
+addEventListener('blur', () => { keys.clear(); Object.assign(pad, { x: 0, up: false, beam: false }); });
 
-// left thumb: put it down anywhere on the left and slide sideways to move, up to jump. right thumb: two buttons.
+// left thumb: put it down anywhere on the left and slide sideways to move, up to jump. right thumb: the vacuum.
 const stick = $('stick'), nub = stick.firstElementChild;
 let sid = null, sx = 0, sy = 0;
 const REACH = 44, UP = 26; // how far the nub slides, and how far up counts as a jump
@@ -73,10 +73,10 @@ $('zone').addEventListener('pointermove', (e) => {
 });
 const lift = (e) => { if (e.pointerId === sid) { sid = null; pad.x = 0; pad.up = false; nub.style.transform = ''; stick.classList.remove('on', 'up'); stick.style.left = stick.style.top = ''; } };
 for (const t of ['pointerup', 'pointercancel']) $('zone').addEventListener(t, lift);
-for (const [id, k] of [['jump', 'jump'], ['vac', 'beam']]) {
-  const b = $(id);
-  b.addEventListener('pointerdown', (e) => { try { b.setPointerCapture(e.pointerId); } catch { /* fine */ } pad[k] = true; b.classList.add('on'); e.preventDefault(); });
-  for (const t of ['pointerup', 'pointercancel']) b.addEventListener(t, () => { pad[k] = false; b.classList.remove('on'); });
+{
+  const b = $('vac');
+  b.addEventListener('pointerdown', (e) => { try { b.setPointerCapture(e.pointerId); } catch { /* fine */ } pad.beam = true; b.classList.add('on'); e.preventDefault(); });
+  for (const t of ['pointerup', 'pointercancel']) b.addEventListener(t, () => { pad.beam = false; b.classList.remove('on'); });
 }
 addEventListener('contextmenu', (e) => e.preventDefault());
 

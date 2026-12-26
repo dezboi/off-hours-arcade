@@ -343,7 +343,7 @@ export class View {
     const s = (c, o) => this.spark(e.x, e.y, c, o);
     switch (e.type) {
       case 'land': s(0xb0a890, { n: 5, v: 1.6, life: 0.3, size: 0.25 }); break;
-      case 'jump': s(0xb0a890, { n: 4, v: 1.4, life: 0.25, size: 0.25 }); break;
+      case 'jump': case 'vault': s(0xb0a890, { n: 4, v: 1.4, life: 0.25, size: 0.25 }); break;
       case 'caught': this.spark(e.x + e.p.face * 0.6, e.y + 0.7, 0x9ff4ff, { n: 14, v: 4, g: 0, life: 0.35 }); this.flash(e.x, e.y + 0.7, 0x9ff4ff, 4, 2); break;
       case 'throw': this.spark(e.x, e.y + 0.6, 0xffffff, { n: 12, v: 5, g: 2, life: 0.3 }); this.flash(e.x, e.y + 0.6, 0xb0f0ff, 4.5, 2); break;
       case 'bounce': s(0xffe090, { n: 16, v: 6, life: 0.4 }); this.flash(e.x, e.y, 0xffd070, 4, 2); this.shake = Math.max(this.shake, 0.12); break;

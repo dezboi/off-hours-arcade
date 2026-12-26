@@ -64,6 +64,7 @@ export function play(e) {
   if (!ctx || ctx.state !== 'running') return;
   switch (e.type) {
     case 'jump': tone('square', 260, 620, 0.14, 0.06); break;
+    case 'vault': tone('square', 240, 400, 0.09, 0.04); break;
     case 'land': tone('triangle', 150, 80, 0.06, 0.08); break;
     case 'suck': tone('sine', 300, 1500, 0.2, 0.14); hiss(500, 3000, 2, 0.2, 0.18); break;
     case 'gulp': tone('sine', 380, 1100, 0.08, 0.16); break;
