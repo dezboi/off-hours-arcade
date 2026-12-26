@@ -2,6 +2,7 @@
 import assert from 'node:assert';
 import { Game, CHASE, HURRY, FOODS, BOSS_HP } from './js/sim.js';
 import { Bot } from './js/bot.js';
+import { Thumb } from './js/thumb.js';
 import { FH, LAST, makeLayout, roster } from './js/levels.js';
 
 const DT = 1 / 60;
@@ -92,5 +93,18 @@ const has = (ev, t) => ev.some((e) => e.type === t);
 }
 { // turning the phone mid-room
   const g = new Game({ land: true, level: 33, seed: 5 }), bot = new Bot(g); for (let i = 0; i < 40; i++) { for (let t = 0; t < 1; t += DT) g.update(DT, bot.think(DT)); g.turn(!g.land); if (g.state === 'continue') g.insertCoin(); assert(Math.abs(g.p.x) < g.w.map.half); }
+}
+for (const [size, arm] of [[148, 46], [142, 46], [134, 42]]) { // the thumb: pushes jump, drift and wobble don't
+  const go = (from, path) => { const th = new Thumb(size, arm); let n = +th.press(...from, 0), t = 0; for (const [x, y, ms] of path) { const x0 = th.px ?? from[0], y0 = th.py ?? from[1], k = Math.max(1, Math.round(ms / 12)); for (let i = 1; i <= k; i++) { t += ms / k; n += +th.move(x0 + ((x - x0) * i) / k, y0 + ((y - y0) * i) / k, t); n += +th.wait(t); } th.px = x; th.py = y; } return [n, th.x, th.up]; };
+  assert.equal(go([0, 50], [])[0], 1, 'the up arrow is instant');
+  assert.deepEqual(go([50, 0], [[56, 30, 700], [50, 60, 900]]), [0, 1, false], 'creeping up while running');
+  assert.deepEqual(go([50, 26], [[52, 30, 100]]), [0, 1, false], 'landing in the corner above an arrow');
+  assert.equal(go([-50, 0], [[50, 18, 160], [-50, 4, 160], [50, 20, 160]])[0], 0, 'swinging from side to side');
+  assert.equal(go([50, 0], [[52, 14, 60], [50, 0, 60], [48, 15, 60], [50, 0, 60]])[0], 0, 'wobbling');
+  assert.deepEqual(go([50, 0], [[52, 52, 120]]), [1, 1, true], 'a push while running is a running jump');
+  assert.equal(go([50, 0], [[52, 52, 120], [52, 54, 1500]])[0], 1, 'staying up there is still one jump');
+  assert.equal(go([50, 0], [[52, 52, 120], [50, 0, 120], [52, 52, 120]])[0], 2, 'back down and up again is two');
+  assert.equal(go([50, 0], [[50, 34, 900], [50, 34, 400], [52, 86, 120]])[0], 1, 'a push still works after drifting');
+  assert.equal(go([0, 0], [[0, 50, 600], [0, 50, 150]])[0], 1, 'sliding slowly on to the up arrow');
 }
 console.log('rules hold');

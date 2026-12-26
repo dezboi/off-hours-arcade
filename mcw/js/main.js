@@ -5,6 +5,7 @@ import { View } from './render.js';
 import { Scene } from './scenes.js';
 import { LAST, EXTEND } from './levels.js';
 import * as A from './audio.js';
+import { Thumb } from './thumb.js';
 
 const $ = (id) => document.getElementById(id), Q = new URLSearchParams(location.search);
 const store = { get(k) { try { return localStorage.getItem('mcw.' + k); } catch { return null; } }, set(k, v) { try { localStorage.setItem('mcw.' + k, v); } catch { /* not saved */ } } };
@@ -24,10 +25,12 @@ function resize() {
 }
 
 // ---------------------------------------------------------------- keys and touch
-const keys = new Set(), pad = { x: 0, up: false, fire: false }, tap = { fire: false, jump: false, super: false, wave: false };
+const keys = new Set(), HOLD = 130; // a push just before landing still jumps
+let jumpBy = 0, thumb = null; const pad = { x: 0, up: false, fire: false }, tap = { fire: false, jump: false, super: false, wave: false };
 const any = (...k) => k.some((c) => keys.has(c));
 function inputs() {
-  const i = { x: any('ArrowRight', 'KeyD') - any('ArrowLeft', 'KeyA') || pad.x, jump: any('ArrowUp', 'KeyW') || pad.up || tap.jump, fire: any('Space') || pad.fire || tap.fire, super: tap.super, wave: tap.wave };
+  if (thumb?.wait(performance.now())) push(); if (performance.now() < jumpBy) { tap.jump = true; if (game.state === 'play' && (game.p.on >= 0 || game.p.ride)) jumpBy = 0; }
+  const i = { x: any('ArrowRight', 'KeyD') - any('ArrowLeft', 'KeyA') || pad.x, jump: any('ArrowUp', 'KeyW') || tap.jump, fire: any('Space') || pad.fire || tap.fire, super: tap.super, wave: tap.wave };
   tap.fire = tap.jump = tap.super = tap.wave = false; return i;
 }
 addEventListener('keydown', (e) => {
@@ -45,15 +48,16 @@ addEventListener('keydown', (e) => {
   else { keys.add(e.code); if (e.code === 'Space') tap.fire = true; if (e.code === 'ArrowUp' || e.code === 'KeyW') tap.jump = true; if (e.code === 'KeyQ') tap.super = true; if (e.code === 'KeyE') tap.wave = true; }
 });
 addEventListener('keyup', (e) => { keys.delete(e.code); if (e.code === 'Space' && document.activeElement?.tagName === 'BUTTON') e.preventDefault(); });
-const letGo = () => { keys.clear(); Object.assign(pad, { x: 0, up: false, fire: false }); lit(); };
+const letGo = () => { keys.clear(); Object.assign(pad, { x: 0, up: false, fire: false }); pid = null; thumb = null; jumpBy = 0; lit(); };
 addEventListener('blur', letGo);
-// the pad: left, right, up, and the corners between them do both
+// the pad: one push up is one jump (thumb.js decides what counts as a push)
 const P = $('pad'), lit = () => { P.querySelector('.l').classList.toggle('on', pad.x < 0); P.querySelector('.r').classList.toggle('on', pad.x > 0); P.querySelector('.u').classList.toggle('on', pad.up); };
+const push = () => { jumpBy = performance.now() + HOLD; pad.up = true; lit(); };
 let pid = null;
-const feel = (e) => { const r = P.getBoundingClientRect(), x = (e.clientX - r.left - r.width / 2) / (r.width / 2), y = (e.clientY - r.top) / r.height; pad.x = Math.abs(x) > 0.27 ? Math.sign(x) : 0; const up = y < 0.35; if (up && !pad.up) tap.jump = true; pad.up = up; lit(); };
-P.addEventListener('pointerdown', (e) => { pid = e.pointerId; try { P.setPointerCapture(pid); } catch { /* fine */ } feel(e); e.preventDefault(); });
-P.addEventListener('pointermove', (e) => { if (e.pointerId === pid) feel(e); });
-for (const t of ['pointerup', 'pointercancel']) P.addEventListener(t, (e) => { if (e.pointerId === pid) { pid = null; pad.x = 0; pad.up = false; lit(); } });
+const feel = (e, how) => { const r = P.getBoundingClientRect(), x = e.clientX - r.left - r.width / 2, y = r.top + r.height / 2 - e.clientY; if (how === 'press') thumb = new Thumb(r.width, parseFloat(getComputedStyle(P).getPropertyValue('--a')) || 46); if (thumb[how](x, y, performance.now())) push(); pad.x = thumb.x; pad.up = thumb.up; lit(); };
+P.addEventListener('pointerdown', (e) => { if (pid !== null) return; pid = e.pointerId; try { P.setPointerCapture(pid); } catch { /* fine */ } feel(e, 'press'); e.preventDefault(); });
+P.addEventListener('pointermove', (e) => { if (e.pointerId === pid && thumb) feel(e, 'move'); });
+for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) P.addEventListener(t, (e) => { if (e.pointerId === pid) { pid = null; thumb = null; pad.x = 0; pad.up = false; lit(); } });
 const bl = $('blow');
 bl.addEventListener('pointerdown', (e) => { try { bl.setPointerCapture(e.pointerId); } catch { /* fine */ } pad.fire = tap.fire = true; bl.classList.add('on'); e.preventDefault(); });
 for (const t of ['pointerup', 'pointercancel']) bl.addEventListener(t, () => { pad.fire = false; bl.classList.remove('on'); });
