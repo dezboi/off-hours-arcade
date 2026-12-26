@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>Morgan and Charlie’s Walk</title>
+  <meta name="description" content="Morgan and Charlie’s Walk: a 3D bubble platform game. Trap the Cave’s creatures in bubbles, pop them, and find Charlie, a hundred levels down.">
+  <meta name="theme-color" content="#0b1c20">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="icon" type="image/svg+xml" href="icon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@700;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="game" aria-label="Morgan and Charlie’s Walk"></canvas>
+  <div id="safe"></div>
+  <div id="pops"></div>
+
+  <div id="hud" class="hidden">
+    <div class="left"><b id="score">0</b><span id="lives"></span></div>
+    <div class="mid"><b id="where"></b><div id="word" aria-label="Letters collected"></div></div>
+    <div class="right">
+      <button data-sound="music" type="button" aria-label="Music"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v12"/><circle cx="6.5" cy="18" r="2.8"/><circle cx="17.5" cy="15" r="2.8"/></svg></button>
+      <button data-sound="sfx" type="button" aria-label="Game sounds"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="f" d="M3 9h4l6-5v16l-6-5H3z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 5.5a9 9 0 0 1 0 13"/></svg></button>
+      <button id="pbtn" type="button" aria-label="Pause">II</button>
+    </div>
+    <button id="super" class="hidden" type="button"><i></i><span>SUPER FIRE</span><small id="wavetip"></small></button>
+    <div id="bossbar" class="hidden"><span>HARRUMPH</span><div><i id="bossfill"></i></div></div>
+  </div>
+
+  <div id="controls" class="hidden">
+    <div id="pad" aria-label="Directional pad"><b class="l">◀</b><b class="u">▲</b><b class="r">▶</b><s></s></div>
+    <button id="blow" type="button" aria-label="Fire a bubble"><span>BUBBLE</span></button>
+  </div>
+
+  <div id="banner"><div id="big"></div><div id="small"></div></div>
+
+  <div id="scene" class="hidden"><p id="line"></p><button id="skip" type="button">SKIP ›</button></div>
+
+  <main id="title" class="screen hidden">
+    <a class="home" href="../">‹ OFF-HOUR STUDIOS</a>
+    <h1><span>Morgan <em>and</em></span><span>Charlie’s</span><span class="w">Walk</span></h1>
+    <p class="how">Catch them in bubbles, then touch the bubbles to pop them.<br>Stand on a bubble to ride it up.</p>
+    <div class="row"><button id="play" class="go" type="button">PLAY</button><button id="resumeAt" class="go alt hidden" type="button"></button></div>
+    <p class="keys keysonly">Move: ← → or A D · Jump: ↑ or W · Bubble: space<br>Pause: P · Music: M · Sounds: N</p>
+    <p id="best"></p>
+  </main>
+
+  <section id="pause" class="screen dim hidden"><h2>PAUSED</h2><button id="resume" class="go" type="button">RESUME</button><div class="row"><button class="switch" data-sound="music" type="button">MUSIC <b></b></button><button class="switch" data-sound="sfx" type="button">SOUNDS <b></b></button></div><button id="quit" class="plain" type="button">Quit to title</button></section>
+  <section id="cont" class="screen dim hidden"><h2>CONTINUE?</h2><div id="count">10</div><button id="coin" class="go" type="button">INSERT COIN</button><p class="keys">Coins are free. You carry on from the same level.</p></section>
+  <section id="end" class="screen dim hidden"><h2 id="endhead"></h2><p id="endtext"></p><div id="final"></div><p id="newbest"></p><p id="coins" class="keys"></p><button id="again" class="go" type="button">BACK TO TITLE</button></section>
+  <p id="nogl" class="screen dim hidden">This device could not start 3D graphics (WebGL).</p>
+  <noscript>This game needs JavaScript.</noscript>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
