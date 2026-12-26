@@ -447,6 +447,50 @@
     @media (prefers-reduced-motion: reduce) {
       .palooza::after { animation: none; display: none; }
     }
+    /* ---- M&CW: a bubble drifting up past the name, dragon orange and violet ---- */
+    .mcw {
+      position: relative;
+      display: inline-block;
+      overflow: hidden;
+      font-family: "Exo 2", system-ui, sans-serif;
+      font-weight: 700;
+      font-size: .78rem;
+      letter-spacing: .32em;
+      text-transform: uppercase;
+      text-decoration: none;
+      color: #ffb465;
+      padding: .45em .7em .45em 1em;
+      background: linear-gradient(90deg, rgba(90,40,8,.75), rgba(56,24,96,.75));
+      border: 2px solid rgba(140,225,255,.7);
+      border-radius: 1.2em;
+      text-shadow: 0 0 8px rgba(255,140,50,.85);
+      isolation: isolate;
+    }
+    .mcw::after {
+      content: "";
+      position: absolute;
+      left: 12%; top: 100%;
+      width: 1.5em; height: 1.5em;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, #fff 0 9%, rgba(140,225,255,.15) 30%, rgba(140,225,255,.35) 70%, rgba(220,170,255,.95) 100%);
+      animation: mcw-float 3.2s infinite ease-in-out;
+      pointer-events: none;
+      z-index: -1;
+    }
+    .mcw:hover, .mcw:focus-visible {
+      outline: none;
+      color: #fff;
+      background: linear-gradient(90deg, rgba(150,70,16,.9), rgba(96,46,160,.9));
+    }
+    .mcw:hover::after, .mcw:focus-visible::after { animation-duration: 1.2s; }
+    @keyframes mcw-float {
+      0% { top: 100%; left: 10%; }
+      50% { left: 24%; }
+      70%, 100% { top: -1.8em; left: 14%; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .mcw::after { animation: none; display: none; }
+    }
   </style>
 </head>
 <body>
@@ -466,6 +510,7 @@
         <a class="blastway" href="blastway/">‽ BLASTWAY</a>
         <a class="lowpass" href="lowpass/">‽ LOWPASS</a>
         <a class="hivebreak" href="hivebreak/">‽ HIVEBREAK</a>
+        <a class="mcw" href="mcw/" aria-label="M&amp;CW: Morgan and Charlie’s Walk">‽ M&amp;CW</a>
       </div>
     </nav>
   </div>

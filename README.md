@@ -13,11 +13,12 @@ One-thumb arcade games for phones held upright, made alongside Interrobang. This
 | **LOWPASS** | `lowpass/` | interrobang-game.com/lowpass/ | Not a game: a low, fast flight along a winding valley through mountains made of glowing particles. Uses three.js. |
 | **HIVEBREAK** | `hivebreak/` | not there (off-hour-studios.com only) | A 3D maze shooter: break the hives in a wrap-around maze while the swarm and rival players hunt you. Uses three.js. |
 | **POP PALOOZA** | `pop-palooza/` | not there (off-hour-studios.com only) | A 3D platform game: suck up monsters with a vacuum and throw them as bouncing balls, through ten places from Moscow to the Moon. Uses three.js. |
+| **Morgan and Charlie's Walk** (M&CW) | `mcw/` | not there (off-hour-studios.com only) | A 3D bubble platform game: trap the Cave's creatures in bubbles and pop them, through 100 levels, to rescue Charlie. Uses three.js. |
 
 Each game's own README has its controls and details.
 
 ## Playing locally
-The games are plain web pages: serve the repo with `python3 -m http.server` and open `/hivefall/`, `/riftwing/`, `/bulwark/`, `/overclock/`, `/swell/`, `/blastway/`, `/lowpass/`, `/hivebreak/` or `/pop-palooza/`. RIFTWING, BULWARK, OVERCLOCK, SWELL, BLASTWAY, LOWPASS, HIVEBREAK and POP PALOOZA are ES modules, so they need to be served this way rather than opened as a file.
+The games are plain web pages: serve the repo with `python3 -m http.server` and open `/hivefall/`, `/riftwing/`, `/bulwark/`, `/overclock/`, `/swell/`, `/blastway/`, `/lowpass/`, `/hivebreak/`, `/pop-palooza/` or `/mcw/`. RIFTWING, BULWARK, OVERCLOCK, SWELL, BLASTWAY, LOWPASS, HIVEBREAK, POP PALOOZA and M&CW are ES modules, so they need to be served this way rather than opened as a file.
 
 ## Publishing to the site
 The site's copies live in the same folders of dezboi/interrobang-site. After a change here, copy the game's folder across and open a pull request there:
