@@ -1,7 +1,7 @@
 // The ten places, who lives there, and how each stage's platforms are laid out.
 export const WORD = 'POPPALOOZA';      // shown as POP PALOOZA
 export const STAGES = 5;               // stages in each level: four of monsters, then the boss
-export const ramp = (stage) => stage * 2 - 1; // how hard each stage is: 1, 3, 5, 7
+export const ramp = (stage) => [1, 2, 4, 5, 6][stage - 1] ?? stage; // how hard each stage is
 export const FH = 3.1;                 // height of one floor
 export const PLAT = 0.42;              // platform thickness
 
@@ -43,11 +43,11 @@ export const KINDS = {
 };
 
 export const BOSSES = {
-  turkey: { name: 'BALLOON TURKEY', hp: 7 }, genie: { name: 'GIANT GENIE', hp: 8 },
-  flybot: { name: 'FLYING ROBOT', hp: 9 }, bigoctopus: { name: 'GIANT OCTOPUS', hp: 10 },
-  dragon: { name: 'FIRE DRAGON', hp: 10 }, bigsnowman: { name: 'GIANT SNOWMAN', hp: 11 },
-  twohead: { name: 'TWO-HEADED PLANT', hp: 11 }, daruma: { name: 'DARUMA STACK', hp: 12 },
-  alienbot: { name: 'ALIEN ROBOT', hp: 12 }, scientist: { name: 'THE MAD SCIENTIST', hp: 14 },
+  turkey: { name: 'BALLOON TURKEY', hp: 6 }, genie: { name: 'GIANT GENIE', hp: 6 },
+  flybot: { name: 'FLYING ROBOT', hp: 7 }, bigoctopus: { name: 'GIANT OCTOPUS', hp: 7 },
+  dragon: { name: 'FIRE DRAGON', hp: 8 }, bigsnowman: { name: 'GIANT SNOWMAN', hp: 8 },
+  twohead: { name: 'TWO-HEADED PLANT', hp: 8 }, daruma: { name: 'DARUMA STACK', hp: 9 },
+  alienbot: { name: 'ALIEN ROBOT', hp: 9 }, scientist: { name: 'THE MAD SCIENTIST', hp: 11 },
 };
 
 export function rng(a) {
@@ -64,40 +64,24 @@ export function makeLayout(level, stage, land) {
   const r = rng(level * 1013 + stage * 97 + (land ? 5 : 0));
   const W = land ? 20 : 11.4, n = land ? 4 : 5, half = W / 2;
   const floors = [{ segs: [[-half, half]], gaps: [] }], blocks = [];
-  let last = [];
+  // Every upper floor is the same idea: a platform at each end, one in the middle, and a gap on each side of it,
+  // so there are always two ways down. Wide and narrow middles take turns, so one drop doesn't lead to the next.
+  const odd = r() < 0.5 ? 1 : 0;
   for (let f = 1; f < n; f++) {
-    let gaps = null;
-    for (let tries = 0; tries < 60 && !gaps; tries++) {
-      const count = land ? 1 + Math.floor(r() * 2.4) : (r() < 0.45 ? 2 : 1);
-      const g = [];
-      for (let i = 0; i < count; i++) {
-        const w = 2.1 + r() * (land ? 1.1 : 0.5);
-        const edge = r();
-        const x = edge < 0.18 ? -half : edge > 0.82 ? half - w : -half + 2.2 + r() * (W - 4.4 - w);
-        g.push([x, x + w]);
-      }
-      g.sort((a, b) => a[0] - b[0]);
-      const spaced = g.every((a, i) => !i || a[0] - g[i - 1][1] >= 2.2);
-      const clear = g.every((a) => last.every((b) => a[0] > b[1] - 0.4 || a[1] < b[0] + 0.4));
-      if (spaced && (clear || tries > 45)) gaps = g;
-    }
-    gaps ??= [[-1.2, 1.2]];
-    const segs = [];
-    let x = -half;
-    for (const [a, b] of gaps) { if (a - x > 0.3) segs.push([x, a]); x = b; }
-    if (half - x > 0.3) segs.push([x, half]);
-    floors.push({ segs, gaps });
-    last = gaps;
+    const wide = f % 2 === odd, g = () => (land ? 2.3 + r() * 0.5 : 2.1 + r() * 0.1);
+    const mid = wide ? (land ? 4.5 + r() * 0.8 : 2.2 + r() * 0.2) : (land ? 1.6 + r() * 0.8 : 0.9 + r() * 0.2);
+    const c = land ? (r() - 0.5) * 1.2 : 0, a = c - mid, b = c + mid, l = a - g(), q = b + g();
+    floors.push({ segs: [[-half, l], [a, b], [q, half]], gaps: [[l, a], [b, q]] });
   }
   // low walls, which you hop over just by walking into them; enemies turn back at them and balls bounce off them
   if (stage > 1 && !isBoss(level, stage)) {
     const want = Math.min(land ? 3 : 2, Math.floor((ramp(stage) + level) / 4));
     for (let i = 0; i < want; i++) {
       const f = 1 + Math.floor(r() * (n - 1));
-      const long = floors[f].segs.filter((s) => s[1] - s[0] > 5.6);
+      const long = floors[f].segs.filter((s) => s[1] - s[0] > 3.9);
       if (!long.length || blocks.some((b) => b.f === f)) continue;
       const s = long[Math.floor(r() * long.length)];
-      blocks.push({ f, x: s[0] + 2.6 + r() * (s[1] - s[0] - 5.2), w: 0.8, h: 0.95 });
+      blocks.push({ f, x: s[0] + 1.7 + r() * (s[1] - s[0] - 3.4), w: 0.8, h: 0.95 });
     }
   }
   return { land, W, n, half, H: n * FH, floors, blocks };

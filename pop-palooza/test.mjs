@@ -9,7 +9,7 @@ for (const land of [true, false]) for (let l = 1; l <= 10; l++) for (let s = 1; 
   const m = makeLayout(l, s, land);
   assert.equal(m.n, land ? 4 : 5, 'four floors sideways, five upright');
   assert.deepEqual(m.floors[0].gaps, [], 'the bottom is solid');
-  for (const f of m.floors.slice(1)) { assert(f.gaps.length, 'every upper floor has a way down'); for (const g of f.gaps) assert(g[1] - g[0] >= 2, 'gap is wide enough'); }
+  for (const f of m.floors.slice(1)) { assert(f.segs.length === 3 && f.gaps.length === 2, 'a middle platform, a gap each side, a platform at each end'); assert(f.segs.every((q) => q[1] - q[0] > 0.9), 'room to stand'); assert(f.gaps.length, 'every upper floor has a way down'); for (const g of f.gaps) assert(g[1] - g[0] >= 2, 'gap is wide enough'); }
 }
 
 let clears = 0, runs = 0, slow = [], deaths = 0, bonuses = 0;
@@ -93,6 +93,10 @@ for (const boss of [false, true]) { // the word sends you to the bonus level and
   const g = empty({ stage: 5 }), b = g.w.boss, p = g.players[0];
   p.inv = 1e9; b.hp = 2; g.w.balls.push({ id: -1, x: b.parts[0].x, y: b.parts[0].y - 0.5, vx: 1, vy: 0, hw: 0.5, r: 0.5, kinds: ['spitter', 'spitter'], n: 2, bounces: 0, spin: 0, p, t: 0 });
   const ev = run(g, 4); assert(ev.includes('bossDown') && ev.includes('clear'));
+}
+{ // a boss that has just been hit is too dazed to hurt you by touch, then it isn't
+  const g = empty({ stage: 5 }), b = g.w.boss, p = g.players[0]; b.spawn = b.cd = 1e9; g.moveBoss = () => {}; b.daze = 1;
+  Object.assign(p, { x: b.parts[0].x, y: 0 }); b.parts[0].y = 0.7; run(g, 0.8); assert.equal(p.lives, 3); run(g, 0.5); assert.equal(p.lives, 2);
 }
 { // out of lives, insert a coin
   const g = empty(), p = g.players[0]; dummy(g, 9); p.lives = 1; g.kill(p); run(g, 1.2);
