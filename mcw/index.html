@@ -10,9 +10,11 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="icon" type="image/svg+xml" href="icon.svg">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@700;900&display=swap" rel="stylesheet">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <style>
+    @font-face { font-family: 'Lilita One'; font-weight: 400; font-display: swap; src: url(fonts/lilitaone.woff2) format('woff2'); }
+    @font-face { font-family: 'Nunito'; font-weight: 700 900; font-display: swap; src: url(fonts/nunito.woff2) format('woff2'); }
+  </style>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -61,5 +63,12 @@
   <p id="nogl" class="screen dim hidden">This device could not start 3D graphics (WebGL).</p>
   <noscript>This game needs JavaScript.</noscript>
   <script type="module" src="js/main.js"></script>
+  <script>
+    // Offline play: sw.js keeps a copy of the game on the phone.
+    if ('serviceWorker' in navigator) addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js').catch(() => {});
+      if (navigator.storage && navigator.storage.persist && matchMedia('(display-mode: standalone)').matches) navigator.storage.persist().catch(() => {});
+    });
+  </script>
 </body>
 </html>

@@ -9,3 +9,4 @@
 - Spelling: use "tire", not "tyre".
 - Leftover to-dos and choices to confirm go into GitHub issues on dezboi/interrobang, where the user files issues (the user's request, 2026-12-03).
 - A hidden page must go silent: phones keep a hidden page's sound playing (dezboi/interrobang#188). All the games suspend their audio on `visibilitychange` and `pagehide`.
+- All ten games play offline and have iPhone icons (the user's request, 2026-12-27). After adding, renaming or removing a game file, run `node tools/offline.mjs`. A new game needs the same: `icon.svg`, `apple-touch-icon.png` (`node tools/icons.cjs`), the `sw.js` registration at the end of `index.html`, and no files or fonts loaded from other sites.

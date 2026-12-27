@@ -10,10 +10,9 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="icon" type="image/svg+xml" href="icon.svg">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&display=swap" rel="stylesheet">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <style>
+    @font-face { font-family: 'Orbitron'; font-weight: 500 900; font-display: swap; src: url(fonts/orbitron.woff2) format('woff2'); }
     html, body {
       margin: 0; padding: 0; height: 100%;
       background: #05020f; color: #dff6ff;
@@ -149,5 +148,12 @@
 
   <noscript>BULWARK needs JavaScript to run.</noscript>
   <script type="module" src="game.js"></script>
+  <script>
+    // Offline play: sw.js keeps a copy of the game on the phone.
+    if ('serviceWorker' in navigator) addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js').catch(() => {});
+      if (navigator.storage && navigator.storage.persist && matchMedia('(display-mode: standalone)').matches) navigator.storage.persist().catch(() => {});
+    });
+  </script>
 </body>
 </html>
