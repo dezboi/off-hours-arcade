@@ -1,6 +1,6 @@
 // Hearts, messages, pointers and the pack.
 import { RES, TREASURE, WEAPON, DIGGER, WORN, OTHER, FOOD, ORDERS, POWER, NAMES, RECIPES, STACK, SLOTS } from './items.js';
-import { THEMES } from './themes.js';
+import { THEMES, themeOf } from './themes.js';
 const $ = (id) => document.getElementById(id), el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 export class UI {
   constructor(game, stage, sfx) { Object.assign(this, { g: game, stage, sfx, tab: 'pack', feed: new Map(), hp: '' }); for (const b of document.querySelectorAll('[data-tab]')) b.onclick = () => { this.tab = b.dataset.tab; this.note = null; this.fill(); sfx('tap'); }; }
@@ -26,7 +26,7 @@ export class UI {
   over() { const u = this.g.near, e = $('sign'); e.classList.toggle('hidden', !u); if (!u) return; if (this.signs !== u.label) { this.signs = u.label; e.textContent = u.label; e.classList.add('back'); } const [x, y] = this.stage.spotOn(u.x, (u.level - 1) * 3 + u.y + 0.5, u.z), w = e.offsetWidth / 2 + 8; e.style.transform = `translate(${Math.max(w, Math.min(innerWidth - w, x))}px,${Math.max(100, y)}px) translate(-50%,-100%)`; }
   // the words over a portal: where it goes is never in doubt
   sign(o) {
-    const e = $('sign'), on = !!o && this.far(o) < 9 && !this.g.down; e.classList.toggle('hidden', !on); if (!on) return; const back = o.leads === 'back', what = back ? 'Back to ' + THEMES[this.g.back.world].mine : 'A completely new world'; if (this.signs !== what) { this.signs = what; e.textContent = what; e.classList.toggle('back', back); }
+    const e = $('sign'), on = !!o && this.far(o) < 9 && !this.g.down; e.classList.toggle('hidden', !on); if (!on) return; const back = o.leads === 'back', what = back ? 'Back to ' + themeOf(this.g.back.world, this.g.back.seed).mine : 'A completely new world'; if (this.signs !== what) { this.signs = what; e.textContent = what; e.classList.toggle('back', back); }
     const [x, y] = this.stage.spotOn(o.x, o.y + 3.45, o.z), w = e.offsetWidth / 2 + 8; e.style.transform = `translate(${Math.max(w, Math.min(innerWidth - w, x))}px,${Math.max(100, y)}px) translate(-50%,-100%)`;
   }
   far(o) { return Math.hypot(o.x - this.g.p.x, o.z - this.g.p.z); }

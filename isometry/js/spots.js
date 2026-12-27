@@ -16,9 +16,9 @@ export function spotsIn(land, rx, rz) {
   // portals turn up here and there; one of the four squares beside the first always has one
   const sure = [[1, 0], [0, 1], [-1, 0], [0, -1]][Math.floor(hash(land.seed, 5, 5, 400) * 4)]; if ((rx || rz) && ((rx === sure[0] && rz === sure[1]) || hash(land.seed, rx, rz, 401) < 0.42)) place(PORTAL, 1, 410, 7);
   for (const c of s.perches) { out.set(c.z * R + c.x, CHEST); const i = c.pad[1] * R + c.pad[0]; out.set(i, BOUNCE); aim.set(i, [rx * R + c.top[0], rz * R + c.top[1], c.lo + PERCH]); }
-  if (land.theme === 'mountain') { // a pair of rings, one low and one as high above it as can be
+  if (land.theme !== 'plain') { // a pair of rings, one low and one as high above it as can be
     const at = []; for (let t = 0; t < 160; t++) { const x = 2 + Math.floor(hash(land.seed, rx, rz, 1300 + t * 2) * (R - 4)), z = 2 + Math.floor(hash(land.seed, rx, rz, 1301 + t * 2) * (R - 4)); if (good(x, z, 5)) at.push([x, z, s.h[z * R + x]]); }
-    let best = null; for (const a of at) for (const b of at) { const up = b[2] - a[2], far = Math.hypot(a[0] - b[0], a[1] - b[1]); if (up >= 4 && far < 21 && (!best || up - far * 0.05 > best[0])) best = [up - far * 0.05, a, b]; }
+    let best = null; for (const a of at) for (const b of at) { const up = b[2] - a[2], far = Math.hypot(a[0] - b[0], a[1] - b[1]); if (up >= (land.theme === 'mountain' ? 4 : 3) && far < 21 && (!best || up - far * 0.05 > best[0])) best = [up - far * 0.05, a, b]; }
     if (best) for (const [a, b] of [[best[1], best[2]], [best[2], best[1]]]) { const i = a[1] * R + a[0]; out.set(i, JUMP); aim.set(i, [rx * R + b[0], rz * R + b[1], b[2]]); }
   } all.set(id, out); if (all.size > 60) all.delete(all.keys().next().value); return out;
 }

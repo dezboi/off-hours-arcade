@@ -8,7 +8,7 @@ export class Player {
   put(x, z, y, face = 0) { Object.assign(this, { x, y, z, vx: 0, vy: 0, vz: 0, face, pace: 0, air: false, jump: true, kx: 0, kz: 0, leap: null }); }
   // can the edge of the body move to here from the height it is at?
   free(w, x, z) { if (w.shut(x, z)) return false; const h = w.floor(x, z); return h - this.y <= (this.air ? 0.3 : STEP) && (this.air ? this.from : this.y) - h <= (this.floats ? 99 : DROP); }
-  hop() { if (this.air || this.leap) return false; this.air = this.hopped = true; this.from = this.y; this.vy = this.wet ? LEAP * 0.86 : LEAP; return true; }
+  hop() { if (this.air || this.leap) return false; this.air = this.hopped = true; this.from = this.y; this.vy = (this.wet ? LEAP * 0.86 : LEAP) * (this.spring || 1); return true; }
   // dx, dz: which way to go in the world, up to length 1
   // thrown through the air to a set place
   throw(x, z, y) { this.leap = { t: 0, sx: this.x, sz: this.z, sy: this.y, x, z, y, up: Math.max(1.4, y - this.y + 1.5), time: 0.85 }; this.air = true; this.vx = this.vz = this.vy = this.kx = this.kz = 0; this.face = Math.atan2(x - this.x, z - this.z); }

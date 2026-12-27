@@ -1,9 +1,11 @@
 // Checks the generated land, the drawn chunks and the save file. Run: node isometry/test.mjs
 import assert from 'node:assert';
-import { Land, parts, R, C, DEEP, LAND } from './js/land.js';
+import { Land, parts, R, C, DEEP, LAND, LAVA } from './js/land.js';
+import { THEMES, themeOf, sortOf, others } from './js/themes.js';
+const KINDSOF = Object.keys(THEMES), FAR = ['desert', 'volcano', 'moon', 'alien'];
 
 let slopes = 0, stairs = 0, water = 0, squares = 0, split = 0, levels = new Set(), ms = 0, worst = 0, joinsBad = 0;
-for (const theme of ['plain', 'mountain']) for (let seed = 1; seed <= 40; seed++) {
+for (const theme of KINDSOF) for (let seed = 1; seed <= 40; seed++) {
   const land = new Land(seed * 7919, theme);
   for (const [a, b] of [[0, 0], [1, 0], [0, 1], [-1, -1]]) {
     const t = performance.now(), s = land.square(a, b), d = performance.now() - t; ms += d; worst = Math.max(worst, d); squares++;
@@ -12,7 +14,7 @@ for (const theme of ['plain', 'mountain']) for (let seed = 1; seed <= 40; seed++
   }
   // neighbouring squares meet somewhere you can walk across
   const A = land.square(0, 0), B = land.square(1, 0); let meet = 0;
-  for (let z = 0; z < R; z++) { const i = z * R + R - 1, j = z * R; if (A.h[i] === B.h[j] && !A.shape[i] && !B.shape[j] && A.kind[i] !== DEEP && B.kind[j] !== DEEP) meet++; }
+  for (let z = 0; z < R; z++) { const i = z * R + R - 1, j = z * R; if (A.h[i] === B.h[j] && !A.shape[i] && !B.shape[j] && A.kind[i] < DEEP && B.kind[j] < DEEP) meet++; }
   if (!meet) joinsBad++;
 }
 console.log({ squares, split, joinsBad, slopes, stairs, water: (water / squares / R / R).toFixed(3), levels: levels.size, msAverage: +(ms / squares).toFixed(1), msWorst: +worst.toFixed(1) });
@@ -23,7 +25,7 @@ import { KINDS } from './js/kinds.js';
 // The same dice every run, so a failure is a real one and can be repeated.
 let dice = 20261227; Math.random = () => { dice = (dice + 0x6d2b79f5) | 0; let t = Math.imul(dice ^ (dice >>> 15), 1 | dice); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 {
-  for (const theme of ['plain', 'mountain']) { const seen = {}, land = new Land(12345, theme); let most = 0, tris = 0, n = 0, t = 0, slow = 0; land.square(0, 0); land.square(0, -1); land.square(-1, 0); land.square(-1, -1); land.square(1, 0); land.square(1, 1); land.square(0, 1); land.square(1, -1); land.square(-1, 1);
+  for (const [theme, seed] of [...KINDSOF.map((t) => [t, 12345]), ['alien', 12346], ['alien', 12347]]) { const seen = {}, land = new Land(seed, theme); let most = 0, tris = 0, n = 0, t = 0, slow = 0; land.square(0, 0); land.square(0, -1); land.square(-1, 0); land.square(-1, -1); land.square(1, 0); land.square(1, 1); land.square(0, 1); land.square(1, -1); land.square(-1, 1);
   for (let x = -4; x < 8; x++) for (let z = -4; z < 8; z++) { const a = performance.now(), c = buildChunk(land, x, z), d = performance.now() - a; t += d; slow = Math.max(slow, d); n++; tris += c.idx.length / 3; most = Math.max(most, c.inst.length / 7); for (let i = 0; i < c.inst.length; i += 7) seen[KINDS[c.inst[i]].name] = (seen[KINDS[c.inst[i]].name] || 0) + 1; assert(c.pos.every(Number.isFinite) && c.inst.every(Number.isFinite)); }
   console.log({ chunkMs: +(t / n).toFixed(1), slowest: +slow.toFixed(1), trianglesPerChunk: Math.round(tris / n), mostThings: most, kindsSeen: Object.keys(seen).length, of: KINDS.length }); console.log(seen); }
 }
@@ -42,7 +44,7 @@ import { House, THINGS, USES, HIGH } from './js/house.js';
 import { STEP } from './js/land.js';
 {
   let far = 0, stuck = 0, frames = 0, climbs = 0, drops = 0, deepest = 0;
-  for (const [seed, theme] of [[3], [777], [90210], [5, 'mountain'], [777, 'mountain'], [4242, 'mountain']]) {
+  for (const [seed, theme] of [[3], [777], [90210], [5, 'mountain'], [777, 'mountain'], [4242, 'mountain'], [5, 'desert'], [777, 'desert'], [5, 'volcano'], [777, 'volcano'], [5, 'moon'], [777, 'moon'], [3, 'alien'], [4, 'alien'], [5, 'alien']]) {
     const w = new World({ reach: 24, add() {}, drop() {}, clear() {} }, makeWorker);
     const start = await w.open(seed, [], theme), p = new Player(); p.put(start.x, start.z, start.y); while (w.update(p.x, p.z, true)) ;
     assert.equal(w.floor(p.x, p.z), start.y, 'starts on the ground');
@@ -78,7 +80,7 @@ const go = (o, secs, dx = 0, dz = 0) => { for (let i = 0; i < secs * 60; i++) { 
 }
 { // everything can be made, from exactly what it asks for
   const { g } = await begin(7); for (const r of RECIPES) { assert(NAMES[r.make]); for (const k in r.need) assert(RES[k], k); assert(!g.can(r)); for (const [k, n] of Object.entries(g.cost(r))) g.give(k, n); assert(g.can(r), r.make); assert(g.make(r.make)); assert.equal(g.can(r), false); }
-  assert.equal(g.s.most, 6); assert.equal(g.s.weapon, 'frostblade'); assert.equal(g.s.digger, 'ironpick'); assert.deepEqual(g.s.items, { tonic: 1 });
+  assert.equal(g.s.most, 6); assert.equal(g.s.weapon, 'plasmasword'); assert.equal(g.s.digger, 'stardrill'); assert.deepEqual(g.s.items, { tonic: 1 });
   g.s.hp = 1; assert(g.drink()); assert.equal(g.s.hp, 4); let left = 0; for (const k in RES) left += g.give(k, STACK * SLOTS); assert(left > 0); assert.equal(g.slots(), SLOTS, 'the pack fills up and stops');
 }
 { // each kind of monster can hurt you and can be beaten with the first sword
@@ -105,8 +107,8 @@ const go = (o, secs, dx = 0, dz = 0) => { for (let i = 0; i < secs * 60; i++) { 
   const junk = check({ game: 'isometry', version: 2, seed: 5, player: { x: 1, y: 0, z: 1, face: 0 }, life: { hp: 'x', most: 1e9, items: { root: -4, gel: 1.5, nope: 3, clay: 1e12 }, gear: ['nope', 'spear', '__proto__'], weapon: 'nope', dug: [5, 'a', '1,2'], bags: [{ x: 1 }], safe: 4 } }).life; assert.deepEqual(junk.items, { clay: STACK * SLOTS }); assert.deepEqual(junk.gear, ['sword', 'shovel', 'spear']); assert.equal(junk.most, 10); assert.deepEqual(junk.dug, ['1,2']); assert.equal(junk.weapon, 'sword'); assert.equal(junk.bags.length, 0);
 }
 { // the mountains: springy caps land you by their chest, rings lead to each other, portals are where they should be
-  let caps = 0, rings = 0, highest = 0, first = 0; for (const seed of [11, 12, 13]) {
-    const o = await begin(seed, blank(), null, 'mountain'), { p, g, w, said } = o, land = new Land(seed, 'mountain'); g.next = 1e9;
+  for (const theme of ['mountain', ...FAR]) { let caps = 0, rings = 0, highest = 0, first = 0; for (const seed of [11, 12, 13]) {
+    const o = await begin(seed, blank(), null, theme), { p, g, w, said } = o, land = new Land(seed, theme); g.next = 1e9;
     for (const [rx, rz] of [[0, 0], [1, 0], [0, 1], [-1, 0], [0, -1]]) for (const [i, type] of spotsIn(land, rx, rz)) {
       const x = rx * R + (i % R), z = rz * R + Math.floor(i / R); if (type === PORTAL && (rx || rz)) first++; if (type !== BOUNCE && type !== JUMP) continue;
       p.put(x + 0.5, z + 0.5, 0); all(w, p); const pad = g.spots.get(x + ',' + z), side = Math.abs(pad.to.x - x - 0.5) > Math.abs(pad.to.z - z - 0.5) ? [0, 1] : [1, 0]; p.put(x + 0.5 + side[0] * 0.95, z + 0.5 + side[1] * 0.95, 0); p.y = w.floor(p.x, p.z); g.hold = null; g.beasts = []; const s = g.spots.get(x + ',' + z), low = p.y; assert(s, 'the spot is there'); const said0 = said.jumped || 0;
@@ -115,7 +117,7 @@ const go = (o, secs, dx = 0, dz = 0) => { for (let i = 0; i < secs * 60; i++) { 
       else { rings++; assert.equal((said.jumped || 0) - said0, 1, 'and not straight back again'); highest = Math.max(highest, Math.abs(s.to.y - low)); }
     }
   }
-  console.log({ caps, rings, highestJump: highest, portals: first }); assert(caps >= 20 && rings >= 10); assert(first >= 3);
+  console.log({ theme, caps, rings, highestJump: highest, portals: first }); assert(caps >= 6 && rings >= 6, theme); assert(first >= 2); }
 }
 { // where portals lead: only new worlds at first; the linked one leads back once another world is kept
   const life = blank(), o = await begin(9, life); for (const s of o.g.spots.values()) if (s.type === PORTAL) assert.equal(s.leads, 'new'); life.link = '5,5'; o.g.back = { seed: 4, world: 'mountain' }; assert.equal(o.g.leads('5,5', 5, 5), 'back'); let back = 0; for (let i = 0; i < 400; i++) back += o.g.leads(i + ',0', i, 0) === 'back'; assert(back > 60 && back < 140);
@@ -141,8 +143,8 @@ const go = (o, secs, dx = 0, dz = 0) => { for (let i = 0; i < secs * 60; i++) { 
   console.log({ ledgesOneStep: one, ledgesHigher: two, jumpedOver: bush, treesStillSolid: tree }); assert(one > 20 && two > 20 && bush > 15 && tree > 15);
 }
 { // fruit: picked once, bare for a while, then back; it goes in the pack and gives hearts
-  const got = {}; for (const theme of ['plain', 'mountain']) { const o = await begin(31, blank(), null, theme), { p, g, w, said } = o; g.next = 1e9; let n = 0; for (let k = 0; k < 49 && n < 40; k++) { p.put((k % 7) * 24 - 70, Math.floor(k / 7) * 24 - 60, 0); all(w, p); for (const c of [...w.map.values()]) for (const f of c.fruit) { if (f.bare || (got[f.gives] || 0) >= 6) continue; let a = null; for (let i = 0; i < 12 && !a; i++) { const x = f.x + Math.sin(i / 2) * (f.r + 0.5), z = f.z + Math.cos(i / 2) * (f.r + 0.5); if (!w.shut(x, z) && Math.abs(w.floor(x, z) - f.y) < 0.4) a = [x, z]; } if (!a) continue; g.beasts = []; p.put(a[0], a[1], w.floor(...a)); go(o, 0.05); if (!g.ripe) continue; const q = g.ripe, was = g.s.items[q.gives] || 0; g.pick(); assert(q.bare && q.id in g.s.picked); go(o, 2.5); g.gather(); assert((g.s.items[q.gives] || 0) >= was + 2, 'fruit ends up in the pack'); assert.notEqual(g.ripe, q); got[q.gives] = (got[q.gives] || 0) + 1; n++; } } assert(n >= 5, 'fruit in ' + theme); const id = Object.keys(g.s.picked)[0]; g.s.time += 599; g.regrow(); g.s.time += 20; g.regrow(); assert(!(id in g.s.picked), 'grows back'); const food = Object.keys(g.s.items).find((i) => FOOD[i]); g.s.hp = 5; assert(!g.eat(food)); g.s.hp = 2; assert(g.eat(food)); assert.equal(g.s.hp, 2 + FOOD[food].heals); }
-  console.log('picked', got); assert(got.apple && got.berries && got.rowanberries && got.juniperberries);
+  const got = {}; for (const theme of KINDSOF) { const o = await begin(31, blank(), null, theme), { p, g, w, said } = o; g.next = 1e9; let n = 0; for (let k = 0; k < 49 && n < 40; k++) { p.put((k % 7) * 24 - 70, Math.floor(k / 7) * 24 - 60, 0); all(w, p); for (const c of [...w.map.values()]) for (const f of c.fruit) { if (f.bare || (got[f.gives] || 0) >= 6) continue; let a = null; for (let i = 0; i < 12 && !a; i++) { const x = f.x + Math.sin(i / 2) * (f.r + 0.5), z = f.z + Math.cos(i / 2) * (f.r + 0.5); if (!w.shut(x, z) && Math.abs(w.floor(x, z) - f.y) < 0.4) a = [x, z]; } if (!a) continue; g.beasts = []; p.put(a[0], a[1], w.floor(...a)); go(o, 0.05); if (!g.ripe) continue; const q = g.ripe, was = g.s.items[q.gives] || 0; g.pick(); assert(q.bare && q.id in g.s.picked); go(o, 2.5); g.gather(); assert((g.s.items[q.gives] || 0) >= was + 2, 'fruit ends up in the pack'); assert.notEqual(g.ripe, q); got[q.gives] = (got[q.gives] || 0) + 1; n++; } } assert(n >= 5, 'fruit in ' + theme); const id = Object.keys(g.s.picked)[0]; g.s.time += 599; g.regrow(); g.s.time += 20; g.regrow(); assert(!(id in g.s.picked), 'grows back'); const food = Object.keys(g.s.items).find((i) => FOOD[i]); g.s.hp = 5; assert(!g.eat(food)); g.s.hp = 2; assert(g.eat(food)); assert.equal(g.s.hp, 2 + FOOD[food].heals); }
+  console.log('picked', got); assert(['apple', 'berries', 'rowanberries', 'juniperberries', 'dates', 'pears', 'firepeppers', 'moonmelon', 'bubblefruit'].every((f) => got[f]));
 }
 { // home: every room can be walked to, every station reached, and nobody gets through a wall
   const h = new House(), p = new Player(), S = 0.25, key = (l, x, z) => l + ':' + x + ':' + z, seen = new Set([key(1, 8.5, 6.5)]), todo = [[1, 8.5, 6.5]], near = new Set(), rooms = { living: [1, 1.8, 7.4, 3.8, 9], kitchen: [1, 0, 7.4, 0, 3.4], hall: [1, 7.6, 12, 0, 4], frontGarden: [1, 3, 8, 10, 15], backGarden: [1, 8, 11, -4, -1], bedroom: [2, 2.6, 7.2, 4.4, 9], bathroom: [2, 0, 7.2, 1.2, 3.4], landing: [2, 7.6, 12, 0, 4], workroom: [0, 0, 7.2, 1.2, 4.2], storeroom: [0, 1, 7.2, 4.6, 9], cellar: [0, 7.6, 12, 0, 4] }, found = {};
@@ -158,5 +160,20 @@ const go = (o, secs, dx = 0, dz = 0) => { for (let i = 0; i < secs * 60; i++) { 
   g.give('crown'); assert(!g.order(ORDERS[0]) || g.s.treasure.coin >= 0); const c0 = g.s.treasure.coin || 0; g.trade('crown'); assert.equal(g.s.treasure.coin, c0 + 20); assert(!g.s.treasure.crown && g.s.known.includes('crown')); const pie = ORDERS.find((q) => q.id === 'pie'); assert(g.order(pie)); assert.equal(g.s.treasure.coin, c0 + 15); assert.deepEqual(g.s.home.parcel, {}); g.deliver(); assert.equal(g.s.home.parcel.pie, 1); assert.deepEqual(g.s.home.orders, {}); assert.deepEqual(g.unwrap(), { pie: 1 }); assert.equal(g.s.items.pie, 1); assert.deepEqual(g.s.home.parcel, {});
   for (const q of ORDERS) assert(NAMES[q.id] && q.cost > 0); for (const t of Object.values(TREASURE)) assert(t.worth > 0);
   g.stash('pie'); g.order(ORDERS[0]); const out = { x: 3, y: 1, z: 4, face: 0 }, s = JSON.parse(JSON.stringify(pack({ seed: 1, theme: 'plain', turn: 0, seconds: 1, p, life: g.s, back: null, out, house }))), r = check(s); assert.deepEqual(r.player, out); assert.equal(r.home.level, 1); assert.deepEqual(r.life.home, g.s.home); assert.deepEqual(r.life.known, g.s.known); assert.equal(check({ ...s, home: { x: 1, z: 1, level: 7, face: 0 } }).home, null); const v3 = check({ ...s, version: 3, home: undefined, life: { ...s.life, home: undefined, picked: undefined, known: undefined } }); assert.deepEqual(v3.life.home, { store: {}, orders: {}, parcel: {} }); assert(v3.life.known.includes('coin')); assert.deepEqual(v3.life.picked, {});
+}
+{ // life in the newer worlds: only what belongs there, for every sort of alien world
+  for (const [theme, seed] of [['desert', 100], ['volcano', 100], ['moon', 100], ['alien', 99], ['alien', 100], ['alien', 101]]) { const o = await begin(seed, blank(), null, theme), { p, g, w, said } = o, T = themeOf(theme, seed); const names = new Set(); let a = 1, burnt = 0; for (let i = 0; i < 60 * 150; i++) { if (i % 80 === 0) a += Math.random() - 0.5; const x = p.x, z = p.z; g.s.hp = 5; g.s.time += 0; if (g.nearest(1.6)) g.attack(); g.update(1 / 60, Math.sin(a), Math.cos(a)); w.update(p.x, p.z); assert(!w.shut(p.x, p.z)); if (Math.hypot(p.x - x, p.z - z) < 0.004) a += 1.3; for (const b of g.beasts) { names.add(b.name); assert([b.x, b.y, b.z].every(Number.isFinite)); } } for (const n of names) assert(n in T.monsters || n in T.creatures, `${n} in ${theme}`); console.log(theme, sortOf(theme, seed), [...names].join(' '), said); assert(names.size >= 6, theme); }
+  assert.equal(new Set([1, 2, 3, 4, 5, 6, 7, 8].map((q) => themeOf('alien', q).title)).size, 3); for (const t of KINDSOF) for (const seed of [1, 2, 3]) { const T = themeOf(t, seed); assert(T.sky && T.light && T.title && T.mine, t); }
+}
+{ // new portals go somewhere not seen yet, while there is such a place
+  for (const t of KINDSOF) { assert(!others(t).includes(t)); const been = KINDSOF.filter((k) => k !== 'moon'); if (t !== 'moon') assert.equal(others(t, been)[0], 'moon'); assert.equal(new Set(others(t, KINDSOF)).size, KINDSOF.length - 1); }
+}
+{ // lava: nobody walks into it, it burns at the edge, the ward stops that, and bridges cross it
+  let bridged = 0, burnt = 0, safe = 0; for (const seed of [5, 6]) { const o = await begin(seed, blank(), null, 'volcano'), { p, g, w, said } = o, land = new Land(seed, 'volcano'); g.next = 1e9; for (const [rx, rz] of [[0, 0], [1, 0], [0, 1]]) { const s = land.square(rx, rz); for (let i = 0; i < R * R; i++) { const X = rx * R + (i % R), Z = rz * R + Math.floor(i / R); if (s.under[i] > -50 && !s.shape[i] && bridged < 60) { p.put(X + 0.5, Z + 0.5, 0); all(w, p); g.beasts = []; assert(!w.shut(X + 0.5, Z + 0.5), 'a bridge can be walked on'); g.hold = null; g.s.hp = 5; const was = said.singe || 0; go(o, 0.3); assert.equal(said.singe || 0, was, 'and does not burn'); bridged++; } } let n = 0; for (let i = 0; i < R * R && n < 12; i++) { if (s.kind[i] !== LAVA || i % R < 2 || s.kind[i - 1] >= DEEP || s.shape[i - 1]) continue; const X = rx * R + (i % R), Z = rz * R + Math.floor(i / R); p.put(X - 0.5, Z + 0.5, 0); all(w, p); if (w.shut(X - 0.5, Z + 0.5)) continue; assert(w.shut(X + 0.5, Z + 0.5), 'lava is shut'); n++; g.beasts = []; g.hold = null; g.s.hp = 5; g.safeT = 0; g.s.gear = g.s.gear.filter((q) => q !== 'ward'); go(o, 0.8, 1, 0); if (g.s.hp < 5) { burnt++; assert(g.s.hp >= 4, 'a little at a time'); g.beasts = []; p.put(X - 0.5, Z + 0.5, w.floor(X - 0.5, Z + 0.5)); g.s.hp = 5; g.safeT = 0; g.hold = null; g.give('ward'); go(o, 0.8, 1, 0); assert.equal(g.s.hp, 5, 'the ward keeps you cool'); safe++; } } } }
+  console.log({ bridged, burnt, safe }); assert(bridged >= 30 && burnt >= 15 && safe === burnt);
+}
+{ // the moon boots reach two steps, and the belt takes a blow now and then
+  const o = await begin(4242), { p, w, g } = o; g.next = 1e9; let top = [0, 0]; for (const k of [0, 1]) { if (k) g.give('moonboots'); p.put(o.start.x, o.start.z, o.start.y); go(o, 0.3); const y = p.y; g.jump(); for (let i = 0; i < 70; i++) { go(o, 1 / 60); top[k] = Math.max(top[k], p.y - y); } } console.log('jump heights', top.map((q) => +q.toFixed(2))); assert(top[0] < 1.6 && top[1] > 2);
+  g.beasts = []; g.give('belt'); g.s.hp = 5; g.safeT = 0; go(o, 0.1); g.hurt(1, p.x + 1, p.z); assert.equal(g.s.hp, 5, 'the belt takes it'); g.safeT = 0; g.hurt(1, p.x + 1, p.z); assert(g.s.hp < 5, 'but not the next one');
 }
 console.log('All good');

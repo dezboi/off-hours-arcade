@@ -1,6 +1,7 @@
 // The shapes of everything, made in code: each is one small mesh with its colours painted on.
 import * as THREE from '../lib/three.module.min.js';
 import { hash } from './noise.js';
+import { flora } from './flora.js';
 
 const V = new THREE.Vector3(), Q = new THREE.Quaternion(), E = new THREE.Euler(), S = new THREE.Vector3(), MX = new THREE.Matrix4(), col = new THREE.Color(), col2 = new THREE.Color();
 export class Mould {
@@ -26,12 +27,12 @@ export const ball = (d = 1) => new THREE.IcosahedronGeometry(1, d), tube = (a, b
 export const blade = (w, h, bend) => { const g = new THREE.BufferGeometry(), a = [-w, 0, 0], b = [w, 0, 0], c = [w * 0.7, h * 0.55, bend * 0.35], d = [-w * 0.7, h * 0.55, bend * 0.35], e = [0, h, bend]; g.setAttribute('position', new THREE.Float32BufferAttribute([a, b, c, a, c, d, d, c, e, b, a, c, c, a, d, c, d, e].flat(), 3)); return g; };
 export const TAU = Math.PI * 2, ring = (n, f) => { for (let i = 0; i < n; i++) f((i / n) * TAU, i); };
 
-const tufts = (m, n, w, h, spread, top, low, sway = 0.16) => ring(n, (a, i) => { const k = 0.7 + hash(m.seed, i, 3) * 0.5; m.add(blade(w, h * k, h * 0.35), top, { low, at: [Math.sin(a) * spread, 0, Math.cos(a) * spread], turn: [0, a + hash(m.seed, i, 4), 0], sway }); });
+export const tufts = (m, n, w, h, spread, top, low, sway = 0.16) => ring(n, (a, i) => { const k = 0.7 + hash(m.seed, i, 3) * 0.5; m.add(blade(w, h * k, h * 0.35), top, { low, at: [Math.sin(a) * spread, 0, Math.cos(a) * spread], turn: [0, a + hash(m.seed, i, 4), 0], sway }); });
 export const leafy = (m, blobs, top, low, sway = 0.018) => blobs.forEach(([x, y, z, r]) => m.add(ball(1), top, { low, at: [x, y, z], size: [r, r * 0.86, r], lump: 0.09, sway, speck: 0.07 }));
-const bloom = (m, x, z, h, petal, heart, n = 5, r = 0.075, stem = 0x4f9e3e) => { m.add(tube(0.012, 0.016, h, 3), stem, { at: [x, 0, z], sway: 0.2 }); ring(n, (a) => m.add(ball(0), petal, { at: [x + Math.sin(a) * r, h, z + Math.cos(a) * r], size: [r * 0.62, r * 0.35, r * 0.62], sway: 0.2 })); m.add(ball(0), heart, { at: [x, h + 0.015, z], size: r * 0.5, sway: 0.2 }); };
+export const bloom = (m, x, z, h, petal, heart, n = 5, r = 0.075, stem = 0x4f9e3e) => { m.add(tube(0.012, 0.016, h, 3), stem, { at: [x, 0, z], sway: 0.2 }); ring(n, (a) => m.add(ball(0), petal, { at: [x + Math.sin(a) * r, h, z + Math.cos(a) * r], size: [r * 0.62, r * 0.35, r * 0.62], sway: 0.2 })); m.add(ball(0), heart, { at: [x, h + 0.015, z], size: r * 0.5, sway: 0.2 }); };
 export const rock = (m, x, z, r, y = 0.75, top = 0xb9b6ae, low = 0x8b8580) => m.add(ball(1), top, { low, at: [x, r * y * 0.55, z], size: [r, r * y, r * 0.88], turn: [0, x * 9 + z, 0], lump: 0.13, speck: 0.08 });
-const trunk = (m, h, r, c = 0x8a5a3a, low = 0x6b4530) => m.add(tube(r * 0.62, r, h, 6), c, { low, lump: 0.02 });
-const lying = (m, r, l, bark, low, ends = 0xe2b87c, n = 8) => { m.add(tube(r, r * 1.06, l, n), bark, { low, at: [-l / 2, r * 0.9, 0], turn: [0, 0, -Math.PI / 2], lump: 0.02 }); for (const s of [-1, 1]) { m.add(new THREE.CircleGeometry(r * 0.86, n), ends, { at: [s * (l / 2 + 0.012), r * 0.9, 0], turn: [0, (s * Math.PI) / 2, 0] }); m.add(new THREE.CircleGeometry(r * 0.45, n), 0xc6935a, { at: [s * (l / 2 + 0.02), r * 0.9, 0], turn: [0, (s * Math.PI) / 2, 0] }); } };
+export const trunk = (m, h, r, c = 0x8a5a3a, low = 0x6b4530) => m.add(tube(r * 0.62, r, h, 6), c, { low, lump: 0.02 });
+export const lying = (m, r, l, bark, low, ends = 0xe2b87c, n = 8) => { m.add(tube(r, r * 1.06, l, n), bark, { low, at: [-l / 2, r * 0.9, 0], turn: [0, 0, -Math.PI / 2], lump: 0.02 }); for (const s of [-1, 1]) { m.add(new THREE.CircleGeometry(r * 0.86, n), ends, { at: [s * (l / 2 + 0.012), r * 0.9, 0], turn: [0, (s * Math.PI) / 2, 0] }); m.add(new THREE.CircleGeometry(r * 0.45, n), 0xc6935a, { at: [s * (l / 2 + 0.02), r * 0.9, 0], turn: [0, (s * Math.PI) / 2, 0] }); } };
 
 const make = {
   oak(m) { trunk(m, 1.5, 0.2); m.add(tube(0.06, 0.1, 0.7, 5), 0x8a5a3a, { at: [0.05, 0.95, 0], turn: [0, 0, -0.8] }); leafy(m, [[0, 2.15, 0, 0.95], [0.62, 1.75, 0.2, 0.6], [-0.58, 1.8, 0.28, 0.62], [0.05, 1.8, -0.62, 0.6], [0.1, 2.75, 0.05, 0.6]], 0x6cc644, 0x2f8a3c); },
@@ -102,7 +103,7 @@ const make = {
   crocus(m) { [[0, 0, 0.13, 0xa86aff], [0.12, 0.06, 0.1, 0xffc83a], [-0.1, 0.09, 0.11, 0xd89aff], [0.03, -0.11, 0.1, 0xa86aff]].forEach(([x, z, h, c]) => { m.add(tube(0.012, 0.014, h, 3), 0x6aa84e, { at: [x, 0, z], sway: 0.1 }); m.add(new THREE.CylinderGeometry(0.06, 0.02, 0.1, 5).translate(0, 0.05, 0), c, { at: [x, h, z], sway: 0.1 }); m.add(ball(0), 0xffa02a, { at: [x, h + 0.09, z], size: 0.02, sway: 0.1 }); }); },
   scree(m) { [[0, 0, 0.1], [0.24, 0.1, 0.08], [-0.2, 0.16, 0.12], [0.06, -0.24, 0.07], [-0.24, -0.12, 0.06]].forEach(([x, z, r], i) => m.add(new THREE.TetrahedronGeometry(1, 0), i % 2 ? 0xd4d0da : 0xb5b0bc, { low: 0x9a94a2, at: [x, r * 0.4, z], size: r * 1.3, turn: [i, i * 2, i * 0.7] })); },
 };
-export const shapeOf = (name, i, bare = false) => { const m = new Mould(i * 37 + 5); m.bare = bare; make[name](m); return m.done(); };
+export const shapeOf = (name, i, bare = false) => { const m = new Mould(i * 37 + 5); m.bare = bare; (make[name] || flora[name])(m); return m.done(); };
 
 // The explorer. Legs, arms and head are separate so they can move.
 export function explorer(material) {

@@ -2,7 +2,7 @@
 import * as THREE from '../lib/three.module.min.js';
 import { KINDS, K } from './kinds.js';
 import { shapeOf, explorer } from './models.js';
-import { THEMES } from './themes.js';
+import { themeOf } from './themes.js';
 
 const TILT = Math.atan(1 / Math.SQRT2), FAR = 60, clamp = THREE.MathUtils.clamp;
 export class View {
@@ -11,7 +11,7 @@ export class View {
     r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.setClearColor(0x9fd6e8);
     this.scene = new THREE.Scene(); this.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, FAR * 2); this.look = new THREE.Vector3();
     this.sky = new THREE.HemisphereLight(0xdff3ff, 0x9a8f62, 1.55); this.scene.add(this.sky); this.sun = new THREE.DirectionalLight(0xfff0d0, 2.35); this.sun.castShadow = true; this.sun.shadow.bias = -0.0006; this.sun.shadow.normalBias = 0.035; this.sun.shadow.radius = 2.5; this.scene.add(this.sun, this.sun.target);
-    this.u = { time: { value: 0 } };
+    this.u = { time: { value: 0 }, shallow: { value: new THREE.Vector3(0.16, 0.72, 0.78) }, deep: { value: new THREE.Vector3(0.03, 0.28, 0.55) }, foam: { value: new THREE.Vector3(0.93, 1, 1) } };
     this.quality = 0; this.dpr = Math.min(devicePixelRatio || 1, 2); this.chunks = new Map(); this.busy = [];
     this.ground = this.paint(new THREE.MeshLambertMaterial({ vertexColors: true }), 'ground'); this.leaf = this.paint(new THREE.MeshLambertMaterial({ vertexColors: true }), 'plant'); this.water = this.wet();
     this.kinds = KINDS.map((k, i) => { const cap = 128, m = new THREE.InstancedMesh(k.of ? shapeOf(k.of, K[k.of], true) : shapeOf(k.name, i), this.leaf, cap); m.count = 0; m.frustumCulled = false; m.castShadow = !!k.cast; m.receiveShadow = true; m.setColorAt(0, new THREE.Color(1, 1, 1)); this.scene.add(m); return { mesh: m, cap }; });
@@ -34,22 +34,25 @@ export class View {
   wet() {
     const m = new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, side: THREE.DoubleSide });
     m.onBeforeCompile = (s) => {
-      s.uniforms.uTime = this.u.time;
+      s.uniforms.uTime = this.u.time; s.uniforms.shallow = this.u.shallow; s.uniforms.deep = this.u.deep; s.uniforms.foam = this.u.foam;
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 wet; varying vec3 vWet, vAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWet = wet; vAt = position;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-        varying vec3 vWet, vAt; uniform float uTime;
+        varying vec3 vWet, vAt; uniform float uTime; uniform vec3 shallow, deep, foam;
         float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5); }
         float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }`)
         .replace('#include <color_fragment>', `#include <color_fragment>
-        vec3 shallow = vec3(.16, .72, .78), deep = vec3(.03, .28, .55), foam = vec3(.93, 1., 1.);
-        if (vWet.z > .5) { // falling water
+        vec3 heat = vec3(0.);
+        if (vWet.y > 1.5) { // lava: dark crust drifting on a bright glow
+          vec2 p = vWet.z > .5 ? vec2((vAt.x + vAt.z) * 1.4, vAt.y * 1.2 + uTime * .5) : vAt.xz; float a = n2(p * 1.1 + vec2(uTime * .12, uTime * .07)), b = n2(p * 2.3 - vec2(uTime * .09, -uTime * .13)), k = a * .62 + b * .38, crack = smoothstep(.05, .0, abs(k - .46)), crust = smoothstep(.5, .66, k + (1. - vWet.x) * .04);
+          vec3 glow = mix(vec3(.95, .13, .01), vec3(1., .34, .03), smoothstep(.62, .36, k)); glow = mix(glow, vec3(1., .72, .14), crack * .7); heat = mix(glow, vec3(.16, .025, .02), crust * .9) * (.82 + .08 * sin(uTime * 1.3 + p.x * .7)); diffuseColor = vec4(vec3(.05), 1.);
+        } else if (vWet.z > .5) { // falling water
           float s = n2(vec2((vAt.x + vAt.z) * 9., (vAt.y * 1.6 + uTime * 3.2))), e = smoothstep(.55, .8, s) + smoothstep(.55, 1., vWet.x) * .7;
           diffuseColor = vec4(mix(shallow, foam, clamp(e, 0., 1.)) * 1.7, .93);
         } else {
           vec2 p = vAt.xz; float a = n2(p * 1.5 + vec2(uTime * .35, uTime * .2)), b = n2(p * 2.1 - vec2(uTime * .3, -uTime * .16)), r = abs(a - b);
           float line = smoothstep(.055, .02, r) * .5, edge = smoothstep(.62, .8, vWet.x + (n2(p * 3. + uTime * .5) - .5) * .35);
           diffuseColor = vec4(mix(mix(shallow, deep, vWet.y), foam, clamp(line * .55 + edge * .75, 0., 1.)), mix(.72, .9, vWet.y));
-        }`);
+        }`).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += heat;');
     };
     return m;
   }
@@ -58,11 +61,12 @@ export class View {
     const N = (this.pn = 90), m = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshLambertMaterial(), N); m.frustumCulled = false; m.setColorAt(0, new THREE.Color()); this.puff = m; this.pp = Array.from({ length: N }, () => ({ t: 1, life: 1, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, s: 0 })); this.pi = 0; this.scene.add(m);
   }
   // the light and sky of a kind of world
-  setTheme(name) { const T = THEMES[name], [a, b, i, c, j] = T.light; this.theme = name; this.r.setClearColor(T.sky); this.sky.color.set(a); this.sky.groundColor.set(b); this.sky.intensity = i; this.sun.color.set(c); this.sun.intensity = j; this.cold = 0; }
+  setTheme(name, seed = 0) { const T = themeOf(name, seed), [a, b, i, c, j] = T.light; this.theme = name; this.r.setClearColor(T.sky); this.sky.color.set(a); this.sky.groundColor.set(b); this.sky.intensity = i; this.sun.color.set(c); this.sun.intensity = j; this.cold = 0; const w = T.water || [0, 0, 0], c1 = new THREE.Color(); [[this.u.shallow, w[0], [0.16, 0.72, 0.78]], [this.u.deep, w[1], [0.03, 0.28, 0.55]], [this.u.foam, w[2], [0.93, 1, 1]]].forEach(([u, hex, plain]) => (hex ? (c1.set(hex), u.value.set(c1.r, c1.g, c1.b)) : u.value.set(...plain)));
+    this.air = T.air || null; const f = this.fu, A = this.air; f.tint.value.set(...(A ? A.c : [1, 1, 1])); f.rise.value = A ? A.rise : -1; f.wind.value = A ? A.wind : 1; }
   // snow that drifts down on high ground, moved entirely by the graphics chip
   flakes() {
-    const N = 260, g = new THREE.BufferGeometry(), a = new Float32Array(N * 3); for (let i = 0; i < N * 3; i++) a[i] = Math.random(); g.setAttribute('position', new THREE.BufferAttribute(a, 3)); const u = (this.fu = { t: this.u.time, at: { value: new THREE.Vector3() }, wide: { value: 30 }, size: { value: 5 }, show: { value: 0 } });
-    this.snow = new THREE.Points(g, new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, vertexShader: `uniform float t, wide, size, show; uniform vec3 at; varying float a; void main() { vec3 q = position * vec3(wide, 11., wide); q.x += t * .9 + sin(t * .9 + position.y * 20.) * .5; q.y -= t * (1.1 + position.x * .9); q.z += t * .35 + cos(t * .7 + position.x * 20.) * .4; q = mod(q - at, vec3(wide, 11., wide)) - vec3(wide * .5, 2.5, wide * .5); a = show * smoothstep(8.5, 6., q.y) * smoothstep(-2.5, -1., q.y); gl_Position = projectionMatrix * viewMatrix * vec4(q + at, 1.); gl_PointSize = size * (.6 + position.z * .8); }`, fragmentShader: `varying float a; void main() { float r = length(gl_PointCoord - .5); gl_FragColor = vec4(1., 1., 1., a * smoothstep(.5, .25, r)); }` })); this.snow.frustumCulled = false; this.scene.add(this.snow);
+    const N = 260, g = new THREE.BufferGeometry(), a = new Float32Array(N * 3); for (let i = 0; i < N * 3; i++) a[i] = Math.random(); g.setAttribute('position', new THREE.BufferAttribute(a, 3)); const u = (this.fu = { t: this.u.time, at: { value: new THREE.Vector3() }, wide: { value: 30 }, size: { value: 5 }, show: { value: 0 }, tint: { value: new THREE.Vector3(1, 1, 1) }, rise: { value: -1 }, wind: { value: 1 } });
+    this.snow = new THREE.Points(g, new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, vertexShader: `uniform float t, wide, size, show, rise, wind; uniform vec3 at; varying float a; void main() { vec3 q = position * vec3(wide, 11., wide); q.x += t * .9 * wind + sin(t * .9 + position.y * 20.) * .5; q.y += rise * t * (1.1 + position.x * .9); q.z += t * .35 * wind + cos(t * .7 + position.x * 20.) * .4; q = mod(q - at, vec3(wide, 11., wide)) - vec3(wide * .5, 2.5, wide * .5); a = show * smoothstep(8.5, 6., q.y) * smoothstep(-2.5, -1., q.y); gl_Position = projectionMatrix * viewMatrix * vec4(q + at, 1.); gl_PointSize = size * (.6 + position.z * .8); }`, fragmentShader: `varying float a; uniform vec3 tint; void main() { float r = length(gl_PointCoord - .5); gl_FragColor = vec4(tint, a * smoothstep(.5, .25, r)); }` })); this.snow.frustumCulled = false; this.scene.add(this.snow);
   }
   burst(x, y, z, colour, n, speed, size, up) { for (let k = 0; k < n; k++) { const i = (this.pi = (this.pi + 1) % this.pn), a = Math.random() * 6.283, p = this.pp[i]; Object.assign(p, { t: 0, life: 0.35 + Math.random() * 0.25, x, y: y + 0.05, z, vx: Math.sin(a) * speed, vz: Math.cos(a) * speed, vy: up * (0.6 + Math.random() * 0.6), s: size * (0.6 + Math.random() * 0.7) }); this.puff.setColorAt(i, new THREE.Color(colour)); } this.puff.instanceColor.needsUpdate = true; }
 
@@ -118,8 +122,9 @@ export class View {
     this.arrange(turning);
     // the sun stays put in the world, stepping by whole shadow dots so edges don't shimmer
     const step = ((this.reach + 2) * 2) / this.sun.shadow.mapSize.x, q = (v) => Math.round(v / step) * step, sx = q(L.x), sy = q(L.y), sz = q(L.z); this.sun.target.position.set(sx, sy, sz); this.sun.position.set(sx - 26, sy + 46, sz + 17);
-    const cold = this.theme === 'mountain' ? clamp((p.y - 5) / 3, 0, 1) : 0; this.cold = (this.cold || 0) + (cold - (this.cold || 0)) * Math.min(1, dt * 0.8); this.snow.visible = this.cold > 0.01; if (this.snow.visible) { const f = this.fu; f.at.value.copy(L); f.wide.value = this.reach * 2; f.size.value = (this.h / this.tall) * 0.17 * this.pr; f.show.value = this.cold * 0.9; }
+    const cold = this.air ? this.air.much : this.theme === 'mountain' ? clamp((p.y - 5) / 3, 0, 1) : 0; this.cold = (this.cold || 0) + (cold - (this.cold || 0)) * Math.min(1, dt * 0.8); this.snow.visible = this.cold > 0.01; if (this.snow.visible) { const f = this.fu; f.at.value.copy(L); f.wide.value = this.reach * 2; f.size.value = (this.h / this.tall) * (this.air ? this.air.size : 0.17) * this.pr; f.show.value = this.cold * 0.9; }
     this.walkAnim(p, dt); this.stage?.draw(dt, yaw, turning); this.fly(dt); this.r.render(this.scene, c);
+    if (!this.ready) { this.ready = true; for (const K of this.kinds) K.mesh.visible = K.mesh.count > 0; } // every shape has now been sent to the graphics chip once
   }
   walkAnim(p, dt) {
     const m = this.me, s = p.pace, a = Math.sin(p.stride), air = p.air ? 1 : 0; m.root.position.set(p.x, p.y, p.z); m.root.rotation.y = p.face; this.lean = (this.lean || 0) + (s * 0.13 - (this.lean || 0)) * Math.min(1, dt * 9); m.body.rotation.x = this.lean;

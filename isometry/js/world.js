@@ -39,7 +39,7 @@ export class World {
   tile(x, z) { const u = Math.floor(x), v = Math.floor(z), cx = Math.floor(u / C), cz = Math.floor(v / C), c = this.map.get(key(cx, cz)); if (!c) return null; const i = (v - cz * C) * C + u - cx * C; return { h: c.h[i], shape: c.shape[i], kind: c.kind[i] }; }
   floor(x, z) { const t = this.tile(x, z); return t ? floorAt(t, x - Math.floor(x), z - Math.floor(z)) : null; }
   // ground the player may not enter: too deep, not loaded yet
-  shut(x, z) { const t = this.tile(x, z); return !t || t.kind === DEEP; }
+  shut(x, z) { const t = this.tile(x, z); return !t || t.kind >= DEEP; }
   // 0 can be dug, 1 too firm, 2 already dug, 3 something is standing on it
   soil(x, z) {
     const u = Math.floor(x), v = Math.floor(z), cx = Math.floor(u / C), cz = Math.floor(v / C), c = this.map.get(key(cx, cz)); if (!c) return 1; const f = c.firm[(v - cz * C) * C + u - cx * C]; if (f) return f;

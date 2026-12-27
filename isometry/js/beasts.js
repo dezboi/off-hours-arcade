@@ -1,14 +1,15 @@
 // Shapes for everything step 2 brought in: monsters, creatures, tools, finds, chests, campfires. Same painted-mesh way as models.js.
 import * as THREE from '../lib/three.module.min.js';
 import { Mould, ball, tube, cone, box, blade, ring, TAU, leafy, rock } from './models.js';
+import { wilds } from './wilds.js';
 
-const eyes = (m, x, y, z, r = 0.05, c = 0x231a2c) => { for (const s of [-1, 1]) { m.add(ball(1), c, { at: [s * x, y, z], size: [r, r * 1.3, r * 0.7] }); m.add(ball(0), 0xffffff, { at: [s * x + r * 0.25, y + r * 0.5, z + r * 0.55], size: r * 0.3 }); } };
-const tor = (r, t, n = 12) => new THREE.TorusGeometry(r, t, 5, n);
-const dome = (r, a = 1.6) => new THREE.SphereGeometry(r, 10, 5, 0, TAU, 0, a);
-const legs4 = (m, x, z, h, r, c) => { for (const a of [-1, 1]) for (const b of [-1, 1]) m.add(tube(r, r * 0.8, h, 5), c, { at: [a * x, 0, b * z] }); };
-const grip = (m, len, r = 0.03, c = 0x8a5632) => m.add(tube(r, r, len, 6), c, { low: 0x6b4128 });
+export const eyes = (m, x, y, z, r = 0.05, c = 0x231a2c) => { for (const s of [-1, 1]) { m.add(ball(1), c, { at: [s * x, y, z], size: [r, r * 1.3, r * 0.7] }); m.add(ball(0), 0xffffff, { at: [s * x + r * 0.25, y + r * 0.5, z + r * 0.55], size: r * 0.3 }); } };
+export const tor = (r, t, n = 12) => new THREE.TorusGeometry(r, t, 5, n);
+export const dome = (r, a = 1.6) => new THREE.SphereGeometry(r, 10, 5, 0, TAU, 0, a);
+export const legs4 = (m, x, z, h, r, c) => { for (const a of [-1, 1]) for (const b of [-1, 1]) m.add(tube(r, r * 0.8, h, 5), c, { at: [a * x, 0, b * z] }); };
+export const grip = (m, len, r = 0.03, c = 0x8a5632) => m.add(tube(r, r, len, 6), c, { low: 0x6b4128 });
 // every blade points up from the hand
-const sword = (m, len, w, top, low, guard, gem) => { m.add(tube(0.026, 0.028, 0.17, 6), 0x7a4a2c, { at: [0, -0.1, 0] }); m.add(ball(0), guard, { at: [0, -0.12, 0], size: 0.045 }); m.add(box(0.24, 0.045, 0.06), guard, { at: [0, 0.09, 0] }); m.add(new THREE.CylinderGeometry(w * 0.72, w, len, 4).translate(0, len / 2, 0), top, { low, at: [0, 0.1, 0], size: [1, 1, 0.32] }); m.add(cone(w * 0.72, w * 2.2, 4), top, { at: [0, 0.1 + len, 0], size: [1, 1, 0.32] }); if (gem) m.add(ball(0), gem, { at: [0, 0.09, 0.04], size: 0.035 }); };
+export const sword = (m, len, w, top, low, guard, gem) => { m.add(tube(0.026, 0.028, 0.17, 6), 0x7a4a2c, { at: [0, -0.1, 0] }); m.add(ball(0), guard, { at: [0, -0.12, 0], size: 0.045 }); m.add(box(0.24, 0.045, 0.06), guard, { at: [0, 0.09, 0] }); m.add(new THREE.CylinderGeometry(w * 0.72, w, len, 4).translate(0, len / 2, 0), top, { low, at: [0, 0.1, 0], size: [1, 1, 0.32] }); m.add(cone(w * 0.72, w * 2.2, 4), top, { at: [0, 0.1 + len, 0], size: [1, 1, 0.32] }); if (gem) m.add(ball(0), gem, { at: [0, 0.09, 0.04], size: 0.035 }); };
 const spade = (m, blade1, blade2, trim) => { grip(m, 0.72); m.add(box(0.2, 0.045, 0.045), trim, { at: [0, 0, 0] }); m.add(new THREE.CylinderGeometry(0.13, 0.12, 0.2, 5).translate(0, 0.1, 0), blade1, { low: blade2, at: [0, 0.7, 0], size: [1, 1, 0.28] }); m.add(cone(0.13, 0.13, 5), blade1, { at: [0, 0.9, 0], size: [1, 1, 0.28] }); m.add(cone(0.05, 0.3, 5), blade2, { at: [0, 0.72, 0.02], turn: [Math.PI / 2, 0, 0] }); };
 const coin = (m, x, y, z, r = 0.16) => { m.add(new THREE.CylinderGeometry(r, r, 0.04, 12), 0xffd23f, { low: 0xe0a020, at: [x, y, z], turn: [Math.PI / 2, 0, 0] }); m.add(tor(r * 0.7, 0.014), 0xc98a14, { at: [x, y, z + 0.022] }); };
 
@@ -119,7 +120,7 @@ const make = {
   camp(m) { ring(8, (a, i) => rock(m, Math.sin(a) * 0.42, Math.cos(a) * 0.42, 0.125 + (i % 3) * 0.015, 0.8)); ring(5, (a) => m.add(tube(0.045, 0.06, 0.46, 6), 0x8a5a3a, { low: 0x4a2f24, at: [Math.sin(a) * 0.26, 0.02, Math.cos(a) * 0.26], turn: [-Math.cos(a) * 0.85, 0, Math.sin(a) * 0.85] })); m.add(new THREE.CircleGeometry(0.36, 9), 0x3f3532, { at: [0, 0.012, 0], turn: [-Math.PI / 2, 0, 0] }); },
   glint(m) { rock(m, 0.16, 0.1, 0.07); rock(m, -0.15, 0.14, 0.055); m.add(ball(1), 0xa87448, { low: 0x8a5a36, at: [0, 0.02, 0], size: [0.34, 0.09, 0.3], lump: 0.12 }); },
 };
-const fruits = (m, top, low) => { [[-0.08, 0.1, 0.03], [0.08, 0.1, 0.02], [0, 0.09, -0.07], [0, 0.11, 0.1], [0, 0.21, 0.01]].forEach(([x, y, z]) => m.add(ball(1), top, { low, at: [x, y, z], size: 0.078 })); m.add(ball(0), 0x5fb84a, { at: [0.09, 0.27, 0], size: [0.09, 0.02, 0.045], turn: [0, 0, 0.5] }); m.add(ball(0), 0x4fa040, { at: [-0.06, 0.29, 0], size: [0.07, 0.02, 0.04], turn: [0, 0, -0.5] }); };
-const made = new Map(); export const beastShape = (name) => { if (!made.has(name)) { const m = new Mould(name.length * 13 + 3); make[name](m); made.set(name, m.done()); } return made.get(name); };
+export const fruits = (m, top, low) => { [[-0.08, 0.1, 0.03], [0.08, 0.1, 0.02], [0, 0.09, -0.07], [0, 0.11, 0.1], [0, 0.21, 0.01]].forEach(([x, y, z]) => m.add(ball(1), top, { low, at: [x, y, z], size: 0.078 })); m.add(ball(0), 0x5fb84a, { at: [0.09, 0.27, 0], size: [0.09, 0.02, 0.045], turn: [0, 0, 0.5] }); m.add(ball(0), 0x4fa040, { at: [-0.06, 0.29, 0], size: [0.07, 0.02, 0.04], turn: [0, 0, -0.5] }); };
+const made = new Map(); export const beastShape = (name) => { if (!made.has(name)) { const m = new Mould(name.length * 13 + 3); (make[name] || wilds[name])(m); made.set(name, m.done()); } return made.get(name); };
 export const flame = (c1, c2, r, h) => { const m = new Mould(9); m.add(new THREE.ConeGeometry(r, h, 6).translate(0, h / 2, 0), c1, { low: c2, lump: 0.05 }); return m.done(); };
 export const wing = (c, w, l) => { const m = new Mould(2), g = new THREE.CircleGeometry(1, 7); m.add(g, c, { at: [w * 0.95, 0, 0], size: [w, l, 1], turn: [-Math.PI / 2, 0, 0] }); return m.done(); };
