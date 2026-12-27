@@ -1,21 +1,22 @@
 // The saved game: kept in this browser, and written to or read from a file to move it to another machine.
-const KEY = 'isometry.save'; export const VERSION = 3;
+const KEY = 'isometry.save'; export const VERSION = 4;
 import { blank, blankPlace } from './game.js';
 import { THEMES } from './themes.js';
-import { RES, OTHER, TREASURE, WEAPON, DIGGER, WORN, STACK, SLOTS } from './items.js';
+import { RES, OTHER, FOOD, TREASURE, WEAPON, DIGGER, WORN, STACK, SLOTS } from './items.js';
 const num = (v) => typeof v === 'number' && Number.isFinite(v);
 const counts = (o, ...lists) => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).filter(([k, n]) => lists.some((l) => Object.hasOwn(l, k)) && Number.isInteger(n) && n > 0).map(([k, n]) => [k, Math.min(n, STACK * SLOTS)]));
 const tiles = (a) => (Array.isArray(a) ? [...new Set(a.filter((t) => typeof t === 'string' && /^-?\d{1,7},-?\d{1,7}$/.test(t)))] : []);
 const spot = (o) => o && [o.x, o.y, o.z].every(num);
 // What the player carries and has done. Saves from step 1 have none of this and start fresh.
 function carried(q) {
-  const s = blank(); if (!q || typeof q !== 'object') return s; s.most = num(q.most) ? Math.max(5, Math.min(10, Math.round(q.most))) : 5; s.hp = num(q.hp) && q.hp > 0 ? Math.min(s.most, q.hp) : s.most; s.items = counts(q.items, RES, OTHER); delete s.items.charm; s.treasure = counts(q.treasure, TREASURE);
+  const s = blank(); if (!q || typeof q !== 'object') return s; s.most = num(q.most) ? Math.max(5, Math.min(10, Math.round(q.most))) : 5; s.hp = num(q.hp) && q.hp > 0 ? Math.min(s.most, q.hp) : s.most; s.items = counts(q.items, RES, OTHER, FOOD); delete s.items.charm; s.treasure = counts(q.treasure, TREASURE);
   if (Array.isArray(q.gear)) s.gear = [...new Set([...s.gear, ...q.gear.filter((g) => typeof g === 'string' && [WEAPON, DIGGER, WORN].some((l) => Object.hasOwn(l, g)))])]; if (WEAPON[q.weapon] && s.gear.includes(q.weapon)) s.weapon = q.weapon; if (DIGGER[q.digger] && s.gear.includes(q.digger)) s.digger = q.digger;
+  s.known = [...new Set([...(Array.isArray(q.known) ? q.known.filter((k) => typeof k === 'string' && Object.hasOwn(TREASURE, k)) : []), ...Object.keys(s.treasure)])]; s.time = num(q.time) ? Math.max(0, q.time) : 0; for (const k of ['store', 'orders', 'parcel']) { s.home[k] = counts(q.home?.[k], RES, OTHER, FOOD); delete s.home[k].charm; }
   s.kills = num(q.kills) ? Math.max(0, Math.round(q.kills)) : 0; if (Array.isArray(q.been)) s.been = [...new Set(['plain', ...q.been.filter(theme)])]; return Object.assign(s, placed(q));
 }
 // What belongs to one world.
 function placed(q) {
-  const s = blankPlace(); s.dug = tiles(q.dug); s.opened = tiles(q.opened); s.fires = tiles(q.fires); s.link = tiles([q.link])[0] || null; if (spot(q.safe)) { s.safe = { x: q.safe.x, y: q.safe.y, z: q.safe.z }; if (s.fires.includes(q.safeId)) s.safeId = q.safeId; }
+  const s = blankPlace(); s.dug = tiles(q.dug); s.opened = tiles(q.opened); s.fires = tiles(q.fires); s.link = tiles([q.link])[0] || null; if (q.picked && typeof q.picked === 'object') for (const k of tiles(Object.keys(q.picked))) if (num(q.picked[k])) s.picked[k] = q.picked[k]; if (spot(q.safe)) { s.safe = { x: q.safe.x, y: q.safe.y, z: q.safe.z }; if (s.fires.includes(q.safeId)) s.safeId = q.safeId; }
   s.bags = (Array.isArray(q.bags) ? q.bags : []).filter(spot).map((b) => ({ x: b.x, y: b.y, z: b.z, items: counts(b.items, RES) })).filter((b) => Object.keys(b.items).length); return s;
 }
 const theme = (t) => typeof t === 'string' && Object.hasOwn(THEMES, t), at = (p) => p && [p.x, p.y, p.z, p.face].every(num) && Math.abs(p.x) <= 1e6 && Math.abs(p.z) <= 1e6;
@@ -25,13 +26,15 @@ const other = (b) => (b && typeof b === 'object' && Number.isInteger(b.seed) && 
 export function check(o) {
   if (!o || typeof o !== 'object' || o.game !== 'isometry' || !num(o.version) || !Number.isInteger(o.seed)) return null; const p = o.player;
   if (!at(p) || (o.version >= 3 && !theme(o.world))) return null;
-  return { game: 'isometry', version: o.version, saved: num(o.saved) ? o.saved : 0, seed: o.seed | 0, world: theme(o.world) ? o.world : 'plain', door: !!o.door, turn: num(o.turn) ? ((Math.round(o.turn) % 4) + 4) % 4 : 0, walked: num(o.walked) ? Math.max(0, o.walked) : 0, seconds: num(o.seconds) ? Math.max(0, o.seconds) : 0, player: { x: p.x, y: p.y, z: p.z, face: p.face }, life: carried(o.life), back: other(o.back) };
+  return { game: 'isometry', version: o.version, saved: num(o.saved) ? o.saved : 0, seed: o.seed | 0, world: theme(o.world) ? o.world : 'plain', door: !!o.door, turn: num(o.turn) ? ((Math.round(o.turn) % 4) + 4) % 4 : 0, walked: num(o.walked) ? Math.max(0, o.walked) : 0, seconds: num(o.seconds) ? Math.max(0, o.seconds) : 0, player: { x: p.x, y: p.y, z: p.z, face: p.face }, life: carried(o.life), back: other(o.back), home: o.home && [o.home.x, o.home.z, o.home.face].every(num) && [0, 1, 2].includes(o.home.level) ? { x: o.home.x, z: o.home.z, level: o.home.level, face: o.home.face } : null };
 }
-export const pack = (g) => ({ game: 'isometry', version: VERSION, saved: Date.now(), seed: g.seed, world: g.theme || 'plain', door: !!g.door, turn: ((g.turn % 4) + 4) % 4, walked: Math.round(g.p.walked), seconds: Math.round(g.seconds), player: { x: +g.p.x.toFixed(3), y: +g.p.y.toFixed(3), z: +g.p.z.toFixed(3), face: +g.p.face.toFixed(3) }, life: g.life, back: g.back || null });
+const here = (p) => ({ x: +p.x.toFixed(3), y: +p.y.toFixed(3), z: +p.z.toFixed(3), face: +p.face.toFixed(3) });
+// `g.out` is where the player stands in the world outside while they are at home
+export const pack = (g) => ({ game: 'isometry', version: VERSION, saved: Date.now(), seed: g.seed, world: g.theme || 'plain', door: !!g.door, turn: ((g.turn % 4) + 4) % 4, walked: Math.round(g.p.walked), seconds: Math.round(g.seconds), player: here(g.out || g.p), life: { ...g.life, time: Math.round(g.life.time) }, back: g.back || null, home: g.out ? { x: +g.p.x.toFixed(3), z: +g.p.z.toFixed(3), level: g.house.level, face: +g.p.face.toFixed(3) } : null });
 export const parse = (text) => { try { return check(JSON.parse(text)); } catch { return null; } };
 export const load = () => { try { return parse(localStorage.getItem(KEY)); } catch { return null; } };
 export const store = (s) => { try { localStorage.setItem(KEY, JSON.stringify(s)); return true; } catch { return false; } };
 export function exportFile(s) {
-  const d = new Date(s.saved), two = (n) => String(n).padStart(2, '0'), name = `isometry-save-${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}-${two(d.getHours())}${two(d.getMinutes())}.json`;
+  const d = new Date(s.saved), two = (n) => String(n).padStart(2, '0'), name = `nowhere-save-${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}-${two(d.getHours())}${two(d.getMinutes())}.json`;
   const url = URL.createObjectURL(new Blob([JSON.stringify(s, null, 1)], { type: 'application/json' })), a = document.createElement('a'); a.href = url; a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 30000); return name;
 }

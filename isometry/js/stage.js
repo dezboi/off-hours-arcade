@@ -80,7 +80,8 @@ export class Stage {
     const m = this.v.me, g = this.g, weapon = beastShape(g.s.weapon), digger = beastShape(g.s.digger), digging = a?.kind === 'dig'; this.hand.geometry = digging ? digger : weapon; this.slung.geometry = digger; this.slung.visible = !digging;
     m.root.rotation.x = 0; m.body.rotation.y = 0; this.sweep.visible = false; m.root.visible = !(g.safeT > 0 && !g.down && Math.sin(this.t * 40) > 0.35); const w = g.warp; m.root.scale.setScalar(w ? Math.max(0.02, w.done ? Math.min(1, (w.t - 0.28) / 0.2) : 1 - w.t / 0.28) : 1); if (w) m.root.rotation.y += w.t * 22;
     if (g.down) { const k = Math.min(1, g.down * 2.6); m.body.rotation.x = -1.5 * k * k; m.body.position.y = 0.12 * k; return; }
-    this.hand.rotation.set(1.05, 0, -0.3);
+    const home = !!g.house; this.hand.visible = !home || a?.kind === 'remote'; this.slung.visible &&= !home; this.hand.rotation.set(1.05, 0, -0.3); this.hand.scale.setScalar(1);
+    if (a?.kind === 'remote') { const k = Math.min(1, a.t * 6); this.hand.geometry = beastShape('remote'); this.hand.scale.setScalar(1.15); m.arms[0].rotation.set(-1.9 * k, 0, 0.35 * k); m.arms[1].rotation.set(-1.75 * k, 0, -0.55 * k); this.hand.rotation.set(1.7, 0, 0); this.hand.position.y = -0.3; m.head.rotation.x = 0.2; return; }
     if (digging) { const k = a.t / a.time, d = k < 0.55 ? lerp(-1.5, -2.6, Math.sin((k / 0.55) * Math.PI * 0.5)) : lerp(-0.55, -1.5, (k - 0.55) / 0.45); m.arms[0].rotation.set(d, 0, 0.25); m.arms[1].rotation.set(d, 0, -0.25); this.hand.rotation.x = 2.3; m.body.rotation.x = k < 0.55 ? -0.05 : 0.42 * (1 - (k - 0.55)); }
     else if (a) {
       const k = Math.min(1, a.t / a.time), s = a.side ? 1 : -1, e = k < 0.25 ? -0.2 * (k / 0.25) : k < 0.75 ? 1 - (1 - (k - 0.25) / 0.5) ** 3 : 1, poke = a.w.arc < 1;
@@ -91,10 +92,11 @@ export class Stage {
     if (!(a && a.w?.arc < 1)) this.hand.position.y = -0.32;
   }
   // While the loading words are up: make every shape and picture, so nothing has to be made in the middle of play.
-  async warm() {
+  async warm(home) {
     if (this.warmed) return; this.warmed = true; let t = performance.now(); const pause = async () => { if (performance.now() - t > 40) { await new Promise((r) => setTimeout(r, 0)); t = performance.now(); } };
-    for (const n of [...Object.keys(MONSTER), ...Object.keys(CREATURE), 'chestbox', 'chestlid', 'camp', 'glint', 'newgate', 'backgate', 'star', 'arrow', 'bounce', 'jumpring', 'snowball']) { beastShape(n); await pause(); } for (const n of [...Object.keys(NAMES), 'bag', 'portal', 'oldportal']) { this.icon(n); await pause(); }
+    for (const n of [...Object.keys(MONSTER), ...Object.keys(CREATURE), 'chestbox', 'chestlid', 'camp', 'glint', 'newgate', 'backgate', 'star', 'arrow', 'bounce', 'jumpring', 'snowball', 'parcel', 'remote']) { beastShape(n); await pause(); } for (const n of [...Object.keys(NAMES), 'bag', 'portal', 'oldportal', 'remote', 'parcel']) { this.icon(n); await pause(); }
     const b = { name: 'wasp', bad: true, tier: 0, kind: {} }, o = new THREE.Group(); this.come(b); for (const m of [this.lit, this.glow, this.back, this.front, this.hoops, ...Object.values(this.halo), ...Object.values(this.gates)]) o.add(new THREE.Mesh(this.bar, m)); this.v.scene.add(o); this.v.r.compile(this.v.scene, this.v.cam); this.v.scene.remove(o); this.away(b);
+    await home.build(pause); this.v.r.compile(home.scene, this.v.cam);
   }
   // a small picture of a thing, for the pack
   icon(name) {

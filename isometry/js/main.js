@@ -9,6 +9,8 @@ import { THEMES, others } from './themes.js';
 import { Stage } from './stage.js';
 import { doorAt } from './spots.js';
 import { UI } from './ui.js';
+import { House } from './house.js';
+import { HomeStage } from './homestage.js';
 import { play as sfx, unlock, hush, unhush, setSound, sound } from './audio.js';
 import { TREASURE, WEAPON, POWER, NAMES } from './items.js';
 
@@ -19,7 +21,7 @@ const g = { p, seed: 0, theme: 'plain', door: false, back: null, turn: 0, yaw: M
 world.fail = (e) => { console.error(e.message || e); show('loading', false); show('nogl', true); };
 
 const turn = (d) => { if (g.state !== 'play') return; g.turn += d; };
-const controls = new Controls({ zone: $('zone'), base: $('stick'), knob: $('knob'), left: $('tl'), right: $('tr'), hit: $('hit'), dig: $('dig') }, turn, () => { if (g.state === 'play') menu(); else if (g.state === 'pack') shut(); else if (g.state === 'ask') $('no').click(); else if (g.state === 'menu' && $('ask').classList.contains('hidden')) resume(); }, (k) => { if (k === 'tab' || k === 'i' || k === 'b') { if (g.state === 'play') openPack(); else if (g.state === 'pack') shut(); } else if (k === 'r' && g.state === 'play') game.drink(); });
+const controls = new Controls({ zone: $('zone'), base: $('stick'), knob: $('knob'), left: $('tl'), right: $('tr'), hit: $('hit'), dig: $('dig'), jump: $('jump'), use: $('use') }, turn, () => { if (g.state === 'play') menu(); else if (g.state === 'pack') shut(); else if (g.state === 'ask') $('no').click(); else if (g.state === 'menu' && $('ask').classList.contains('hidden')) resume(); }, (k) => { if (k === 'tab' || k === 'i' || k === 'b') { if (g.state === 'play') openPack(); else if (g.state === 'pack') shut(); } else if (k === 'r' && g.state === 'play') game.drink(); else if (k === 'h' && g.state === 'play') game.remote(); });
 
 let toastT = 0; const toast = (t) => { $('toast').textContent = t; $('toast').classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => $('toast').classList.remove('on'), 2600); };
 // a yes or no question on the page itself
@@ -39,13 +41,26 @@ const on = {
   ouch: () => { sfx('ouch'); view.shake = 0.35; $('hud').classList.remove('hurt'); void $('hud').offsetWidth; $('hud').classList.add('hurt'); }, open: () => sfx('open'), lit: (o) => { sfx('lit'); view.burst(o.x, o.y + 0.3, o.z, 0xffb03c, 14, 1.6, 0.09, 3.2); }, safe: () => { if (performance.now() > (g.told || 0)) toast('Safe spot: you’ll wake here if you fall'); keep(); }, bag: () => { sfx('prize'); toast('You got your things back'); }, made: (id) => { sfx('made'); keep(); },
   rise: (b) => { sfx('rise'); view.burst(b.x, b.y, b.z, 0x7a9a4a, 8, 1.6, 0.08, 2); }, burst: (b) => { sfx('burst'); view.burst(b.x, b.y + 0.4, b.z, 0xffc0d8, 12, 4.4, 0.07, 1); }, charge: () => sfx('charge'), dart: () => sfx('dart'), startle: () => {},
   bounce: (o) => { sfx('bounce'); view.burst(o.x, o.y + 0.3, o.z, 0xffb07a, 8, 2, 0.09, 2); const m = stage.spots.get(o.id); if (m) m.userData.hit = 1; }, jump: (o) => { sfx('jump'); view.burst(o.x, o.y + 0.4, o.z, 0x9ffcff, 16, 1.6, 0.08, 4); }, jumped: (o) => { sfx('jumped'); view.burst(o.x, o.y + 0.4, o.z, 0x9ffcff, 16, 1.8, 0.08, 3.4); }, portal: (o) => reach(o),
+  hop: () => sfx('hop'), pick: (f) => { sfx('pick'); view.burst(f.x, f.y + (f.tall ? 1.5 : 0.6), f.z, 0x6cc644, 8, 1.4, 0.07, 1.4); }, eat: () => sfx('eat'), press: () => sfx('press'), remote: () => (g.out ? leave() : goHome()),
   pound: (b) => { sfx('pound'); view.shake = 0.3; view.burst(b.x, b.y + 0.1, b.z, 0xf0f6ff, 16, 3.6, 0.12, 1.8); }, throw: () => sfx('throw'), splat: (q) => { sfx('splat'); view.burst(q.x, q.y, q.z, 0xffffff, 8, 1.6, 0.08, 1.6); },
   fall: (lost) => { sfx('fall'); $('veiltext').textContent = Object.keys(lost).length ? 'You fell. Your loose resources are waiting where you dropped them.' : 'You fell.'; setTimeout(() => $('veil').classList.add('on'), 900); },
   wake: async () => { g.state = 'loading'; controls.on = false; controls.letGo(); let n = 0; while (world.update(p.x, p.z, true) > 0 && n++ < 1500) await new Promise((r) => setTimeout(r, 8)); p.y = world.floor(p.x, p.z) ?? p.y; world.clear(p, 0.27); await new Promise((r) => setTimeout(r, 900)); $('veil').classList.remove('on'); if (g.live) { play(); keep(); } },
 };
-const game = new Game(world, p, (what, a) => on[what]?.(a), (x, z) => view.sees(x, z, 0.5)), stage = new Stage(view, game), ui = new UI(game, stage, sfx); view.stage = stage;
-function openPack() { g.state = 'pack'; controls.on = false; controls.letGo(); ui.note = null; ui.fill(); show('pack', true); sfx('tap'); }
-function shut() { show('pack', false); play(); keep(); }
+const game = new Game(world, p, (what, a) => on[what]?.(a), (x, z) => view.sees(x, z, 0.5)), stage = new Stage(view, game), ui = new UI(game, stage, sfx), house = new House(), home = new HomeStage(view, stage, house); view.stage = stage; Object.assign(g, { house, out: null });
+function openPack(tab) { ui.open(tab); g.state = 'pack'; controls.on = false; controls.letGo(); ui.note = null; ui.fill(); show('pack', true); sfx('tap'); }
+function shut() { game.bench = false; show('pack', false); play(); keep(); }
+
+// ---- home, in a bubble universe of its own. The world outside stays just as it was, with the player's place in it kept in `g.out`.
+function indoors(at) { house.level = at.level; game.house = house; game.near = null; p.put(at.x, at.z, 0, at.face); house.settle(p); p.y = house.floor(p.x, p.z); house.clear(p, 0.27); home.come(); $('hud').classList.add('athome'); ui.hud(); }
+function outdoors() { game.house = game.near = null; home.go(); view.setTheme(g.theme); $('hud').classList.remove('athome'); }
+async function through(words, change) { g.state = 'loading'; controls.on = false; controls.letGo(); sfx('home'); $('veiltext').textContent = words; $('veil').classList.add('on', 'gate', 'cosy'); await new Promise((r) => setTimeout(r, 480)); change(); view.draw(p, g.yaw, 0.016); await new Promise((r) => setTimeout(r, 200)); $('veil').classList.remove('on'); setTimeout(() => $('veil').classList.remove('gate', 'cosy'), 500); play(); keep(); }
+const goHome = () => through('Home…', () => { game.gather(); g.out = { x: p.x, y: p.y, z: p.z, face: p.face }; game.deliver(); indoors({ x: 3, z: 7.75, level: 1, face: Math.PI }); toast(Object.keys(g.life.home.parcel).length ? 'Home. A parcel is waiting by the front door.' : 'Home'); });
+const leave = () => through(`Back to ${THEMES[g.theme].mine}…`, () => { const o = g.out; g.out = null; outdoors(); p.put(o.x, o.z, o.y, o.face); game.safeT = 2; });
+function use() {
+  if (!g.out) return game.pick(); const u = game.near; if (!u) return; controls.letGo();
+  if (u.id === 'bench') { game.bench = true; openPack('make'); } else if (u.id === 'bed') rest(); else if (u.id === 'parcel') { const got = game.unwrap(); sfx('unwrap'); for (const [id, n] of Object.entries(got)) ui.got(id, n); if (Object.keys(g.life.home.parcel).length) toast('Your pack is full. The rest can wait here.'); keep(); } else openPack(u.id);
+}
+async function rest() { g.state = 'loading'; controls.on = false; controls.letGo(); sfx('sleep'); $('veiltext').textContent = 'Sleeping…'; $('veil').classList.add('on'); await new Promise((r) => setTimeout(r, 1500)); game.sleep(); ui.hud(); $('veil').classList.remove('on'); play(); keep(); toast('You wake up rested, with full hearts'); }
 
 // ---- portals
 // Only two worlds are kept. Going back swaps them. Going somewhere new keeps this one and lets the other go, so ask first.
@@ -76,23 +91,23 @@ async function settle(at) {
 async function enter(s) {
   g.state = 'loading'; g.live = false; show('title', false); show('menu', false); show('hud', false); show('loading', true); controls.on = false;
   g.seed = s ? s.seed : args.has('seed') ? +args.get('seed') | 0 : newSeed(); g.theme = s ? s.world : THEMES[args.get('world')] ? args.get('world') : 'plain'; g.door = !!s?.door; g.back = s?.back || null; g.turn = s ? s.turn : 0; g.yaw = Math.PI / 4 + g.turn * QUARTER; g.seconds = s ? s.seconds : 0; p.walked = s ? s.walked : 0; g.life = s ? s.life : blank(); if (!g.life.been.includes(g.theme)) g.life.been.push(g.theme);
-  $('loading').textContent = THEMES[g.theme].load; $('veil').classList.remove('on'); await stage.warm(); await settle(s?.player || null); show('loading', false); show('hud', true); begun();
+  $('loading').textContent = THEMES[g.theme].load; $('veil').classList.remove('on'); await stage.warm(home); g.out = null; outdoors(); await settle(s?.player || null); if (s?.home) { g.out = { x: p.x, y: p.y, z: p.z, face: p.face }; indoors(s.home); } show('loading', false); show('hud', true); begun();
 }
 function play() { g.state = 'play'; controls.on = true; controls.letGo(); last = 0; pace.reset(); }
-function menu() { g.state = 'menu'; controls.on = false; controls.letGo(); keep(); $('where').textContent = THEMES[g.theme].title; $('stats').textContent = (g.back ? `Also kept: ${THEMES[g.back.world].mine} · ` : '') + `${Math.round(p.walked).toLocaleString()} steps walked · ${g.life.kills.toLocaleString()} ${g.life.kills === 1 ? 'monster' : 'monsters'} beaten`; show('menu', true); }
+function menu() { g.state = 'menu'; controls.on = false; controls.letGo(); keep(); $('where').textContent = g.out ? 'Home' : THEMES[g.theme].title; $('stats').textContent = (g.back ? `Also kept: ${THEMES[g.back.world].mine} · ` : '') + `${Math.round(p.walked).toLocaleString()} steps walked · ${g.life.kills.toLocaleString()} ${g.life.kills === 1 ? 'monster' : 'monsters'} beaten`; show('menu', true); }
 function resume() { show('menu', false); play(); }
 function title() { g.state = 'title'; g.live = false; controls.on = false; for (const id of ['menu', 'pack', 'hud', 'ask', 'loading']) show(id, false); show('title', true); const s = save.load(); show('cont', !!s); $('fresh').classList.toggle('alt', !!s); $('when').textContent = s && s.saved ? 'Saved ' + new Date(s.saved).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : ''; }
 
 $('cont').onclick = () => { const s = save.load(); if (s) enter(s); else title(); };
 $('fresh').onclick = async () => { if (!save.load() || (await ask('Start a new world?', 'Your saved game in this browser will be replaced. Export it first if you want to keep it.', 'Start new'))) enter(null); };
-$('pbtn').onclick = openPack; $('unpack').onclick = shut; $('tonic').onclick = () => { if (g.state === 'play' && !game.drink()) toast('Your hearts are already full'); };
+$('pbtn').onclick = () => openPack(); $('remote').onclick = () => { if (g.state === 'play') game.remote(); }; $('unpack').onclick = shut; $('tonic').onclick = () => { if (g.state === 'play' && !game.drink()) toast('Your hearts are already full'); };
 $('mbtn').onclick = menu; $('resume').onclick = resume; $('quit').onclick = () => { keep(); title(); };
 $('save').onclick = () => toast(keep() ? 'Saved in this browser' : 'This browser would not save. Use Export save instead.');
 $('export').onclick = () => { keep(); toast('Save file: ' + save.exportFile(save.pack(g))); };
 $('import').onclick = $('import2').onclick = () => { $('file').value = ''; $('file').click(); };
 $('file').onchange = async () => {
   const f = $('file').files[0]; if (!f) return; const s = f.size < 5e6 ? save.parse(await f.text()) : null;
-  if (!s) return toast('That isn’t an Isometry save file'); if (s.version > save.VERSION) return toast('That save is from a newer version. Reload the page and try again.');
+  if (!s) return toast('That isn’t a save file from this game'); if (s.version > save.VERSION) return toast('That save is from a newer version. Reload the page and try again.');
   if ((g.live || save.load()) && !(await ask('Load this save?', 'It replaces the game saved in this browser.', 'Load it'))) return; await enter(s); toast('Save loaded');
 };
 const smooth = { on: args.has('fps') || (() => { try { return localStorage.getItem('isometry.fps') === '1'; } catch { return false; } })() };
@@ -123,12 +138,12 @@ let last = 0;
 function frame(now) {
   requestAnimationFrame(frame); if (g.state === 'title' || g.state === 'loading') return; const raw = last ? now - last : 16.7; last = now; const dt = Math.min(0.05, raw / 1000);
   if (g.state === 'play') {
-    pace.tick(raw); g.seconds += dt; const [sx, sy] = controls.read(), c = Math.cos(g.yaw), s = Math.sin(g.yaw); if (controls.want('hit')) game.attack(); if (controls.want('dig') && !game.act) game.dig(); game.update(dt, sx * c + sy * s, -sx * s + sy * c); ui.hud();
-    const want = Math.PI / 4 + g.turn * QUARTER; g.yaw += (want - g.yaw) * (1 - Math.exp(-dt * 11)); if (Math.abs(want - g.yaw) < 0.0005) g.yaw = want; if (g.state === 'play') world.update(p.x, p.z); g.dirty = (g.dirty || 0) + dt; if (g.dirty > 5) keep();
+    pace.tick(raw); g.seconds += dt; const [sx, sy] = controls.read(), c = Math.cos(g.yaw), s = Math.sin(g.yaw); const hit = controls.want('hit'), dig = controls.want('dig'), use1 = controls.want('use'); if (controls.want('jump')) game.jump(); if (g.out) { if (use1 && !g.using) use(); game.indoors(dt, sx * c + sy * s, -sx * s + sy * c); } else { if (hit) game.attack(); if (dig && !game.act) game.dig(); if (use1 && !g.using) use(); game.update(dt, sx * c + sy * s, -sx * s + sy * c); } g.using = use1; ui.hud();
+    const want = Math.PI / 4 + g.turn * QUARTER; g.yaw += (want - g.yaw) * (1 - Math.exp(-dt * 11)); if (Math.abs(want - g.yaw) < 0.0005) g.yaw = want; if (g.state === 'play' && !g.out) world.update(p.x, p.z); g.dirty = (g.dirty || 0) + dt; if (g.dirty > 5) keep();
   }
   view.draw(p, g.yaw, g.state === 'play' ? dt : 0, g.yaw !== Math.PI / 4 + g.turn * QUARTER);
 }
 const size = () => view.resize(innerWidth, innerHeight); addEventListener('resize', size); size();
 document.addEventListener('visibilitychange', () => { last = 0; pace.reset(); if (document.hidden) { hush(); if (g.state === 'play') menu(); else keep(); } else unhush(); }); addEventListener('pagehide', () => { hush(); keep(); });
 title(); requestAnimationFrame(frame);
-if (args.has('test')) window.iso = { game, stage, ui, g, p, world, view, controls, enter, turn, pace, save };
+if (args.has('test')) window.iso = { home, house, use, goHome, leave, game, stage, ui, g, p, world, view, controls, enter, turn, pace, save };

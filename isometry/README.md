@@ -1,6 +1,6 @@
-# Isometry (working title)
+# Nowhere & Back Again (tentative title)
 
-An isometric exploration game, made in steps. This is **step 3: portals and the mountains**. A home in its own bubble universe comes next, then the other worlds.
+An isometric exploration game, made in steps. This is **step 4: a home in its own bubble universe**, with jumping and fruit picking. The other worlds come next. The folder keeps its first name, `isometry/`. `title.webp` is the lettering cut out of the user's splash picture.
 
 Plain JavaScript and [three.js](https://threejs.org) (r171, MIT licence, in `lib/`), no build step. Everything you see and hear is made in code. There is no music yet. It is not linked from the landing page, and search engines are asked to skip it.
 
@@ -9,8 +9,11 @@ Plain JavaScript and [three.js](https://threejs.org) (r171, MIT licence, in `lib
 |---|---|---|
 | Left thumb, anywhere | W A S D or arrows | Walk |
 | The two round-arrow buttons | Q and E | Turn the view a quarter turn |
-| Sword button (hold to keep swinging) | Space, J or click | Attack |
+| Arrow button | Space | Jump: over bushes and rocks, and onto a ledge one step high |
+| Sword button (hold to keep swinging) | J or click | Attack |
 | Shovel button (hold to keep digging) | F, K or right-click | Dig the outlined tile |
+| Green button, when something is close | C | Pick fruit; at home, use what is named |
+| Remote button | H | Go home, or back to where you were |
 | Bottle button | R | Drink a root tonic |
 | Pack button | Tab, I or B | Pack, making things, treasure |
 | Menu button | Esc or P | Pause, save, export or load a save |
@@ -24,13 +27,16 @@ Plain JavaScript and [three.js](https://threejs.org) (r171, MIT licence, in `lib
 - **Plants and rocks**: kinds in `js/kinds.js`, shapes in `js/models.js`. Each kind is drawn in one batch, only for chunks near the screen.
 - **Rules** (`js/game.js`): digging, fighting, monsters, creatures, falling and coming back. It draws nothing and tells the rest what happened through `say`. Items, weapons and recipes are lists in `js/items.js`.
 - **Places** (`js/spots.js`): each 64 x 64 square has one campfire, three chests and nine glinting patches, and some have a portal. One of the four squares beside the first always has one. Lit campfires are safe spots: monsters keep away, hearts refill, and you wake there after a fall.
+- **Jumping** (`js/player.js`): just high enough for one step of land. `top` in `js/kinds.js` is how high a plant or rock is if it can be jumped over; trees have none.
+- **Fruit**: `fruit` in `js/kinds.js` says what a plant gives. A picked plant is swapped for its bare twin and grows back after ten minutes of play.
+- **Home**: `js/house.js` is the plan (walls, stairs, furniture, what can be used), and answers the same questions as `world.js` so the explorer walks about in it the same way. `js/homestage.js` draws it in a scene of its own, with the furniture from `js/homeshapes.js`. The house opens up so the player is never hidden: storeys above are lifted off, near walls are cut low, and so is anything tall in the way. The world outside stays loaded and still while the player is at home, and is not one of the two worlds. Rules for storage, deliveries and food are in `js/game.js`; `ORDERS`, `FOOD` and what treasure is worth are in `js/items.js`.
 - **Moving things** (`js/stage.js`) are drawn from shapes in `js/beasts.js`, which also give the pack its pictures. They are all made while the loading words are up, so nothing is built mid-play.
 - **Screens and sound**: `js/ui.js` and `js/audio.js`. The sound stops whenever the page is hidden.
 - **View** (`js/view.js`): nothing goes see-through when it hides the player (the user's decision, 2026-12-27); turning the view does that job.
 - **Detail** drops by itself (sharpness, then shadows) if the game runs below about 51 frames a second, and goes back if that didn't help. "Show smoothness" in the menu, or `?fps` in the address, shows the numbers.
 
 ## Saving
-Saved in the browser every five seconds, on pausing and on leaving the page. Export writes a small `.json` file that Load save reads on another machine. A save holds the world's number, where the player is, what they carry, and which tiles were dug and chests opened. The other world is kept in the same file, with what was dug, opened, lit and dropped there. Saves from steps 1 and 2 still load. **Changing `land.js`, `chunk.js` or `spots.js` changes saved worlds**: once people have saves they care about, raise `VERSION` in `js/save.js` and keep the old generator for old saves.
+Saved in the browser every five seconds, on pausing and on leaving the page. Export writes a small `.json` file that Load save reads on another machine. A save holds the world's number, where the player is, what they carry, and which tiles were dug and chests opened. The other world is kept in the same file, with what was dug, opened, lit and dropped there. The home is kept too: what is stored, ordered and waiting, and where the player stands if they are in. Saves from steps 1 to 3 still load. **Changing `land.js`, `chunk.js` or `spots.js` changes saved worlds**: once people have saves they care about, raise `VERSION` in `js/save.js` and keep the old generator for old saves.
 
 ## Checking it
-`node isometry/test.mjs` checks the land in 40 plains and 40 mountain worlds, walks an explorer about in six of them, digs, fights every monster, makes every recipe, opens chests, falls and fetches the bag, tries the springy caps, rings and portals, and checks the save format. `?seed=777` in the address opens a particular world, and `?world=mountain` starts in the mountains.
+`node isometry/test.mjs` checks the land in 40 plains and 40 mountain worlds, walks an explorer about in six of them, digs, fights every monster, makes every recipe, opens chests, falls and fetches the bag, tries the springy caps, rings and portals, jumps at ledges, bushes and trees, picks fruit, walks to every room at home, stores, trades, orders and builds, and checks the save format. `?seed=777` in the address opens a particular world, and `?world=mountain` starts in the mountains.

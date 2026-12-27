@@ -1,6 +1,6 @@
 // Draws the world with three.js: ground, water, plants, the explorer, light, and a view that turns in quarter turns.
 import * as THREE from '../lib/three.module.min.js';
-import { KINDS } from './kinds.js';
+import { KINDS, K } from './kinds.js';
 import { shapeOf, explorer } from './models.js';
 import { THEMES } from './themes.js';
 
@@ -14,7 +14,7 @@ export class View {
     this.u = { time: { value: 0 } };
     this.quality = 0; this.dpr = Math.min(devicePixelRatio || 1, 2); this.chunks = new Map(); this.busy = [];
     this.ground = this.paint(new THREE.MeshLambertMaterial({ vertexColors: true }), 'ground'); this.leaf = this.paint(new THREE.MeshLambertMaterial({ vertexColors: true }), 'plant'); this.water = this.wet();
-    this.kinds = KINDS.map((k, i) => { const cap = 128, m = new THREE.InstancedMesh(shapeOf(k.name, i), this.leaf, cap); m.count = 0; m.frustumCulled = false; m.castShadow = !!k.cast; m.receiveShadow = true; m.setColorAt(0, new THREE.Color(1, 1, 1)); this.scene.add(m); return { mesh: m, cap }; });
+    this.kinds = KINDS.map((k, i) => { const cap = 128, m = new THREE.InstancedMesh(k.of ? shapeOf(k.of, K[k.of], true) : shapeOf(k.name, i), this.leaf, cap); m.count = 0; m.frustumCulled = false; m.castShadow = !!k.cast; m.receiveShadow = true; m.setColorAt(0, new THREE.Color(1, 1, 1)); this.scene.add(m); return { mesh: m, cap }; });
     // a speck of water out of sight, so the water is made ready before the first stream comes along
     const w = new THREE.BufferGeometry(); for (const n of ['position', 'normal', 'wet']) w.setAttribute(n, new THREE.BufferAttribute(new Float32Array(9), 3)); const drip = new THREE.Mesh(w, this.water); drip.frustumCulled = false; drip.receiveShadow = true; this.scene.add(drip); this.shown = new Set();
     this.me = explorer(this.paint(new THREE.MeshLambertMaterial({ vertexColors: true }), 'me')); this.scene.add(this.me.root); this.puffs(); this.flakes();
@@ -71,18 +71,24 @@ export class View {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(c.pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(c.nor, 3)); g.setAttribute('color', new THREE.BufferAttribute(c.col, 3)); g.setIndex(new THREE.BufferAttribute(c.idx, 1)); g.computeBoundingSphere();
     const land = new THREE.Mesh(g, this.ground); land.position.set(c.cx * 16, 0, c.cz * 16); land.castShadow = land.receiveShadow = true; land.matrixAutoUpdate = false; land.updateMatrix(); this.scene.add(land); let wet = null;
     if (c.wi.length) { const w = new THREE.BufferGeometry(); w.setAttribute('position', new THREE.BufferAttribute(c.wp, 3)); w.setAttribute('wet', new THREE.BufferAttribute(c.wd, 3)); w.setIndex(new THREE.BufferAttribute(c.wi, 1)); w.computeVertexNormals(); wet = new THREE.Mesh(w, this.water); wet.receiveShadow = true; wet.position.copy(land.position); this.scene.add(wet); }
-    const M = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), at = new THREE.Vector3(), s = new THREE.Vector3(), count = new Map(), lots = new Map();
-    for (let i = 0; i < c.inst.length; i += 7) count.set(c.inst[i], (count.get(c.inst[i]) || 0) + 1);
-    for (const [k, n] of count) lots.set(this.kinds[k], { m: new Float32Array(n * 16), c: new Float32Array(n * 3), n: 0 });
-    for (let i = 0; i < c.inst.length; i += 7) { const a = c.inst, l = lots.get(this.kinds[a[i]]), n = l.n++; M.compose(at.set(a[i + 1], a[i + 2], a[i + 3]), q.setFromAxisAngle(up, a[i + 4]), s.setScalar(a[i + 5])).toArray(l.m, n * 16); l.c.fill(a[i + 6], n * 3, n * 3 + 3); }
-    this.chunks.set(c.cx + ',' + c.cz, { land, wet, lots, x: c.cx * 16 + 8, z: c.cz * 16 + 8 });
+    this.chunks.set(c.cx + ',' + c.cz, { land, wet, inst: c.inst, lots: this.sort(c.inst), x: c.cx * 16 + 8, z: c.cz * 16 + 8 });
   }
+  // plants sorted into one batch for each kind
+  sort(inst) {
+    const M = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), at = new THREE.Vector3(), s = new THREE.Vector3(), count = new Map(), lots = new Map();
+    for (let i = 0; i < inst.length; i += 7) count.set(inst[i], (count.get(inst[i]) || 0) + 1);
+    for (const [k, n] of count) lots.set(this.kinds[k], { m: new Float32Array(n * 16), c: new Float32Array(n * 3), n: 0 });
+    for (let i = 0; i < inst.length; i += 7) { const a = inst, l = lots.get(this.kinds[a[i]]), n = l.n++; M.compose(at.set(a[i + 1], a[i + 2], a[i + 3]), q.setFromAxisAngle(up, a[i + 4]), s.setScalar(a[i + 5])).toArray(l.m, n * 16); l.c.fill(a[i + 6], n * 3, n * 3 + 3); }
+    return lots;
+  }
+  // one plant becomes another: the i-th number in its chunk's list
+  swap(id, i, kind) { const o = this.chunks.get(id); if (!o) return; const was = this.kinds[o.inst[i]]; o.inst[i] = kind; o.lots = this.sort(o.inst); this.redo = [was, this.kinds[kind]]; }
   // Only plants in chunks near the screen are handed to the graphics chip, and only when that set changes.
   arrange(turning) {
     const now = new Set(), changed = [];
     for (const o of this.chunks.values()) if (turning ? Math.hypot(o.x - this.look.x, o.z - this.look.z) < this.reach + 11.4 : this.sees(o.x, o.z, 11.4)) now.add(o);
     for (const o of now) if (!this.shown.has(o)) changed.push(o); for (const o of this.shown) if (!now.has(o)) changed.push(o);
-    if (!changed.length) return; this.shown = now; const kinds = new Set(); for (const o of changed) for (const K of o.lots.keys()) kinds.add(K);
+    if (!changed.length && !this.redo) return; this.shown = now; const kinds = new Set(this.redo || []); this.redo = null; for (const o of changed) for (const K of o.lots.keys()) kinds.add(K);
     for (const K of kinds) {
       let n = 0; for (const o of now) n += o.lots.get(K)?.n || 0; if (n > K.cap) this.grow(K, n); const m = K.mesh; m.count = n; n = 0;
       for (const o of now) { const l = o.lots.get(K); if (l) { m.instanceMatrix.array.set(l.m, n * 16); m.instanceColor.array.set(l.c, n * 3); n += l.n; } }
@@ -108,6 +114,7 @@ export class View {
   draw(p, yaw, dt, turning = true) {
     this.u.time.value = (this.u.time.value + dt) % 3600; this.yaw = yaw; const L = this.look, k = 1 - Math.exp(-dt * 9), ky = 1 - Math.exp(-dt * 5); if (p.jump) { L.set(p.x, p.y + 0.6, p.z); p.jump = false; } const sh = (this.shake = Math.max(0, (this.shake || 0) - dt * 1.4)); L.x += (p.x - L.x) * k; L.z += (p.z - L.z) * k; L.y += (p.y + 0.6 - L.y) * ky;
     const c = this.cam, f = Math.cos(TILT) * FAR; c.position.set(L.x + Math.sin(yaw) * f, L.y + Math.sin(TILT) * FAR, L.z + Math.cos(yaw) * f); c.lookAt(L); if (sh) { c.position.x += (Math.random() - 0.5) * sh; c.position.y += (Math.random() - 0.5) * sh; } c.updateMatrixWorld();
+    if (this.home) { this.walkAnim(p, dt); this.home.draw(dt, yaw, p); this.fly(dt); this.r.render(this.home.scene, c); return; } // indoors: another scene altogether
     this.arrange(turning);
     // the sun stays put in the world, stepping by whole shadow dots so edges don't shimmer
     const step = ((this.reach + 2) * 2) / this.sun.shadow.mapSize.x, q = (v) => Math.round(v / step) * step, sx = q(L.x), sy = q(L.y), sz = q(L.z); this.sun.target.position.set(sx, sy, sz); this.sun.position.set(sx - 26, sy + 46, sz + 17);
