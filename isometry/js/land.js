@@ -1,7 +1,7 @@
 // The lie of the land: stepped ground, streams, ponds, slopes and stairs.
 // Worked out in squares of R x R tiles. Inside each square every place can be walked to from every other,
 // so the player can always get back up from wherever they drop down to.
-import { hash, noise, fbm, clamp } from './noise.js';
+import { hash, noise, fbm, clamp, smooth } from './noise.js';
 
 export const R = 64, C = 16;                       // tiles in a square of land, tiles in a drawn chunk
 export const DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]];
@@ -10,6 +10,11 @@ export const DUG = 0.28;                             // how deep a dug hole is
 export const BED = 0.35, WATER = 0.13, STEP = 0.5; // how far a stream bed and the water's surface sit below the bank; highest step the player walks up
 const M = 3, W = R + M * 2;
 
+// Mountains: long ridges with terraces between them, some one step high and some sheer.
+function peakLevel(seed, x, z) {
+  const ridge = 1 - Math.abs(fbm(seed + 1, x * 0.0165, z * 0.0165, 3)) * 2.3, broad = noise(seed + 2, x * 0.011, z * 0.011), dip = noise(seed + 3, x * 0.07, z * 0.07), sheer = noise(seed + 7, x * 0.026, z * 0.026);
+  const v = clamp(1.6 + 12 * smooth(-0.15, 1, ridge) * (0.7 + 0.45 * broad) + 2.2 * broad + 0.45 * dip, 0, 15); return sheer > 0.34 ? Math.floor(v / 3) * 3 : sheer > -0.05 ? Math.floor(v / 2) * 2 : Math.floor(v);
+}
 function rawLevel(seed, x, z) {
   const base = fbm(seed + 1, x * 0.013, z * 0.013, 3), hill = noise(seed + 2, x * 0.02, z * 0.02), dip = noise(seed + 3, x * 0.06, z * 0.06);
   // rolling terraces, with bluffs that rise two steps at a time
@@ -21,10 +26,11 @@ function isStream(seed, x, z) {
 }
 
 export class Land {
-  constructor(seed) { this.seed = seed | 0; this.squares = new Map(); this.dug = new Set(); }
+  // `door`: this world was entered through a portal, which stands beside the start
+  constructor(seed, theme = 'plain', door = false) { this.seed = seed | 0; this.theme = theme; this.door = door; this.squares = new Map(); this.dug = new Set(); }
   square(rx, rz) {
     const id = rx + ',' + rz; let s = this.squares.get(id);
-    if (!s) { s = makeSquare(this.seed, rx, rz); this.squares.set(id, s); if (this.squares.size > 40) this.squares.delete(this.squares.keys().next().value); }
+    if (!s) { s = makeSquare(this.seed, rx, rz, this.theme); this.squares.set(id, s); if (this.squares.size > 40) this.squares.delete(this.squares.keys().next().value); }
     return s;
   }
   // everything about one tile, written into `o`
@@ -53,11 +59,24 @@ export function floorAt(t, u, v) {
   const d = (t.shape - 1) & 3; return t.h + 0.5 * (d === 0 ? u : d === 1 ? v : d === 2 ? 1 - u : 1 - v);
 }
 
-function makeSquare(seed, rx, rz) {
+function makeSquare(seed, rx, rz, theme) {
+  const high = theme === 'mountain', level = high ? peakLevel : rawLevel;
   const ox = rx * R - M, oz = rz * R - M;
   // ground levels, with specks smoothed away
   let lv = new Int8Array(W * W); const wet = new Uint8Array(W * W);
-  for (let z = 0; z < W; z++) for (let x = 0; x < W; x++) { lv[z * W + x] = rawLevel(seed, ox + x, oz + z); wet[z * W + x] = isStream(seed, ox + x, oz + z) ? STREAM : 0; }
+  for (let z = 0; z < W; z++) for (let x = 0; x < W; x++) { lv[z * W + x] = level(seed, ox + x, oz + z); wet[z * W + x] = isStream(seed, ox + x, oz + z) ? STREAM : 0; }
+  const gate = new Set();
+  // steep country could leave two squares with no way between them, so each shared edge gets two level crossings, where it is least steep, the same from both sides
+  if (high) for (const [a, b, k] of [[rx, rz, 0], [rx + 1, rz, 0], [rx, rz, 1], [rx, rz + 1, 1]]) {
+    for (const half of [0, 1]) {
+    let best = null; for (let t = 0; t < 7; t++) { // of a few places along each half of the edge, the gentlest
+      const along = 7 + half * 26 + Math.floor(hash(seed, a, b, 70 + k + t * 2 + half * 20) * 25), gx = k ? a * R + along : a * R, gz = k ? b * R : b * R + along, to = level(seed, gx, gz); let rough = 0;
+      for (const [i, j] of [[4, 0], [-4, 0], [0, 4], [0, -4], [8, 0], [-8, 0], [0, 8], [0, -8], [6, 6], [-6, 6], [6, -6], [-6, -6]]) rough += Math.abs(level(seed, gx + i, gz + j) - to) ** 2; if (!best || rough < best[0]) best = [rough, gx, gz, to];
+    }
+    const [, gx, gz, to] = best;
+    for (let z = 0; z < W; z++) for (let x = 0; x < W; x++) { const u = ox + x - gx, v = oz + z - gz; if (k ? u > -3 && u < 3 && v > -4 && v < 3 : v > -3 && v < 3 && u > -4 && u < 3) { lv[z * W + x] = to; wet[z * W + x] = 0; if (x >= M && z >= M && x < W - M && z < W - M) gate.add((z - M) * R + x - M); } }
+    }
+  }
   for (let pass = 0; pass < 2; pass++) {
     const n = lv.slice();
     for (let z = 1; z < W - 1; z++) for (let x = 1; x < W - 1; x++) {
@@ -73,18 +92,29 @@ function makeSquare(seed, rx, rz) {
     if (wet[i]) { kind[k] = STREAM; for (const q of [-1, 1, -W, W, -W - 1, -W + 1, W - 1, W + 1]) v = Math.min(v, lv[i + q]); }
     h[k] = v;
   }
-  ponds(seed, rx, rz, h, kind);
-  join(seed, rx, rz, h, shape, kind, keep);
-  return { h, shape, kind, keep };
+  ponds(seed, rx, rz, h, kind, gate);
+  join(seed, rx, rz, h, shape, kind, keep, high, gate);
+  return { h, shape, kind, keep, perches: high ? perches(seed, rx, rz, h, shape, kind, keep) : [] };
 }
 
-function ponds(seed, rx, rz, h, kind) {
+// Lone crags in the mountains, too steep to climb. A springy cap at the foot throws the player up, and it is a short hop back down.
+export const PERCH = 3;
+function perches(seed, rx, rz, h, shape, kind, keep) {
+  const out = []; for (let t = 0; t < 400 && out.length < 2; t++) {
+    const x = 5 + Math.floor(hash(seed, rx, rz, 900 + t * 2) * (R - 10)), z = 5 + Math.floor(hash(seed, rx, rz, 901 + t * 2) * (R - 10)), lo = h[z * R + x]; let ok = Math.abs(x + rx * R - 32) + Math.abs(z + rz * R - 32) > 14;
+    for (let a = -3; a <= 3 && ok; a++) for (let b = -3; b <= 3 && ok; b++) { const i = (z + b) * R + x + a; ok = h[i] === lo && !shape[i] && !kind[i] && !keep[i]; } if (!ok) continue;
+    for (let a = -3; a <= 3; a++) for (let b = -3; b <= 3; b++) { const i = (z + b) * R + x + a; keep[i] = 1; if (Math.hypot(a, b) < 2.3) h[i] = lo + PERCH; }
+    const [dx, dz] = DIRS[Math.floor(hash(seed, x, z, 88) * 4)]; out.push({ x, z, pad: [x + dx * 3, z + dz * 3], top: [x + dx, z + dz], lo });
+  } return out;
+}
+
+function ponds(seed, rx, rz, h, kind, gate) {
   for (let p = 0; p < 3; p++) {
     const r = 3 + hash(seed, rx, rz, 20 + p) * 3.4, cx = 10 + hash(seed, rx, rz, 30 + p) * (R - 20), cz = 10 + hash(seed, rx, rz, 40 + p) * (R - 20), at = [];
     let lo = 99, hi = -99, wet = 0;
     for (let z = Math.floor(cz - r - 3); z <= cz + r + 3; z++) for (let x = Math.floor(cx - r - 3); x <= cx + r + 3; x++) {
       const a = Math.atan2(z - cz, x - cx), d = Math.hypot(x - cx, z - cz) - r * (0.85 + 0.22 * Math.sin(a * 2 + p * 2 + rx) + 0.12 * Math.sin(a * 3 + rz)), k = z * R + x;
-      if (d < 1.6) { at.push([k, d]); lo = Math.min(lo, h[k]); hi = Math.max(hi, h[k]); if (kind[k]) wet++; }
+      if (d < 1.6) { at.push([k, d]); lo = Math.min(lo, h[k]); hi = Math.max(hi, h[k]); if (kind[k]) wet++; if (gate.has(k)) wet = 999; }
     }
     if (hi - lo > 1 || wet > at.length * 0.25) continue;
     for (const [k, d] of at) { h[k] = lo; if (d < 0) kind[k] = d < -1.5 ? DEEP : SHALLOW; }
@@ -111,25 +141,26 @@ export function parts(s) {
   return { id, sizes };
 }
 
-function join(seed, rx, rz, h, shape, kind, keep) {
+function join(seed, rx, rz, h, shape, kind, keep, high, gate) {
   const s = { h, shape, kind }, first = parts(s), up = first.sizes.map((_, i) => i), find = (i) => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; };
   const tries = [], built = [];
   for (let z = 1; z < R - 1; z++) for (let x = 1; x < R - 1; x++) for (let d = 0; d < 4; d++) {
     const a = at(x, z), b = at(x + DIRS[d][0], z + DIRS[d][1]), rise = h[b] - h[a];
-    if (rise >= 1 && rise <= 3 && kind[a] !== DEEP) tries.push([hash(seed, rx * R + x, rz * R + z, 50 + d) + (rise - 1) * 0.35, x, z, d, rise]);
+    if (rise >= 1 && rise <= (high ? 7 : 3) && kind[a] !== DEEP) tries.push([hash(seed, rx * R + x, rz * R + z, 50 + d) + (rise - 1) * 0.35, x, z, d, rise]);
   }
   tries.sort((a, b) => a[0] - b[0]);
-  for (const [roll, x, z, d, rise] of tries) {
+  // in steep country, places still cut off are tried again with narrow stairs
+  for (const thin of high ? [0, 1] : [0]) for (const [roll, x, z, d, rise] of tries) {
     const [dx, dz] = DIRS[d], px = -dz, pz = dx, len = rise * 2, a = at(x, z), lo = h[a];
     const joins = find(first.id[a]) !== find(first.id[at(x + dx, z + dz)]);
-    if (!joins && (roll > 0.12 || built.some((b) => Math.abs(b[0] - x) + Math.abs(b[1] - z) < 11))) continue;
-    const wide = hash(seed, rx * R + x, rz * R + z, 60) < 0.4 ? 3 : 2, cutFirst = hash(seed, rx * R + x, rz * R + z, 61) < 0.55;
+    if (!joins && (thin || roll > 0.12 || built.some((b) => Math.abs(b[0] - x) + Math.abs(b[1] - z) < 11))) continue;
+    const wide = thin ? 1 : hash(seed, rx * R + x, rz * R + z, 60) < 0.4 ? 3 : 2, cutFirst = hash(seed, rx * R + x, rz * R + z, 61) < 0.55;
     // stairs are cut into the high ground, slopes run out over the low ground
     for (const cut of cutFirst ? [1, 0] : [0, 1]) {
       const from = cut ? 1 : 1 - len, level = cut ? lo + rise : lo; let ok = true;
       for (let w = 0; w < wide && ok; w++) for (let k = from - 1; k <= from + len && ok; k++) {
         const u = x + dx * k + px * w, v = z + dz * k + pz * w; if (!inside(u, v)) { ok = false; break; }
-        const i = at(u, v), want = k < from ? lo : k >= from + len ? lo + rise : level; ok = !keep[i] && !kind[i] && h[i] === want;
+        const i = at(u, v), want = k < from ? lo : k >= from + len ? lo + rise : level; ok = !keep[i] && !kind[i] && h[i] === want && !(k >= from && k < from + len && gate.has(i));
       }
       if (!ok) continue;
       for (let w = 0; w < wide; w++) for (let k = from - 1; k <= from + len; k++) {
@@ -139,9 +170,25 @@ function join(seed, rx, rz, h, shape, kind, keep) {
       up[find(first.id[a])] = find(first.id[at(x + dx, z + dz)] < 0 ? first.id[a] : first.id[at(x + dx, z + dz)]); built.push([x, z]); break;
     }
   }
+  // high places still cut off get a stairway hewn straight through whatever rock is in the way
+  if (high) for (let guard = 0; guard < 40; guard++) {
+    const p = parts(s); if (p.sizes.length < 2) break; const main = p.sizes.indexOf(Math.max(...p.sizes)); let best = null;
+    for (let z = 1; z < R - 1; z++) for (let x = 1; x < R - 1; x++) {
+      const a = at(x, z), c = p.id[a]; if (c < 0 || shape[a] || kind[a] || keep[a]) continue;
+      for (let d = 0; d < 4; d++) for (let rise = 1; rise <= 8; rise++) {
+        const [dx, dz] = DIRS[d], n = rise * 2 + 1, u = x + dx * n, v = z + dz * n; if (!inside(u, v)) break; const b = at(u, v), e = p.id[b];
+        if (e < 0 || e === c || (e !== main && c !== main) || h[b] !== h[a] + rise || shape[b] || kind[b] || keep[b]) continue;
+        let ok = true, work = rise * 0.6 - Math.min(3, Math.log(p.sizes[e === main ? c : e])); for (let k = 1; k < n && ok; k++) { const i = at(x + dx * k, z + dz * k); ok = !keep[i] && !kind[i] && !gate.has(i); work += Math.abs(h[i] - h[a] - k * 0.5) * 0.4; }
+        if (ok && (!best || work < best[0])) best = [work, x, z, d, rise];
+      }
+    }
+    if (!best) break; const [, x, z, d, rise] = best, lo = h[at(x, z)];
+    for (let k = 0; k <= rise * 2 + 1; k++) { const i = at(x + DIRS[d][0] * k, z + DIRS[d][1] * k); keep[i] = 1; if (k && k <= rise * 2) { h[i] = lo + (k - 1) * 0.5; shape[i] = d + 5; keep[i] = 2; } }
+  }
   // anything still cut off is levelled with the ground beside it
   for (let guard = 0; guard < 60; guard++) {
     const p = parts(s); if (p.sizes.length < 2) break;
+    if (globalThis.dbg) globalThis.dbg(p.sizes);
     const main = p.sizes.indexOf(Math.max(...p.sizes)), worst = p.sizes.map((n, i) => [n, i]).filter((e) => e[1] !== main).sort((a, b) => a[0] - b[0]);
     for (const [, c] of worst.slice(0, 8)) {
       let best = null;

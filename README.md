@@ -14,7 +14,7 @@ One-thumb arcade games for phones held upright, made alongside Interrobang. This
 | **HIVEBREAK** | `hivebreak/` | not there (off-hour-studios.com only) | A 3D maze shooter: break the hives in a wrap-around maze while the swarm and rival players hunt you. Uses three.js. |
 | **POP PALOOZA** | `pop-palooza/` | not there (off-hour-studios.com only) | A 3D platform game: suck up monsters with a vacuum and throw them as bouncing balls, through ten places from Moscow to the Moon. Uses three.js. |
 | **Morgan and Charlie's Walk** (M&CW) | `mcw/` | not there (off-hour-studios.com only) | A 3D bubble platform game: trap the Cave's creatures in bubbles and pop them, through 100 levels, to rescue Charlie. Uses three.js. |
-| **Isometry** (working title) | `isometry/` | not there (off-hour-studios.com only) | Being made, not on the landing page yet. An isometric exploration game: walk a freshly generated plain, dig, fight monsters, find treasure and make better gear. Uses three.js. |
+| **Isometry** (working title) | `isometry/` | not there (off-hour-studios.com only) | Being made, not on the landing page yet. An isometric exploration game: walk freshly generated plains and mountains, dig, fight monsters, find treasure, make better gear and cross between worlds by portal. Uses three.js. |
 
 Each game's own README has its controls and details.
 

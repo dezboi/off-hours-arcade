@@ -2,6 +2,7 @@
 import * as THREE from '../lib/three.module.min.js';
 import { KINDS } from './kinds.js';
 import { shapeOf, explorer } from './models.js';
+import { THEMES } from './themes.js';
 
 const TILT = Math.atan(1 / Math.SQRT2), FAR = 60, clamp = THREE.MathUtils.clamp;
 export class View {
@@ -9,14 +10,14 @@ export class View {
     const r = (this.r = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }));
     r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.setClearColor(0x9fd6e8);
     this.scene = new THREE.Scene(); this.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, FAR * 2); this.look = new THREE.Vector3();
-    this.scene.add(new THREE.HemisphereLight(0xdff3ff, 0x9a8f62, 1.55)); this.sun = new THREE.DirectionalLight(0xfff0d0, 2.35); this.sun.castShadow = true; this.sun.shadow.bias = -0.0006; this.sun.shadow.normalBias = 0.035; this.sun.shadow.radius = 2.5; this.scene.add(this.sun, this.sun.target);
+    this.sky = new THREE.HemisphereLight(0xdff3ff, 0x9a8f62, 1.55); this.scene.add(this.sky); this.sun = new THREE.DirectionalLight(0xfff0d0, 2.35); this.sun.castShadow = true; this.sun.shadow.bias = -0.0006; this.sun.shadow.normalBias = 0.035; this.sun.shadow.radius = 2.5; this.scene.add(this.sun, this.sun.target);
     this.u = { time: { value: 0 } };
     this.quality = 0; this.dpr = Math.min(devicePixelRatio || 1, 2); this.chunks = new Map(); this.busy = [];
     this.ground = this.paint(new THREE.MeshLambertMaterial({ vertexColors: true }), 'ground'); this.leaf = this.paint(new THREE.MeshLambertMaterial({ vertexColors: true }), 'plant'); this.water = this.wet();
     this.kinds = KINDS.map((k, i) => { const cap = 128, m = new THREE.InstancedMesh(shapeOf(k.name, i), this.leaf, cap); m.count = 0; m.frustumCulled = false; m.castShadow = !!k.cast; m.receiveShadow = true; m.setColorAt(0, new THREE.Color(1, 1, 1)); this.scene.add(m); return { mesh: m, cap }; });
     // a speck of water out of sight, so the water is made ready before the first stream comes along
     const w = new THREE.BufferGeometry(); for (const n of ['position', 'normal', 'wet']) w.setAttribute(n, new THREE.BufferAttribute(new Float32Array(9), 3)); const drip = new THREE.Mesh(w, this.water); drip.frustumCulled = false; drip.receiveShadow = true; this.scene.add(drip); this.shown = new Set();
-    this.me = explorer(this.paint(new THREE.MeshLambertMaterial({ vertexColors: true }), 'me')); this.scene.add(this.me.root); this.puffs();
+    this.me = explorer(this.paint(new THREE.MeshLambertMaterial({ vertexColors: true }), 'me')); this.scene.add(this.me.root); this.puffs(); this.flakes();
     this.setQuality(0);
   }
   // Plants sway in the breeze. Nothing is ever see-through: the player turns the view instead.
@@ -55,6 +56,13 @@ export class View {
   // little puffs of dust and splashes
   puffs() {
     const N = (this.pn = 90), m = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshLambertMaterial(), N); m.frustumCulled = false; m.setColorAt(0, new THREE.Color()); this.puff = m; this.pp = Array.from({ length: N }, () => ({ t: 1, life: 1, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, s: 0 })); this.pi = 0; this.scene.add(m);
+  }
+  // the light and sky of a kind of world
+  setTheme(name) { const T = THEMES[name], [a, b, i, c, j] = T.light; this.theme = name; this.r.setClearColor(T.sky); this.sky.color.set(a); this.sky.groundColor.set(b); this.sky.intensity = i; this.sun.color.set(c); this.sun.intensity = j; this.cold = 0; }
+  // snow that drifts down on high ground, moved entirely by the graphics chip
+  flakes() {
+    const N = 260, g = new THREE.BufferGeometry(), a = new Float32Array(N * 3); for (let i = 0; i < N * 3; i++) a[i] = Math.random(); g.setAttribute('position', new THREE.BufferAttribute(a, 3)); const u = (this.fu = { t: this.u.time, at: { value: new THREE.Vector3() }, wide: { value: 30 }, size: { value: 5 }, show: { value: 0 } });
+    this.snow = new THREE.Points(g, new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, vertexShader: `uniform float t, wide, size, show; uniform vec3 at; varying float a; void main() { vec3 q = position * vec3(wide, 11., wide); q.x += t * .9 + sin(t * .9 + position.y * 20.) * .5; q.y -= t * (1.1 + position.x * .9); q.z += t * .35 + cos(t * .7 + position.x * 20.) * .4; q = mod(q - at, vec3(wide, 11., wide)) - vec3(wide * .5, 2.5, wide * .5); a = show * smoothstep(8.5, 6., q.y) * smoothstep(-2.5, -1., q.y); gl_Position = projectionMatrix * viewMatrix * vec4(q + at, 1.); gl_PointSize = size * (.6 + position.z * .8); }`, fragmentShader: `varying float a; void main() { float r = length(gl_PointCoord - .5); gl_FragColor = vec4(1., 1., 1., a * smoothstep(.5, .25, r)); }` })); this.snow.frustumCulled = false; this.scene.add(this.snow);
   }
   burst(x, y, z, colour, n, speed, size, up) { for (let k = 0; k < n; k++) { const i = (this.pi = (this.pi + 1) % this.pn), a = Math.random() * 6.283, p = this.pp[i]; Object.assign(p, { t: 0, life: 0.35 + Math.random() * 0.25, x, y: y + 0.05, z, vx: Math.sin(a) * speed, vz: Math.cos(a) * speed, vy: up * (0.6 + Math.random() * 0.6), s: size * (0.6 + Math.random() * 0.7) }); this.puff.setColorAt(i, new THREE.Color(colour)); } this.puff.instanceColor.needsUpdate = true; }
 
@@ -103,6 +111,7 @@ export class View {
     this.arrange(turning);
     // the sun stays put in the world, stepping by whole shadow dots so edges don't shimmer
     const step = ((this.reach + 2) * 2) / this.sun.shadow.mapSize.x, q = (v) => Math.round(v / step) * step, sx = q(L.x), sy = q(L.y), sz = q(L.z); this.sun.target.position.set(sx, sy, sz); this.sun.position.set(sx - 26, sy + 46, sz + 17);
+    const cold = this.theme === 'mountain' ? clamp((p.y - 5) / 3, 0, 1) : 0; this.cold = (this.cold || 0) + (cold - (this.cold || 0)) * Math.min(1, dt * 0.8); this.snow.visible = this.cold > 0.01; if (this.snow.visible) { const f = this.fu; f.at.value.copy(L); f.wide.value = this.reach * 2; f.size.value = (this.h / this.tall) * 0.17 * this.pr; f.show.value = this.cold * 0.9; }
     this.walkAnim(p, dt); this.stage?.draw(dt, yaw, turning); this.fly(dt); this.r.render(this.scene, c);
   }
   walkAnim(p, dt) {

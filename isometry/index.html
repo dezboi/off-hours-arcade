@@ -21,7 +21,7 @@
     <div id="zone"></div>
     <div id="stick" aria-hidden="true"><i id="knob"></i></div>
     <div id="top"><div id="hearts" role="img"></div><div id="powers"></div><div id="feed" aria-live="polite"></div></div>
-    <div id="tobag" class="point hidden" aria-hidden="true"></div><div id="tofind" class="point hidden" aria-hidden="true"></div>
+    <div id="tobag" class="point hidden" aria-hidden="true"></div><div id="tofind" class="point hidden" aria-hidden="true"></div><div id="toportal" class="point hidden" aria-hidden="true"></div><p id="sign" class="hidden"></p>
     <button id="tonic" class="hidden" type="button" aria-label="Drink a root tonic"><b id="tonicn"></b></button>
     <div id="acts"><button id="dig" type="button" aria-label="Dig"></button><button id="hit" type="button" aria-label="Attack"></button></div>
     <div id="turns">
@@ -40,7 +40,7 @@
     <div class="col"><button id="cont" class="go hidden" type="button">Continue</button><p id="when"></p><button id="fresh" class="go" type="button">New world</button><button id="import2" class="plain" type="button">Load a save file</button></div>
   </main>
   <p id="loading" class="screen hidden">Growing the plain…</p>
-  <section id="menu" class="screen dim hidden"><div class="card"><h2>Paused</h2><p id="stats"></p><button id="resume" class="go" type="button">Resume</button><button id="save" class="go alt" type="button">Save</button><div class="pair"><button id="export" class="go alt" type="button">Export save</button><button id="import" class="go alt" type="button">Load save</button></div><button id="noise" class="plain" type="button"></button><button id="meter" class="plain" type="button"></button><button id="quit" class="plain" type="button">Save and quit to title</button></div></section>
+  <section id="menu" class="screen dim hidden"><div class="card"><h2 id="where">Paused</h2><p id="stats"></p><button id="resume" class="go" type="button">Resume</button><button id="save" class="go alt" type="button">Save</button><div class="pair"><button id="export" class="go alt" type="button">Export save</button><button id="import" class="go alt" type="button">Load save</button></div><button id="noise" class="plain" type="button"></button><button id="meter" class="plain" type="button"></button><button id="quit" class="plain" type="button">Save and quit to title</button></div></section>
   <section id="pack" class="screen dim hidden"><div class="card tall"><div class="tabs"><button data-tab="pack" type="button">Pack</button><button data-tab="make" type="button">Make</button><button data-tab="treasure" type="button">Treasure</button><button id="unpack" type="button" aria-label="Close the pack">✕</button></div><div id="packbody"></div><div id="packnote" class="hidden"></div></div></section>
   <div id="veil"><p id="veiltext"></p></div>
   <section id="ask" class="screen dim hidden" role="alertdialog" aria-labelledby="askhead"><div class="card"><h2 id="askhead"></h2><p id="asktext"></p><div class="pair"><button id="no" class="go alt" type="button">Cancel</button><button id="yes" class="go" type="button"></button></div></div></section>

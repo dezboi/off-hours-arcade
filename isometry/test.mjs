@@ -3,11 +3,11 @@ import assert from 'node:assert';
 import { Land, parts, R, C, DEEP, LAND } from './js/land.js';
 
 let slopes = 0, stairs = 0, water = 0, squares = 0, split = 0, levels = new Set(), ms = 0, worst = 0, joinsBad = 0;
-for (let seed = 1; seed <= 60; seed++) {
-  const land = new Land(seed * 7919);
+for (const theme of ['plain', 'mountain']) for (let seed = 1; seed <= 40; seed++) {
+  const land = new Land(seed * 7919, theme);
   for (const [a, b] of [[0, 0], [1, 0], [0, 1], [-1, -1]]) {
     const t = performance.now(), s = land.square(a, b), d = performance.now() - t; ms += d; worst = Math.max(worst, d); squares++;
-    const p = parts(s); if (p.sizes.length !== 1) split++;
+    const p = parts(s); if (p.sizes.length !== 1 + s.perches.length) split++;
     for (let i = 0; i < R * R; i++) { if (s.shape[i] > 4) stairs++; else if (s.shape[i]) slopes++; if (s.kind[i]) water++; levels.add(Math.floor(s.h[i])); }
   }
   // neighbouring squares meet somewhere you can walk across
@@ -21,24 +21,26 @@ assert.equal(split, 0, 'every square is one connected place'); assert.equal(join
 import { buildChunk } from './js/chunk.js';
 import { KINDS } from './js/kinds.js';
 {
-  const seen = {}, land = new Land(12345); let most = 0, tris = 0, n = 0, t = 0, slow = 0; land.square(0, 0); land.square(0, -1); land.square(-1, 0); land.square(-1, -1); land.square(1, 0); land.square(1, 1); land.square(0, 1); land.square(1, -1); land.square(-1, 1);
+  for (const theme of ['plain', 'mountain']) { const seen = {}, land = new Land(12345, theme); let most = 0, tris = 0, n = 0, t = 0, slow = 0; land.square(0, 0); land.square(0, -1); land.square(-1, 0); land.square(-1, -1); land.square(1, 0); land.square(1, 1); land.square(0, 1); land.square(1, -1); land.square(-1, 1);
   for (let x = -4; x < 8; x++) for (let z = -4; z < 8; z++) { const a = performance.now(), c = buildChunk(land, x, z), d = performance.now() - a; t += d; slow = Math.max(slow, d); n++; tris += c.idx.length / 3; most = Math.max(most, c.inst.length / 7); for (let i = 0; i < c.inst.length; i += 7) seen[KINDS[c.inst[i]].name] = (seen[KINDS[c.inst[i]].name] || 0) + 1; assert(c.pos.every(Number.isFinite) && c.inst.every(Number.isFinite)); }
-  console.log({ chunkMs: +(t / n).toFixed(1), slowest: +slow.toFixed(1), trianglesPerChunk: Math.round(tris / n), mostThings: most, kindsSeen: Object.keys(seen).length, of: KINDS.length }); console.log(seen);
+  console.log({ chunkMs: +(t / n).toFixed(1), slowest: +slow.toFixed(1), trianglesPerChunk: Math.round(tris / n), mostThings: most, kindsSeen: Object.keys(seen).length, of: KINDS.length }); console.log(seen); }
 }
 
+// a stand-in for worker.js
+const makeWorker = () => { let land, run; const k = { postMessage(m) { if (m.seed !== undefined) { run = m.run; land = new Land(m.seed, m.theme, m.door); for (const d of m.dug || []) land.dug.add(d); queueMicrotask(() => k.onmessage({ data: { ready: run, start: land.start() } })); return; } if (m.dig) land.dug.add(m.dig); const c = buildChunk(land, m.cx, m.cz); c.run = run; c.redo = !!m.redo; k.onmessage({ data: c }); } }; return k; };
 // Walk a tireless explorer about through the real loading and movement code.
 import { World } from './js/world.js';
 import { Player } from './js/player.js';
 import { floorAt } from './js/land.js';
 import { check, parse, pack, VERSION } from './js/save.js';
 import { Game, blank, MONSTER } from './js/game.js';
-import { FIRE, CHEST, GLINT } from './js/spots.js';
+import { FIRE, CHEST, GLINT, PORTAL, BOUNCE, JUMP, spotsIn } from './js/spots.js';
 import { RES, RECIPES, NAMES, STACK, SLOTS } from './js/items.js';
 {
   let far = 0, stuck = 0, frames = 0, climbs = 0, drops = 0, deepest = 0;
-  for (const seed of [3, 777, 4242, 90210]) {
-    const land = new Land(seed), w = new World({ reach: 24, add() {}, drop() {}, clear() {} }, () => { const k = { postMessage(m) { if (m.seed !== undefined) queueMicrotask(() => k.onmessage({ data: { ready: m.seed, start: land.start() } })); else { const c = buildChunk(land, m.cx, m.cz); c.seed = seed; k.onmessage({ data: c }); } } }; return k; });
-    const start = await w.open(seed), p = new Player(); p.put(start.x, start.z, start.y); while (w.update(p.x, p.z, true)) ;
+  for (const [seed, theme] of [[3], [777], [90210], [5, 'mountain'], [777, 'mountain'], [4242, 'mountain']]) {
+    const w = new World({ reach: 24, add() {}, drop() {}, clear() {} }, makeWorker);
+    const start = await w.open(seed, [], theme), p = new Player(); p.put(start.x, start.z, start.y); while (w.update(p.x, p.z, true)) ;
     assert.equal(w.floor(p.x, p.z), start.y, 'starts on the ground');
     let a = seed, still = 0, n = seed; const rnd = () => (n = (n * 16807) % 2147483647) / 2147483647;
     for (let i = 0; i < 60 * 240; i++) {
@@ -55,9 +57,9 @@ import { RES, RECIPES, NAMES, STACK, SLOTS } from './js/items.js';
 }
 
 // Dig, fight, gather, make things, fall and come back, with the real rules.
-const makeWorld = (seed) => { let land = new Land(seed); return new World({ reach: 24, add() {}, drop() {}, clear() {} }, () => { const k = { postMessage(m) { if (m.seed !== undefined) { land = new Land(m.seed); for (const d of m.dug || []) land.dug.add(d); queueMicrotask(() => k.onmessage({ data: { ready: m.seed, start: land.start() } })); return; } if (m.dig) land.dug.add(m.dig); const c = buildChunk(land, m.cx, m.cz); c.seed = land.seed; c.redo = !!m.redo; k.onmessage({ data: c }); } }; return k; }); };
+const makeWorld = () => new World({ reach: 24, add() {}, drop() {}, clear() {} }, makeWorker);
 const all = (w, p) => { while (w.update(p.x, p.z, true)); };
-const begin = async (seed, life = blank(), at) => { const w = makeWorld(seed), p = new Player(), said = {}, g = new Game(w, p, (n) => (said[n] = (said[n] || 0) + 1)); g.begin(life, { x: 0, y: 0, z: 0 }); const lost = !life.safeId, start = await w.open(seed, life.dug); if (lost) life.safe = { ...start }; const a = at || start; p.put(a.x, a.z, a.y); all(w, p); return { w, p, g, said, start }; };
+const begin = async (seed, life = blank(), at, theme = 'plain', back = null, door = false) => { const w = makeWorld(seed), p = new Player(), said = {}, g = new Game(w, p, (n) => (said[n] = (said[n] || 0) + 1)); g.begin(life, null, { seed, theme, back }); const start = await w.open(seed, life.dug, theme, door); life.safe ??= { ...start }; const a = at || start; p.put(a.x, a.z, a.y); all(w, p); return { w, p, g, said, start }; };
 const go = (o, secs, dx = 0, dz = 0) => { for (let i = 0; i < secs * 60; i++) { o.g.update(1 / 60, dx, dz); o.w.update(o.p.x, o.p.z); } };
 {
   const o = await begin(12345), { w, p, g, said } = o; let dug = 0; go(o, 1);
@@ -71,7 +73,7 @@ const go = (o, secs, dx = 0, dz = 0) => { for (let i = 0; i < secs * 60; i++) { 
 }
 { // everything can be made, from exactly what it asks for
   const { g } = await begin(7); for (const r of RECIPES) { assert(NAMES[r.make]); for (const k in r.need) assert(RES[k], k); assert(!g.can(r)); for (const [k, n] of Object.entries(g.cost(r))) g.give(k, n); assert(g.can(r), r.make); assert(g.make(r.make)); assert.equal(g.can(r), false); }
-  assert.equal(g.s.most, 6); assert.equal(g.s.weapon, 'amberblade'); assert.equal(g.s.digger, 'amberspade'); assert.deepEqual(g.s.items, { tonic: 1 });
+  assert.equal(g.s.most, 6); assert.equal(g.s.weapon, 'frostblade'); assert.equal(g.s.digger, 'ironpick'); assert.deepEqual(g.s.items, { tonic: 1 });
   g.s.hp = 1; assert(g.drink()); assert.equal(g.s.hp, 4); let left = 0; for (const k in RES) left += g.give(k, STACK * SLOTS); assert(left > 0); assert.equal(g.slots(), SLOTS, 'the pack fills up and stops');
 }
 { // each kind of monster can hurt you and can be beaten with the first sword
@@ -86,7 +88,7 @@ const go = (o, secs, dx = 0, dz = 0) => { for (let i = 0; i < secs * 60; i++) { 
   const s = parse(JSON.stringify(pack({ seed: 1, turn: 0, seconds: 1, p, life: g.s }))); assert.deepEqual(s.life.bags, g.s.bags); p.put(spot.x, spot.z, g.s.bags[0].y); all(w, p); p.y = w.floor(p.x, p.z); go(o, 0.2); assert.equal(g.s.bags.length, 0); assert.equal(g.s.items.root, have.root); 
 }
 { // chests and glints: every one near the start can be reached and opened, once
-  const o = await begin(4242), { p, g, w } = o; let chests = 0, glints = 0; for (const [rx, rz] of [[0, 0], [1, 0], [0, 1]]) for (let cx = rx * 64 + 8; cx < rx * 64 + 64; cx += 24) for (let cz = rz * 64 + 8; cz < rz * 64 + 64; cz += 24) { p.put(cx, cz, 0); all(w, p); for (const q of [...g.spots.values()]) { if (q.type === FIRE || Math.floor(q.x / 64) !== rx || Math.floor(q.z / 64) !== rz || (q.type === CHEST && q.on)) continue; g.beasts = []; p.put(q.x + 0.75, q.z, w.floor(q.x + 0.75, q.z), -Math.PI / 2); if (q.type === GLINT) { for (let k = 0; k < 6 && g.spots.has(q.id); k++) { g.safeT = 9; p.x = q.x + 0.75; p.z = q.z; p.face = -Math.PI / 2; g.dig(); go(o, 1.5); } if (!g.spots.has(q.id)) glints++; } else { go(o, 1); assert(q.on, 'chest opens'); chests++; } } }
+  const o = await begin(4242), { p, g, w } = o; let chests = 0, glints = 0; for (const [rx, rz] of [[0, 0], [1, 0], [0, 1]]) for (let cx = rx * 64 + 8; cx < rx * 64 + 64; cx += 24) for (let cz = rz * 64 + 8; cz < rz * 64 + 64; cz += 24) { p.put(cx, cz, 0); all(w, p); for (const q of [...g.spots.values()]) { if ((q.type !== CHEST && q.type !== GLINT) || Math.floor(q.x / 64) !== rx || Math.floor(q.z / 64) !== rz || (q.type === CHEST && q.on)) continue; g.beasts = []; p.put(q.x + 0.75, q.z, w.floor(q.x + 0.75, q.z), -Math.PI / 2); if (q.type === GLINT) { for (let k = 0; k < 6 && g.spots.has(q.id); k++) { g.safeT = 9; p.x = q.x + 0.75; p.z = q.z; p.face = -Math.PI / 2; g.dig(); go(o, 1.5); } if (!g.spots.has(q.id)) glints++; } else { go(o, 1); assert(q.on, 'chest opens'); chests++; } } }
   console.log({ chests, glints, treasure: g.s.treasure, gear: g.s.gear }); assert.equal(chests, 9); assert(glints >= 25);
 }
 { // a long wander: monsters and creatures come and go, nothing ends up under the ground or stuck in a wall of numbers
@@ -94,7 +96,33 @@ const go = (o, secs, dx = 0, dz = 0) => { for (let i = 0; i < secs * 60; i++) { 
   console.log({ said, most, kinds: names.size, msPerFrame: +(ms / 18000).toFixed(3), worst: +worst.toFixed(1), hp: g.s.hp }); assert(names.size >= 12);
 }
 { // a save from step 1 still opens
-  const s = check({ game: 'isometry', version: 1, saved: 1, seed: 5, world: 'plain', turn: 1, walked: 9, seconds: 9, player: { x: 1, y: 0, z: 1, face: 0 } }); assert.deepEqual(s.life, blank()); assert.equal(VERSION, 2);
+  const s = check({ game: 'isometry', version: 1, saved: 1, seed: 5, world: 'plain', turn: 1, walked: 9, seconds: 9, player: { x: 1, y: 0, z: 1, face: 0 } }); assert.deepEqual(s.life, blank()); assert.equal(s.back, null); assert.equal(VERSION, 3);
   const junk = check({ game: 'isometry', version: 2, seed: 5, player: { x: 1, y: 0, z: 1, face: 0 }, life: { hp: 'x', most: 1e9, items: { root: -4, gel: 1.5, nope: 3, clay: 1e12 }, gear: ['nope', 'spear', '__proto__'], weapon: 'nope', dug: [5, 'a', '1,2'], bags: [{ x: 1 }], safe: 4 } }).life; assert.deepEqual(junk.items, { clay: STACK * SLOTS }); assert.deepEqual(junk.gear, ['sword', 'shovel', 'spear']); assert.equal(junk.most, 10); assert.deepEqual(junk.dug, ['1,2']); assert.equal(junk.weapon, 'sword'); assert.equal(junk.bags.length, 0);
+}
+{ // the mountains: springy caps land you by their chest, rings lead to each other, portals are where they should be
+  let caps = 0, rings = 0, highest = 0, first = 0; for (const seed of [11, 12, 13]) {
+    const o = await begin(seed, blank(), null, 'mountain'), { p, g, w, said } = o, land = new Land(seed, 'mountain'); g.next = 1e9;
+    for (const [rx, rz] of [[0, 0], [1, 0], [0, 1], [-1, 0], [0, -1]]) for (const [i, type] of spotsIn(land, rx, rz)) {
+      const x = rx * R + (i % R), z = rz * R + Math.floor(i / R); if (type === PORTAL && (rx || rz)) first++; if (type !== BOUNCE && type !== JUMP) continue;
+      p.put(x + 0.5, z + 0.5, 0); all(w, p); const pad = g.spots.get(x + ',' + z), side = Math.abs(pad.to.x - x - 0.5) > Math.abs(pad.to.z - z - 0.5) ? [0, 1] : [1, 0]; p.put(x + 0.5 + side[0] * 0.95, z + 0.5 + side[1] * 0.95, 0); p.y = w.floor(p.x, p.z); g.hold = null; g.beasts = []; const s = g.spots.get(x + ',' + z), low = p.y; assert(s, 'the spot is there'); const said0 = said.jumped || 0;
+      p.x = x + 0.5 + side[0] * 0.4; p.z = z + 0.5 + side[1] * 0.4; go(o, 1.5); assert(Math.hypot(p.x - s.to.x, p.z - s.to.z) < 0.7 && Math.abs(p.y - s.to.y) < 0.35, `${type === BOUNCE ? 'cap' : 'ring'} puts you down where it should: ${[p.x, p.y, p.z]} for ${JSON.stringify(s.to)}`);
+      if (type === BOUNCE) { assert(p.y - low >= 2.9); caps++; const chest = [...g.spots.values()].find((c) => c.type === CHEST && Math.hypot(c.x - p.x, c.z - p.z) < 1.6); assert(chest, 'a chest on the crag'); go(o, 2, Math.sin(1), Math.cos(1)); }
+      else { rings++; assert.equal((said.jumped || 0) - said0, 1, 'and not straight back again'); highest = Math.max(highest, Math.abs(s.to.y - low)); }
+    }
+  }
+  console.log({ caps, rings, highestJump: highest, portals: first }); assert(caps >= 20 && rings >= 10); assert(first >= 3);
+}
+{ // where portals lead: only new worlds at first; the linked one leads back once another world is kept
+  const life = blank(), o = await begin(9, life); for (const s of o.g.spots.values()) if (s.type === PORTAL) assert.equal(s.leads, 'new'); life.link = '5,5'; o.g.back = { seed: 4, world: 'mountain' }; assert.equal(o.g.leads('5,5', 5, 5), 'back'); let back = 0; for (let i = 0; i < 400; i++) back += o.g.leads(i + ',0', i, 0) === 'back'; assert(back > 60 && back < 140);
+  let near = 0; for (let seed = 1; seed <= 40; seed++) { const l = new Land(seed), one = [[1, 0], [0, 1], [-1, 0], [0, -1]].some(([a, b]) => [...spotsIn(l, a, b).values()].includes(PORTAL)); near += one; } assert.equal(near, 40, 'every first world has a portal close by'); const l = new Land(5, 'mountain', true); assert([...spotsIn(l, 0, 0).values()].includes(PORTAL), 'the way back stands at the start');
+}
+{ // both worlds are saved, and a damaged one is dropped without losing the rest
+  const life = { ...blank(), been: ['plain', 'mountain'], dug: ['1,2'], link: '3,4' }, p = { x: 1, y: 0, z: 2, face: 0, walked: 5 }, back = { seed: 8, world: 'plain', door: false, player: { x: 3, y: 1, z: 4, face: 1 }, place: { dug: ['9,9'], opened: [], fires: ['7,7'], safe: { x: 1, y: 0, z: 1 }, safeId: '7,7', bags: [{ x: 1, y: 0, z: 2, items: { root: 3 } }], link: '6,6' } }, s = pack({ seed: 2, theme: 'mountain', door: true, turn: 0, seconds: 1, p, life, back }), r = parse(JSON.stringify(s)); assert.deepEqual(r, JSON.parse(JSON.stringify(s)));
+  for (const bad of [{ ...back, world: 'nope' }, { ...back, world: '__proto__' }, { ...back, seed: 'x' }, { ...back, player: null }, 5, []]) { const q = parse(JSON.stringify({ ...s, back: bad })); assert.equal(q.back, null); assert.deepEqual(q.life.dug, ['1,2']); } assert.equal(parse(JSON.stringify({ ...s, world: 'moonbase' })), null);
+  const v2 = check({ game: 'isometry', version: 2, saved: 1, seed: 5, world: 'plain', turn: 1, walked: 9, seconds: 9, player: { x: 1, y: 0, z: 1, face: 0 }, life: { hp: 3, most: 6, items: { root: 4 }, dug: ['1,1'], fires: ['2,2'], safe: { x: 1, y: 0, z: 1 }, safeId: '2,2', gear: ['spear'] } }); assert.equal(v2.life.items.root, 4); assert.deepEqual(v2.life.dug, ['1,1']); assert.equal(v2.life.safeId, '2,2'); assert(v2.life.gear.includes('spear')); assert.equal(v2.back, null); assert.equal(v2.door, false);
+}
+{ // a cold blade slows, armour softens, a cloak lets you step off anything
+  const o = await begin(100, blank(), null, 'mountain'), { p, g } = o; g.give('armour'); g.s.hp = 5; g.hurt(1.5, p.x + 1, p.z); assert.equal(g.s.hp, 4.5); g.give('cloak'); go(o, 0.1); assert(p.floats);
+  const names = new Set(); let a = 1; for (let i = 0; i < 60 * 150; i++) { if (i % 80 === 0) a += Math.random() - 0.5; const x = p.x, z = p.z; g.s.hp = 5; if (g.nearest(1.6)) g.attack(); g.update(1 / 60, Math.sin(a), Math.cos(a)); o.w.update(p.x, p.z); if (Math.hypot(p.x - x, p.z - z) < 0.004) a += 1.3; for (const b of g.beasts) names.add(b.name); for (const q of g.shots) assert([q.x, q.y, q.z].every(Number.isFinite)); } console.log('mountain life', [...names].join(' ')); assert(names.size >= 8 && !names.has('slime') && !names.has('rabbit'));
 }
 console.log('All good');

@@ -4,11 +4,14 @@ const WALK = 4.6, WADE = 2.7, GIRTH = 0.27;
 export const DROP = 3.2;                              // the furthest the explorer will drop
 export class Player {
   constructor() { Object.assign(this, { x: 0, y: 0, z: 0, vx: 0, vz: 0, vy: 0, face: 0, pace: 0, stride: 0, air: false, wet: false, jump: true, walked: 0, kx: 0, kz: 0, quick: 1, slow: 1 }); }
-  put(x, z, y, face = 0) { Object.assign(this, { x, y, z, vx: 0, vy: 0, vz: 0, face, pace: 0, air: false, jump: true, kx: 0, kz: 0 }); }
+  put(x, z, y, face = 0) { Object.assign(this, { x, y, z, vx: 0, vy: 0, vz: 0, face, pace: 0, air: false, jump: true, kx: 0, kz: 0, leap: null }); }
   // can the edge of the body move to here from the height it is at?
-  free(w, x, z) { if (w.shut(x, z)) return false; const h = w.floor(x, z); return h - this.y <= STEP && this.y - h <= DROP; }
+  free(w, x, z) { if (w.shut(x, z)) return false; const h = w.floor(x, z); return h - this.y <= STEP && this.y - h <= (this.floats ? 99 : DROP); }
   // dx, dz: which way to go in the world, up to length 1
+  // thrown through the air to a set place
+  throw(x, z, y) { this.leap = { t: 0, sx: this.x, sz: this.z, sy: this.y, x, z, y, up: Math.max(1.4, y - this.y + 1.5), time: 0.85 }; this.air = true; this.vx = this.vz = this.vy = this.kx = this.kz = 0; this.face = Math.atan2(x - this.x, z - this.z); }
   move(w, dx, dz, dt, fx) {
+    if (this.leap) { const l = this.leap, k = (l.t = Math.min(1, l.t + dt / l.time)); this.x = l.sx + (l.x - l.sx) * k; this.z = l.sz + (l.z - l.sz) * k; this.y = l.sy + (l.y - l.sy) * k + (l.up - Math.max(0, l.y - l.sy) * 0.5) * 4 * k * (1 - k); if (k === 1) { this.leap = null; this.air = false; this.y = l.y; fx?.('land', this); } return; }
     const len = Math.hypot(dx, dz), t = w.tile(this.x, this.z); if (!t) return; this.wet = t.kind > 0 && !this.air;
     const top = (this.wet ? WADE : WALK) * this.quick * this.slow, k = 1 - Math.exp(-dt * (len > 0.05 ? 13 : 17)); this.vx += (dx * top - this.vx) * k; this.vz += (dz * top - this.vz) * k;
     const steps = Math.max(1, Math.ceil((Math.hypot(this.vx + this.kx, this.vz + this.kz) * dt) / 0.12)), ox = this.x, oz = this.z;
@@ -19,7 +22,7 @@ export class Player {
       const here = [this.x, this.z]; w.clear(this, GIRTH); if ((this.x !== here[0] || this.z !== here[1]) && !this.free(w, this.x, this.z)) [this.x, this.z] = was;
     }
     const fade = Math.exp(-dt * 7); this.kx *= fade; this.kz *= fade; const went = Math.hypot(this.x - ox, this.z - oz), g = w.floor(this.x, this.z), speed = went / dt; this.walked += went;
-    if (this.air || g < this.y - 0.42) { if (!this.air) { this.air = true; this.vy = 1.6; } this.vy -= 22 * dt; this.y += this.vy * dt; if (this.y <= g) { this.y = g; this.air = false; this.vy = 0; const wet = w.tile(this.x, this.z).kind; fx?.(wet ? 'splash' : 'land', this); } }
+    if (this.air || g < this.y - 0.42) { if (!this.air) { this.air = true; this.vy = 1.6; } this.vy = Math.max(this.floats ? -4.5 : -30, this.vy - 22 * dt); this.y += this.vy * dt; if (this.y <= g) { this.y = g; this.air = false; this.vy = 0; const wet = w.tile(this.x, this.z).kind; fx?.(wet ? 'splash' : 'land', this); } }
     else this.y += (g - this.y) * (1 - Math.exp(-dt * 20));
     this.pace += (Math.min(1, speed / (WALK * 0.85)) - this.pace) * Math.min(1, dt * 12); const before = Math.floor(this.stride / Math.PI); this.stride += went * 3.1; if (!this.air && Math.floor(this.stride / Math.PI) !== before && this.pace > 0.3) fx?.(this.wet ? 'wade' : 'step', this);
     if (len > 0.08 && !this.lock) { let d = Math.atan2(dx, dz) - this.face; d = Math.atan2(Math.sin(d), Math.cos(d)); this.face += d * (1 - Math.exp(-dt * 14)); }

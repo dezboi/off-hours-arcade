@@ -3,17 +3,20 @@
 import { C, DIRS, LAND, STREAM, DEEP, BED, WATER, DUG, corner } from './land.js';
 import { hash, noise, fbm, clamp, smooth } from './noise.js';
 import { K } from './kinds.js';
-import { spotAt } from './spots.js';
+import { spotAt, aimAt } from './spots.js';
 
 const P = C + 4;                                    // the chunk's tiles plus two around it
 const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 const rgb = (n) => [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255].map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
 const GRASS = [0x5fbf3f, 0x86cf45, 0x3fae5a, 0xb5cf4a].map(rgb), DIRT = rgb(0xc99a5b), STONE = rgb(0xb9b4a8), SAND = rgb(0xe6d08e), SOIL = rgb(0x9a6a42), BEDC = rgb(0x5f9a86), DEEPC = rgb(0x1f6d86);
 const ROCK = [0xb98a5e, 0xa57a58, 0xc79c6c].map(rgb), LIP = rgb(0x3f9440);
+const ALP = [0x7fb552, 0xa3bf5c, 0x5a9f62, 0xc2bb72].map(rgb), CRAG = [0x958f9d, 0x827c8c, 0xa9a3ae].map(rgb), GRAVEL = rgb(0xa9a4ab), SNOW = rgb(0xe2ebf7), SNOW2 = rgb(0xc4d8f0), ALPLIP = rgb(0x5a8a4c);
+// where the snow begins, which wanders a little
+const snowline = (seed, x, z) => 7.6 + 1.7 * noise(seed + 21, x * 0.05, z * 0.05);
 const CX = [0, 1, 1, 0], CZ = [0, 0, 1, 1];
 
 export function buildChunk(land, cx, cz) {
-  const seed = land.seed, X0 = cx * C, Z0 = cz * C, T = new Array(P * P);
+  const high = land.theme === 'mountain', seed = land.seed, X0 = cx * C, Z0 = cz * C, T = new Array(P * P);
   for (let z = 0; z < P; z++) for (let x = 0; x < P; x++) { const t = (T[z * P + x] = land.tile(X0 + x - 2, Z0 + z - 2, {})); t.spot = spotAt(land, X0 + x - 2, Z0 + z - 2); }
   const tile = (x, z) => T[(z + 2) * P + x + 2];     // x, z counted from the chunk's own corner
   const pos = [], nor = [], col = [], idx = [], wp = [], wi = [], wd = [];
@@ -37,7 +40,11 @@ export function buildChunk(land, cx, cz) {
     pts.forEach((p, i) => { pos.push(p[0], p[1], p[2]); nor.push(nx, ny, nz); const k = cols[i]; col.push(k[0], k[1], k[2]); });
     idx.push(n, n + 1, n + 2); if (pts[3]) idx.push(n, n + 2, n + 3);
   };
-  const grassAt = (x, z) => {
+  const grassAt = (x, z, y = 0) => {
+    if (high) {
+      const a = noise(seed + 11, x * 0.04, z * 0.04), b = noise(seed + 12, x * 0.06, z * 0.06), s = smooth(-0.4, 0.5, y - snowline(seed, x, z));
+      const low = mix(mix(mix(ALP[0], ALP[1], smooth(-0.2, 0.6, a)), b > 0 ? ALP[2] : ALP[3], smooth(0.1, 0.7, Math.abs(b)) * 0.8), GRAVEL, smooth(0.05, 0.5, noise(seed + 18, x * 0.055, z * 0.055) + (y - 5) * 0.09) * 0.85); return s ? mix(low, mix(SNOW, SNOW2, smooth(-0.3, 0.7, b)), s) : low;
+    }
     const a = noise(seed + 11, x * 0.035, z * 0.035), b = noise(seed + 12, x * 0.05, z * 0.05);
     return mix(mix(GRASS[0], GRASS[1], smooth(-0.2, 0.6, a)), b > 0 ? GRASS[2] : GRASS[3], smooth(0.15, 0.8, Math.abs(b)) * 0.8);
   };
@@ -47,10 +54,10 @@ export function buildChunk(land, cx, cz) {
     const wetNear = !t.kind && [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]].some(([a, b]) => tile(x + a, z + b).kind);
     for (let c = 0; c < 4; c++) {
       const i = x + CX[c], j = z + CZ[c], [nx, nz] = nudge(i, j), y = corner(t.h, t.shape, c) - drop; pts.push([nx, y, nz]);
-      let k = t.kind === DEEP ? DEEPC : t.kind ? BEDC : t.dug ? SOIL : grassAt(X0 + i, Z0 + j), dark = 1;
+      let k = t.kind === DEEP ? DEEPC : t.kind ? BEDC : t.dug ? SOIL : grassAt(X0 + i, Z0 + j, t.h), dark = 1;
       if (!t.kind && !t.dug) {
         const path = t.shape ? 0.85 : [tile(i - 1, j - 1), tile(i, j - 1), tile(i, j), tile(i - 1, j)].some((q) => q.shape) ? 0.7 : 0;
-        if (path) k = mix(k, DIRT, path); else if (wetNear) { const near = [tile(i - 1, j - 1), tile(i, j - 1), tile(i, j), tile(i - 1, j)].some((q) => q.kind); if (near) k = mix(k, SAND, 0.75); }
+        if (path) k = mix(k, high ? GRAVEL : DIRT, high ? path * 0.8 : path); else if (wetNear) { const near = [tile(i - 1, j - 1), tile(i, j - 1), tile(i, j), tile(i - 1, j)].some((q) => q.kind); if (near) k = mix(k, high ? GRAVEL : SAND, 0.75); }
       }
       for (const [a, b] of [[-1, -1], [0, -1], [0, 0], [-1, 0]]) { const q = tile(i + a, j + b); if (q.h > y + 0.6) dark -= 0.13; }
       cols.push(k.map((v) => v * speck * chk * Math.max(0.6, dark)));
@@ -77,11 +84,11 @@ export function buildChunk(land, cx, cz) {
   }
   function wall(a, b, la, lb, t, gx, gz, d) {
     // a grassy lip on top, then bands of earth and rock
-    const tone = ROCK[Math.floor(hash(seed, gx, gz, 5 + d) * 3)], lip = t.kind || t.shape ? 0 : Math.max(a[1] - la, b[1] - lb) < DUG + 0.05 ? 0.07 : 0.2, top = [a[1], b[1]], span = [a[1] - la, b[1] - lb], out = DIRS[d];
+    const tone = (high ? CRAG : ROCK)[Math.floor(hash(seed, gx, gz, 5 + d) * 3)], lip = t.kind || t.shape ? 0 : Math.max(a[1] - la, b[1] - lb) < DUG + 0.05 ? 0.07 : 0.2, top = [a[1], b[1]], span = [a[1] - la, b[1] - lb], out = DIRS[d];
     const at = (p, y, push = 0) => [p[0] + out[0] * push, y, p[2] + out[1] * push];
     let ta = top[0], tb = top[1];
     if (lip) {
-      const g = mix(grassAt(X0 + a[0], Z0 + a[2]), LIP, 0.45), deep = (q) => lip + (lip > 0.1 ? 0.12 : 0.03) * noise(seed + 17, (X0 + q[0]) * 1.3, (Z0 + q[2]) * 1.3), da = Math.min(deep(a), span[0]), db = Math.min(deep(b), span[1]);
+      const own = grassAt(X0 + a[0], Z0 + a[2], t.h), g = high ? mix(own, t.h > snowline(seed, X0 + a[0], Z0 + a[2]) ? SNOW2 : ALPLIP, 0.5) : mix(own, LIP, 0.45), deep = (q) => lip + (lip > 0.1 ? 0.12 : 0.03) * noise(seed + 17, (X0 + q[0]) * 1.3, (Z0 + q[2]) * 1.3), da = Math.min(deep(a), span[0]), db = Math.min(deep(b), span[1]);
       face([at(a, ta), at(b, tb), at(b, tb - db), at(a, ta - da)], [g, g, g.map((v) => v * 0.8), g.map((v) => v * 0.8)]); ta -= da; tb -= db;
     }
     const full = Math.max(ta - la, tb - lb), n = Math.max(1, Math.ceil(full / 0.55));
@@ -118,12 +125,13 @@ export function buildChunk(land, cx, cz) {
       else if (t.kind !== DEEP && near.some((q) => !q.kind)) { if (h(1) < 0.14) put(h(2) < 0.5 ? K.reeds : K.cattail, x + 0.3 + h(3) * 0.4, z + 0.3 + h(4) * 0.4, t.h - BED, 0.8 + h(5) * 0.4); else if (h(1) < 0.24) put(K.pebbles, x + 0.5, z + 0.5, t.h - BED, 0.9 + h(5) * 0.5); }
       continue;
     }
-    const spot = spotAt(land, gx, gz); if (spot) spots.push(spot, gx, gz, t.h); if (spot || t.dug) continue;
-    if (t.keep) { if (!t.shape && h(1) < 0.15) put(K.pebbles, x + 0.2 + h(3) * 0.6, z + 0.2 + h(4) * 0.6, t.h, 0.6 + h(5) * 0.3); continue; }
+    const spot = spotAt(land, gx, gz); if (spot) spots.push(spot, gx, gz, t.h, ...aimAt(land, gx, gz)); if (spot || t.dug) continue;
+    if (t.keep) { if (!t.shape && h(1) < 0.15) put(high ? K.scree : K.pebbles, x + 0.2 + h(3) * 0.6, z + 0.2 + h(4) * 0.6, t.h, 0.6 + h(5) * 0.3); continue; }
     const by = near.some((q) => q.spot), flat = !by && near.every((q) => q.h + (q.dug ? DUG : 0) === t.h && !q.kind && !q.shape), bank = near.some((q) => q.kind), r = roll(x, z);
     const wood = fbm(seed + 13, gx * 0.045, gz * 0.045, 2) - 0.55 * smooth(13, 4, Math.hypot(gx - 32, gz - 32)), sort = noise(seed + 14, gx * 0.028, gz * 0.028), bloom = noise(seed + 15, gx * 0.06, gz * 0.06);
     let big = flat; if (big) for (let a = -1; a <= 1 && big; a++) for (let b = -1; b <= 1; b++) if ((a || b) && roll(x + a, z + b) > r) { big = false; break; }
     const px = x + 0.35 + h(3) * 0.3, pz = z + 0.35 + h(4) * 0.3, size = 0.82 + h(5) * 0.42, tint = 0.9 + h(6) * 0.2;
+    if (high) { heights(x, z, t, { h, px, pz, size, tint, big, flat, bank, wood, sort, bloom, near, snow: t.h > snowline(seed, gx, gz) }); continue; }
     if (big && h(1) < clamp(0.36 + wood * 1.1, 0.07, 0.94)) {
       // each part of the plain has its own mix of trees
       const mixes = [[K.pine, K.pine2, K.birch, K.fir], [K.oak, K.birch, K.oak2, K.poplar], [K.oak2, K.blossom, K.oak, K.appletree], [K.maple, K.birch, K.goldtree, K.oak]], band = clamp(Math.floor((sort + 0.75) / 0.38 + (h(7) - 0.5) * 0.9), 0, 3);
@@ -148,9 +156,25 @@ export function buildChunk(land, cx, cz) {
     for (let k = 0; k < n; k++) put(bank && same && h(30 + k) < 0.3 ? K.reeds : h(30 + k) < 0.68 ? K.grass : h(30 + k) < 0.9 ? K.tallgrass : K.clover, x + 0.12 + h(33 + k) * 0.76, z + 0.12 + h(36 + k) * 0.76, t.h, 0.75 + h(39 + k) * 0.6, 0.88 + h(42 + k) * 0.24);
   }
 
+  function heights(x, z, t, o) {
+    const { h, px, pz, size, tint, snow } = o, sx = x + 0.2 + h(12) * 0.6, sz = z + 0.2 + h(13) * 0.6, any = (a, k) => a[Math.floor(h(k) * a.length)];
+    if (o.big && h(1) < clamp(0.3 + o.wood * 1.05, 0.08, 0.88)) {
+      if (h(9) < 0.17) put(any(snow ? [K.snowrock, K.crag, K.snowlog, K.icecrystal, K.snowrock] : [K.greyrocks, K.boulder, K.crag, K.log, K.stump, K.mossrock], 10), px, pz, t.h, size, tint);
+      else { const m = snow ? [K.snowpine, K.snowfir, K.snowpine, K.snowfir] : [[K.pine, K.larch, K.fir, K.rowan], [K.larch, K.pine2, K.birch, K.rowan], [K.fir, K.pine, K.windpine, K.larch]][clamp(Math.floor((o.sort + 0.6) / 0.42 + (h(7) - 0.5) * 0.9), 0, 2)], q = h(8); put(q < 0.42 ? m[0] : q < 0.68 ? m[1] : q < 0.88 ? m[2] : m[3], px, pz, t.h, size, tint); }
+      return;
+    }
+    if (o.big && h(1) > (snow ? 0.8 : 0.86)) { put(any(snow ? [K.icecrystal, K.snowrock, K.crag, K.cairn, K.holly, K.frostbush, K.holly, K.icecrystal] : [K.greyrocks, K.crag, K.boulder, K.windpine, K.cairn, K.slab, K.log, K.greyrocks], 10), px, pz, t.h, size, tint); return; }
+    const s = h(11);
+    if (snow) { if (s < 0.09 && o.flat) put(K.snowmound, sx, sz, t.h, 0.7 + h(15) * 0.7); else if (s < 0.13) put(h(14) < 0.5 ? K.holly : K.frostbush, sx, sz, t.h, 0.7 + h(15) * 0.45, tint); else if (s < 0.18) put(h(14) < 0.5 ? K.scree : K.alpgrass, sx, sz, t.h, 0.6 + h(15) * 0.4); else if (s < 0.2) put(K.edelweiss, sx, sz, t.h, 0.9);
+      if (o.bloom > -0.05 && h(16) < smooth(-0.05, 0.5, o.bloom) * 0.75) { put(K.crocus, x + 0.15 + h(18) * 0.7, z + 0.15 + h(19) * 0.7, t.h, 0.85 + h(20) * 0.5); if (h(21) < 0.5) put(K.crocus, x + 0.15 + h(22) * 0.7, z + 0.15 + h(23) * 0.7, t.h, 0.8 + h(24) * 0.4); } return; }
+    if (s < 0.1 + Math.max(0, o.wood) * 0.1 && o.flat) put(any([K.juniper, K.rhodo, K.juniper, K.rhodo, K.fern, K.bush], 14), sx, sz, t.h, 0.75 + h(15) * 0.5, tint); else if (s < 0.145) put(K.scree, sx, sz, t.h, 0.7 + h(15) * 0.6); else if (s < 0.22) put(K.cushion, sx, sz, t.h, 0.8 + h(15) * 0.5);
+    if (o.bloom > 0.02 && h(16) < smooth(0, 0.6, o.bloom) * 0.9) { const f = [K.gentian, K.heather, K.edelweiss, K.heather, K.poppy][clamp(Math.floor((noise(seed + 16, (X0 + x) * 0.05, (Z0 + z) * 0.05) + 0.7) * 3.6 + (h(17) - 0.5) * 1.5), 0, 4)]; put(f, x + 0.15 + h(18) * 0.7, z + 0.15 + h(19) * 0.7, t.h, 0.8 + h(20) * 0.45); if (h(21) < 0.55) put(f, x + 0.15 + h(22) * 0.7, z + 0.15 + h(23) * 0.7, t.h, 0.75 + h(24) * 0.4); }
+    if (h(25) < 0.5) put(h(30) < 0.62 ? K.alpgrass : K.grass, x + 0.12 + h(33) * 0.76, z + 0.12 + h(36) * 0.76, t.h, 0.75 + h(39) * 0.6, 0.88 + h(42) * 0.24);
+  }
+
   // what the player needs to know to walk on it
   const h = new Float32Array(C * C), shape = new Uint8Array(C * C), kind = new Uint8Array(C * C), firm = new Uint8Array(C * C);
-  for (let z = 0; z < C; z++) for (let x = 0; x < C; x++) { const t = tile(x, z), i = z * C + x; h[i] = t.h; shape[i] = t.shape; kind[i] = t.kind; firm[i] = t.shape || t.keep || t.kind || t.spot === 1 || t.spot === 2 ? 1 : t.dug ? 2 : 0; }
+  for (let z = 0; z < C; z++) for (let x = 0; x < C; x++) { const t = tile(x, z), i = z * C + x; h[i] = t.h; shape[i] = t.shape; kind[i] = t.kind; firm[i] = t.shape || t.keep || t.kind || (t.spot && t.spot !== 3) ? 1 : t.dug ? 2 : 0; }
   return { cx, cz, pos: new Float32Array(pos), nor: new Float32Array(nor), col: new Float32Array(col), idx: new Uint32Array(idx), wp: new Float32Array(wp), wd: new Float32Array(wd), wi: new Uint32Array(wi), inst: new Float32Array(inst), h, shape, kind, firm, spots };
 }
 export const buffers = (c) => [c.pos, c.nor, c.col, c.idx, c.wp, c.wd, c.wi, c.inst, c.h, c.shape, c.kind, c.firm].map((a) => a.buffer);
