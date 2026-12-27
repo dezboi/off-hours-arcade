@@ -10,9 +10,10 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="icon" type="image/svg+xml" href="icon.svg">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <style>
+    @font-face { font-family: 'Fredoka'; font-weight: 300 700; font-display: swap; src: url(fonts/fredoka.woff2) format('woff2'); }
+  </style>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -52,5 +53,12 @@
   <p id="nogl" class="screen hidden">This device could not start the game. It needs WebGL 2 and a recent browser.</p>
   <noscript>This game needs JavaScript.</noscript>
   <script type="module" src="js/main.js"></script>
+  <script>
+    // Offline play: sw.js keeps a copy of the game on the phone.
+    if ('serviceWorker' in navigator) addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js').catch(() => {});
+      if (navigator.storage && navigator.storage.persist && matchMedia('(display-mode: standalone)').matches) navigator.storage.persist().catch(() => {});
+    });
+  </script>
 </body>
 </html>
