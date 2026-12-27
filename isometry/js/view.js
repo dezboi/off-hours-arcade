@@ -58,7 +58,7 @@ export class View {
   }
   // little puffs of dust and splashes
   puffs() {
-    const N = (this.pn = 40), m = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshLambertMaterial(), N); m.frustumCulled = false; m.setColorAt(0, new THREE.Color()); this.puff = m; this.pp = Array.from({ length: N }, () => ({ t: 1, life: 1, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, s: 0 })); this.pi = 0; this.scene.add(m);
+    const N = (this.pn = 90), m = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshLambertMaterial(), N); m.frustumCulled = false; m.setColorAt(0, new THREE.Color()); this.puff = m; this.pp = Array.from({ length: N }, () => ({ t: 1, life: 1, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, s: 0 })); this.pi = 0; this.scene.add(m);
   }
   burst(x, y, z, colour, n, speed, size, up) { for (let k = 0; k < n; k++) { const i = (this.pi = (this.pi + 1) % this.pn), a = Math.random() * 6.283, p = this.pp[i]; Object.assign(p, { t: 0, life: 0.35 + Math.random() * 0.25, x, y: y + 0.05, z, vx: Math.sin(a) * speed, vz: Math.cos(a) * speed, vy: up * (0.6 + Math.random() * 0.6), s: size * (0.6 + Math.random() * 0.7) }); this.puff.setColorAt(i, new THREE.Color(colour)); } this.puff.instanceColor.needsUpdate = true; }
 
@@ -102,13 +102,13 @@ export class View {
   sees(x, z, r) { const dx = x - this.look.x, dz = z - this.look.z, s = Math.sin(this.yaw), c = Math.cos(this.yaw), side = dx * c - dz * s, deep = dx * s + dz * c; return Math.abs(side) < this.wide / 2 + r + 2 && Math.abs(deep) < this.tall / 2 / Math.sin(TILT) + r + 6; }
 
   draw(p, yaw, dt, hidden, turning = true) {
-    this.u.time.value = (this.u.time.value + dt) % 3600; this.yaw = yaw; const L = this.look, k = 1 - Math.exp(-dt * 9), ky = 1 - Math.exp(-dt * 5); if (p.jump) { L.set(p.x, p.y + 0.6, p.z); p.jump = false; } L.x += (p.x - L.x) * k; L.z += (p.z - L.z) * k; L.y += (p.y + 0.6 - L.y) * ky;
-    const c = this.cam, f = Math.cos(TILT) * FAR; c.position.set(L.x + Math.sin(yaw) * f, L.y + Math.sin(TILT) * FAR, L.z + Math.cos(yaw) * f); c.lookAt(L); c.updateMatrixWorld();
+    this.u.time.value = (this.u.time.value + dt) % 3600; this.yaw = yaw; const L = this.look, k = 1 - Math.exp(-dt * 9), ky = 1 - Math.exp(-dt * 5); if (p.jump) { L.set(p.x, p.y + 0.6, p.z); p.jump = false; } const sh = (this.shake = Math.max(0, (this.shake || 0) - dt * 1.4)); L.x += (p.x - L.x) * k; L.z += (p.z - L.z) * k; L.y += (p.y + 0.6 - L.y) * ky;
+    const c = this.cam, f = Math.cos(TILT) * FAR; c.position.set(L.x + Math.sin(yaw) * f, L.y + Math.sin(TILT) * FAR, L.z + Math.cos(yaw) * f); c.lookAt(L); if (sh) { c.position.x += (Math.random() - 0.5) * sh; c.position.y += (Math.random() - 0.5) * sh; } c.updateMatrixWorld();
     this.u.me.value.set(p.x, p.y + 0.75, p.z).applyMatrix4(c.matrixWorldInverse); this.u.feet.value = p.y; const u = this.u.cut; u.value += ((hidden ? 1 : 0) - u.value) * (1 - Math.exp(-dt * 10));
     this.arrange(turning);
     // the sun stays put in the world, stepping by whole shadow dots so edges don't shimmer
     const step = ((this.reach + 2) * 2) / this.sun.shadow.mapSize.x, q = (v) => Math.round(v / step) * step, sx = q(L.x), sy = q(L.y), sz = q(L.z); this.sun.target.position.set(sx, sy, sz); this.sun.position.set(sx - 26, sy + 46, sz + 17);
-    this.walkAnim(p, dt); this.fly(dt); this.r.render(this.scene, c);
+    this.walkAnim(p, dt); this.stage?.draw(dt, yaw, turning); this.fly(dt); this.r.render(this.scene, c);
   }
   walkAnim(p, dt) {
     const m = this.me, s = p.pace, a = Math.sin(p.stride), air = p.air ? 1 : 0; m.root.position.set(p.x, p.y, p.z); m.root.rotation.y = p.face; this.lean = (this.lean || 0) + (s * 0.13 - (this.lean || 0)) * Math.min(1, dt * 9); m.body.rotation.x = this.lean;

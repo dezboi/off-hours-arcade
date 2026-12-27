@@ -1,15 +1,18 @@
 // Keeps the land around the player loaded, and answers "how high is the ground here?" and "is something in the way?"
-import { C, DEEP, floorAt } from './land.js';
+import { C, DEEP, DUG, floorAt } from './land.js';
 import { KINDS } from './kinds.js';
+import { GLINT } from './spots.js';
 
 const key = (a, b) => a + ',' + b;
 export class World {
   constructor(view, makeWorker) { this.view = view; this.makeWorker = makeWorker; this.map = new Map(); this.asked = new Map(); this.inbox = []; this.seed = null; }
-  open(seed) {
-    this.view.clear(); this.map.clear(); this.asked.clear(); this.inbox = []; this.seed = seed | 0;
-    if (!this.worker) { this.worker = this.makeWorker(); this.worker.onmessage = ({ data }) => { if (data.ready !== undefined) { if (data.ready === this.seed) this.ready?.(data.start); } else if (data.seed === this.seed) this.inbox.push(data); }; this.worker.onerror = (e) => this.fail?.(e); }
-    return new Promise((ok) => { this.ready = ok; this.worker.postMessage({ seed: this.seed }); });
+  open(seed, dug = []) {
+    this.view.clear(); if (this.gone) for (const c of this.map.values()) this.gone(c); this.map.clear(); this.asked.clear(); this.inbox = []; this.seed = seed | 0;
+    if (!this.worker) { this.worker = this.makeWorker(); this.worker.onmessage = ({ data }) => { if (data.ready !== undefined) { if (data.ready === this.seed) this.ready?.(data.start); } else if (data.seed === this.seed) this.got(data); }; this.worker.onerror = (e) => this.fail?.(e); }
+    return new Promise((ok) => { this.ready = ok; this.worker.postMessage({ seed: this.seed, dug }); });
   }
+  // a finished chunk: a newer drawing of the same chunk takes the older one's place in the queue
+  got(c) { const i = this.inbox.findIndex((o) => o.cx === c.cx && o.cz === c.cz); if (i >= 0) this.inbox[i] = c; else this.inbox[c.redo ? 'unshift' : 'push'](c); }
   // Ask for what is near, nearest first, a few at a time; take in at most one finished chunk a frame.
   update(x, z, all = false) {
     const r = this.view.reach + 7, cx = Math.floor(x / C), cz = Math.floor(z / C), n = Math.ceil(r / C) + 1, want = [];
@@ -19,18 +22,31 @@ export class World {
     }
     want.sort((p, q) => p[0] - q[0]); for (const [, u, v] of want) { if (this.asked.size >= (all ? 99 : 4)) break; this.asked.set(key(u, v), 1); this.worker.postMessage({ cx: u, cz: v }); }
     for (let k = all ? 6 : 1; k > 0 && this.inbox.length; k--) this.take(this.inbox.shift());
-    if (!this.inbox.length) for (const [id, c] of this.map) if (Math.hypot((c.cx + 0.5) * C - x, (c.cz + 0.5) * C - z) > r + C * 1.8) { this.view.drop(id); this.map.delete(id); break; }
+    if (!this.inbox.length) for (const [id, c] of this.map) if (Math.hypot((c.cx + 0.5) * C - x, (c.cz + 0.5) * C - z) > r + C * 1.8) { this.gone?.(c); this.view.drop(id); this.map.delete(id); break; }
     return want.length + this.asked.size + this.inbox.length;
   }
   take(c) {
-    const id = key(c.cx, c.cz); this.asked.delete(id); if (this.map.has(id)) return; this.view.add(c); const solid = [];
+    const id = key(c.cx, c.cz), again = this.map.has(id); this.asked.delete(id); if (again) this.view.drop(id); this.view.add(c); const solid = [];
     for (let i = 0; i < c.inst.length; i += 7) { const k = KINDS[c.inst[i]]; if (!k.r) continue; const x = c.inst[i + 1], z = c.inst[i + 3], s = c.inst[i + 5], t = c.inst[i + 4]; if (k.half) for (const e of [-1, 0, 1]) solid.push(x + Math.cos(t) * k.half * e * s, z - Math.sin(t) * k.half * e * s, k.r * s); else solid.push(x, z, k.r * s); }
-    this.map.set(id, { cx: c.cx, cz: c.cz, h: c.h, shape: c.shape, kind: c.kind, solid });
+    for (let i = 0; i < c.spots.length; i += 4) if (c.spots[i] !== GLINT) solid.push(c.spots[i + 1] + 0.5, c.spots[i + 2] + 0.5, 0.41);
+    this.map.set(id, { cx: c.cx, cz: c.cz, h: c.h, shape: c.shape, kind: c.kind, solid, firm: c.firm, spots: c.spots });
+    if (!again) this.arrived?.(this.map.get(id));
   }
   tile(x, z) { const u = Math.floor(x), v = Math.floor(z), cx = Math.floor(u / C), cz = Math.floor(v / C), c = this.map.get(key(cx, cz)); if (!c) return null; const i = (v - cz * C) * C + u - cx * C; return { h: c.h[i], shape: c.shape[i], kind: c.kind[i] }; }
   floor(x, z) { const t = this.tile(x, z); return t ? floorAt(t, x - Math.floor(x), z - Math.floor(z)) : null; }
   // ground the player may not enter: too deep, not loaded yet
   shut(x, z) { const t = this.tile(x, z); return !t || t.kind === DEEP; }
+  // 0 can be dug, 1 too firm, 2 already dug, 3 something is standing on it
+  soil(x, z) {
+    const u = Math.floor(x), v = Math.floor(z), cx = Math.floor(u / C), cz = Math.floor(v / C), c = this.map.get(key(cx, cz)); if (!c) return 1; const f = c.firm[(v - cz * C) * C + u - cx * C]; if (f) return f;
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const s = this.map.get(key(cx + a, cz + b))?.solid; if (s) for (let i = 0; i < s.length; i += 3) if (Math.hypot(s[i] - u - 0.5, s[i + 1] - v - 0.5) < s[i + 2] + 0.3) return 3; } return 0;
+  }
+  // lower one tile, then have the chunks it touches redrawn
+  dig(x, z) {
+    const u = Math.floor(x), v = Math.floor(z), cx = Math.floor(u / C), cz = Math.floor(v / C), c = this.map.get(key(cx, cz)), i = (v - cz * C) * C + u - cx * C; c.h[i] -= DUG; c.firm[i] = 2;
+    const near = new Set(); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) near.add(key(Math.floor((u + a) / C), Math.floor((v + b) / C)));
+    for (const id of near) { const [p, q] = id.split(',').map(Number); this.worker.postMessage({ cx: p, cz: q, dig: u + ',' + v, redo: this.map.has(id) }); if (!this.map.has(id)) this.asked.set(id, 1); }
+  }
   // push a circle out of any trees and rocks
   clear(p, r) {
     const cx = Math.floor(p.x / C), cz = Math.floor(p.z / C); let hit = false;

@@ -1,19 +1,20 @@
 // Builds one chunk of land: the shape and colour of the ground and water, and where every plant and rock goes.
 // Runs in a worker, so none of this work holds up the picture.
-import { C, DIRS, LAND, STREAM, DEEP, BED, WATER, corner } from './land.js';
+import { C, DIRS, LAND, STREAM, DEEP, BED, WATER, DUG, corner } from './land.js';
 import { hash, noise, fbm, clamp, smooth } from './noise.js';
 import { K } from './kinds.js';
+import { spotAt } from './spots.js';
 
 const P = C + 4;                                    // the chunk's tiles plus two around it
 const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 const rgb = (n) => [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255].map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
-const GRASS = [0x5fbf3f, 0x86cf45, 0x3fae5a, 0xb5cf4a].map(rgb), DIRT = rgb(0xc99a5b), STONE = rgb(0xb9b4a8), SAND = rgb(0xe6d08e), BEDC = rgb(0x5f9a86), DEEPC = rgb(0x1f6d86);
+const GRASS = [0x5fbf3f, 0x86cf45, 0x3fae5a, 0xb5cf4a].map(rgb), DIRT = rgb(0xc99a5b), STONE = rgb(0xb9b4a8), SAND = rgb(0xe6d08e), SOIL = rgb(0x9a6a42), BEDC = rgb(0x5f9a86), DEEPC = rgb(0x1f6d86);
 const ROCK = [0xb98a5e, 0xa57a58, 0xc79c6c].map(rgb), LIP = rgb(0x3f9440);
 const CX = [0, 1, 1, 0], CZ = [0, 0, 1, 1];
 
 export function buildChunk(land, cx, cz) {
   const seed = land.seed, X0 = cx * C, Z0 = cz * C, T = new Array(P * P);
-  for (let z = 0; z < P; z++) for (let x = 0; x < P; x++) T[z * P + x] = land.tile(X0 + x - 2, Z0 + z - 2, {});
+  for (let z = 0; z < P; z++) for (let x = 0; x < P; x++) { const t = (T[z * P + x] = land.tile(X0 + x - 2, Z0 + z - 2, {})); t.spot = spotAt(land, X0 + x - 2, Z0 + z - 2); }
   const tile = (x, z) => T[(z + 2) * P + x + 2];     // x, z counted from the chunk's own corner
   const pos = [], nor = [], col = [], idx = [], wp = [], wi = [], wd = [];
 
@@ -24,7 +25,7 @@ export function buildChunk(land, cx, cz) {
     const q = [tile(i - 1, j - 1), tile(i, j - 1), tile(i, j), tile(i - 1, j)], v = q.map((t) => t.h - (t.kind ? 0.5 : 0)); o = [i, j];
     if (!q.some((t) => t.shape) && !(v[0] === v[1] && v[1] === v[2] && v[2] === v[3])) {
       o[0] += (hash(seed, X0 + i, Z0 + j, 1) - 0.5) * 0.24; o[1] += (hash(seed, X0 + i, Z0 + j, 2) - 0.5) * 0.24;
-      for (let k = 0; k < 4; k++) if (v.every((n, m) => m === k || (n !== v[k] && n === v[(k + 1) & 3]))) { o[0] += k === 0 || k === 3 ? -0.26 : 0.26; o[1] += k < 2 ? -0.26 : 0.26; }
+      for (let k = 0; k < 4; k++) if (v.every((n, m) => m === k || (n !== v[k] && n === v[(k + 1) & 3]))) { const by = q.some((t) => t.dug) ? 0.1 : 0.26; o[0] += k === 0 || k === 3 ? -by : by; o[1] += k < 2 ? -by : by; }
     }
     nudged.set(id, o); return o;
   };
@@ -46,8 +47,8 @@ export function buildChunk(land, cx, cz) {
     const wetNear = !t.kind && [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]].some(([a, b]) => tile(x + a, z + b).kind);
     for (let c = 0; c < 4; c++) {
       const i = x + CX[c], j = z + CZ[c], [nx, nz] = nudge(i, j), y = corner(t.h, t.shape, c) - drop; pts.push([nx, y, nz]);
-      let k = t.kind === DEEP ? DEEPC : t.kind ? BEDC : grassAt(X0 + i, Z0 + j), dark = 1;
-      if (!t.kind) {
+      let k = t.kind === DEEP ? DEEPC : t.kind ? BEDC : t.dug ? SOIL : grassAt(X0 + i, Z0 + j), dark = 1;
+      if (!t.kind && !t.dug) {
         const path = t.shape ? 0.85 : [tile(i - 1, j - 1), tile(i, j - 1), tile(i, j), tile(i - 1, j)].some((q) => q.shape) ? 0.7 : 0;
         if (path) k = mix(k, DIRT, path); else if (wetNear) { const near = [tile(i - 1, j - 1), tile(i, j - 1), tile(i, j), tile(i - 1, j)].some((q) => q.kind); if (near) k = mix(k, SAND, 0.75); }
       }
@@ -76,11 +77,11 @@ export function buildChunk(land, cx, cz) {
   }
   function wall(a, b, la, lb, t, gx, gz, d) {
     // a grassy lip on top, then bands of earth and rock
-    const tone = ROCK[Math.floor(hash(seed, gx, gz, 5 + d) * 3)], lip = !t.kind && !t.shape ? 0.2 : 0, top = [a[1], b[1]], span = [a[1] - la, b[1] - lb], out = DIRS[d];
+    const tone = ROCK[Math.floor(hash(seed, gx, gz, 5 + d) * 3)], lip = t.kind || t.shape ? 0 : Math.max(a[1] - la, b[1] - lb) < DUG + 0.05 ? 0.07 : 0.2, top = [a[1], b[1]], span = [a[1] - la, b[1] - lb], out = DIRS[d];
     const at = (p, y, push = 0) => [p[0] + out[0] * push, y, p[2] + out[1] * push];
     let ta = top[0], tb = top[1];
     if (lip) {
-      const g = mix(grassAt(X0 + a[0], Z0 + a[2]), LIP, 0.45), deep = (q) => lip + 0.12 * noise(seed + 17, (X0 + q[0]) * 1.3, (Z0 + q[2]) * 1.3), da = Math.min(deep(a), span[0]), db = Math.min(deep(b), span[1]);
+      const g = mix(grassAt(X0 + a[0], Z0 + a[2]), LIP, 0.45), deep = (q) => lip + (lip > 0.1 ? 0.12 : 0.03) * noise(seed + 17, (X0 + q[0]) * 1.3, (Z0 + q[2]) * 1.3), da = Math.min(deep(a), span[0]), db = Math.min(deep(b), span[1]);
       face([at(a, ta), at(b, tb), at(b, tb - db), at(a, ta - da)], [g, g, g.map((v) => v * 0.8), g.map((v) => v * 0.8)]); ta -= da; tb -= db;
     }
     const full = Math.max(ta - la, tb - lb), n = Math.max(1, Math.ceil(full / 0.55));
@@ -107,7 +108,7 @@ export function buildChunk(land, cx, cz) {
   }
 
   // ---- plants, rocks and logs
-  const inst = [], put = (kind, x, z, y, size = 1, tint = 1) => inst.push(kind, X0 + x, y, Z0 + z, hash(seed, inst.length, X0 * 7 + Z0, 77) * 6.2832, size, tint);
+  const spots = [], inst = [], put = (kind, x, z, y, size = 1, tint = 1) => inst.push(kind, X0 + x, y, Z0 + z, hash(seed, Math.round((X0 + x) * 40), Math.round((Z0 + z) * 40), 77) * 6.2832, size, tint);
   const roll = (x, z) => hash(seed, X0 + x, Z0 + z, 100);
   for (let z = 0; z < C; z++) for (let x = 0; x < C; x++) {
     const t = tile(x, z), gx = X0 + x, gz = Z0 + z, h = (k) => hash(seed, gx, gz, 110 + k);
@@ -117,8 +118,9 @@ export function buildChunk(land, cx, cz) {
       else if (t.kind !== DEEP && near.some((q) => !q.kind)) { if (h(1) < 0.14) put(h(2) < 0.5 ? K.reeds : K.cattail, x + 0.3 + h(3) * 0.4, z + 0.3 + h(4) * 0.4, t.h - BED, 0.8 + h(5) * 0.4); else if (h(1) < 0.24) put(K.pebbles, x + 0.5, z + 0.5, t.h - BED, 0.9 + h(5) * 0.5); }
       continue;
     }
+    const spot = spotAt(land, gx, gz); if (spot) spots.push(spot, gx, gz, t.h); if (spot || t.dug) continue;
     if (t.keep) { if (!t.shape && h(1) < 0.15) put(K.pebbles, x + 0.2 + h(3) * 0.6, z + 0.2 + h(4) * 0.6, t.h, 0.6 + h(5) * 0.3); continue; }
-    const flat = near.every((q) => q.h === t.h && !q.kind && !q.shape), bank = near.some((q) => q.kind), r = roll(x, z);
+    const by = near.some((q) => q.spot), flat = !by && near.every((q) => q.h + (q.dug ? DUG : 0) === t.h && !q.kind && !q.shape), bank = near.some((q) => q.kind), r = roll(x, z);
     const wood = fbm(seed + 13, gx * 0.045, gz * 0.045, 2) - 0.55 * smooth(13, 4, Math.hypot(gx - 32, gz - 32)), sort = noise(seed + 14, gx * 0.028, gz * 0.028), bloom = noise(seed + 15, gx * 0.06, gz * 0.06);
     let big = flat; if (big) for (let a = -1; a <= 1 && big; a++) for (let b = -1; b <= 1; b++) if ((a || b) && roll(x + a, z + b) > r) { big = false; break; }
     const px = x + 0.35 + h(3) * 0.3, pz = z + 0.35 + h(4) * 0.3, size = 0.82 + h(5) * 0.42, tint = 0.9 + h(6) * 0.2;
@@ -147,8 +149,8 @@ export function buildChunk(land, cx, cz) {
   }
 
   // what the player needs to know to walk on it
-  const h = new Float32Array(C * C), shape = new Uint8Array(C * C), kind = new Uint8Array(C * C);
-  for (let z = 0; z < C; z++) for (let x = 0; x < C; x++) { const t = tile(x, z), i = z * C + x; h[i] = t.h; shape[i] = t.shape; kind[i] = t.kind; }
-  return { cx, cz, pos: new Float32Array(pos), nor: new Float32Array(nor), col: new Float32Array(col), idx: new Uint32Array(idx), wp: new Float32Array(wp), wd: new Float32Array(wd), wi: new Uint32Array(wi), inst: new Float32Array(inst), h, shape, kind };
+  const h = new Float32Array(C * C), shape = new Uint8Array(C * C), kind = new Uint8Array(C * C), firm = new Uint8Array(C * C);
+  for (let z = 0; z < C; z++) for (let x = 0; x < C; x++) { const t = tile(x, z), i = z * C + x; h[i] = t.h; shape[i] = t.shape; kind[i] = t.kind; firm[i] = t.shape || t.keep || t.kind || t.spot === 1 || t.spot === 2 ? 1 : t.dug ? 2 : 0; }
+  return { cx, cz, pos: new Float32Array(pos), nor: new Float32Array(nor), col: new Float32Array(col), idx: new Uint32Array(idx), wp: new Float32Array(wp), wd: new Float32Array(wd), wi: new Uint32Array(wi), inst: new Float32Array(inst), h, shape, kind, firm, spots };
 }
-export const buffers = (c) => [c.pos, c.nor, c.col, c.idx, c.wp, c.wd, c.wi, c.inst, c.h, c.shape, c.kind].map((a) => a.buffer);
+export const buffers = (c) => [c.pos, c.nor, c.col, c.idx, c.wp, c.wd, c.wi, c.inst, c.h, c.shape, c.kind, c.firm].map((a) => a.buffer);

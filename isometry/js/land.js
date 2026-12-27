@@ -6,6 +6,7 @@ import { hash, noise, fbm, clamp } from './noise.js';
 export const R = 64, C = 16;                       // tiles in a square of land, tiles in a drawn chunk
 export const DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]];
 export const LAND = 0, STREAM = 1, SHALLOW = 2, DEEP = 3;
+export const DUG = 0.28;                             // how deep a dug hole is
 export const BED = 0.35, WATER = 0.13, STEP = 0.5; // how far a stream bed and the water's surface sit below the bank; highest step the player walks up
 const M = 3, W = R + M * 2;
 
@@ -20,7 +21,7 @@ function isStream(seed, x, z) {
 }
 
 export class Land {
-  constructor(seed) { this.seed = seed | 0; this.squares = new Map(); }
+  constructor(seed) { this.seed = seed | 0; this.squares = new Map(); this.dug = new Set(); }
   square(rx, rz) {
     const id = rx + ',' + rz; let s = this.squares.get(id);
     if (!s) { s = makeSquare(this.seed, rx, rz); this.squares.set(id, s); if (this.squares.size > 40) this.squares.delete(this.squares.keys().next().value); }
@@ -29,7 +30,7 @@ export class Land {
   // everything about one tile, written into `o`
   tile(x, z, o = {}) {
     const rx = Math.floor(x / R), rz = Math.floor(z / R), s = this.square(rx, rz), i = (z - rz * R) * R + x - rx * R;
-    o.h = s.h[i]; o.shape = s.shape[i]; o.kind = s.kind[i]; o.keep = s.keep[i]; return o;
+    o.h = s.h[i]; o.shape = s.shape[i]; o.kind = s.kind[i]; o.keep = s.keep[i]; o.dug = this.dug.has(x + ',' + z); if (o.dug) o.h -= DUG; return o;
   }
   // a dry, flat, open tile near the middle of the first square
   start() {

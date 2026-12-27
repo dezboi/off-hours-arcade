@@ -1,0 +1,34 @@
+// Everything that can be found, carried, made or worn. Each new world adds its own things here.
+export const STACK = 99, SLOTS = 60;                  // how many of one thing fit in a slot, and how many slots the pack has
+// loose resources: these are what drops when the player falls
+export const RES = {
+  root: { name: 'Tough root', from: 'Dug up, mostly under the woods' }, clay: { name: 'River clay', from: 'Dug up near water' }, flint: { name: 'Flint', from: 'Dug up in open grass' },
+  copper: { name: 'Copper nugget', from: 'Dug up on high ground, and in chests' }, amber: { name: 'Amber', from: 'Buried where the ground glints' },
+  gel: { name: 'Slime gel', from: 'Slimes' }, thorn: { name: 'Bramble thorn', from: 'Brambles' }, shell: { name: 'Beetle shell', from: 'Horned beetles' }, stinger: { name: 'Wasp stinger', from: 'Wasps' },
+};
+export const TREASURE = {
+  coin: { name: 'Old coin' }, ring: { name: 'Silver ring' }, cup: { name: 'Golden cup' }, comb: { name: 'Pearl comb' }, brooch: { name: 'Ruby brooch' }, bell: { name: 'Bronze bell' },
+  mask: { name: 'Jade mask' }, egg: { name: 'Painted egg' }, crown: { name: 'Lost crown' }, idol: { name: 'Stone owl' },
+};
+const RARE = { coin: 30, ring: 14, comb: 12, bell: 12, egg: 10, cup: 7, brooch: 6, idol: 5, mask: 3, crown: 1 };
+// hurt: hearts taken off a monster; reach and arc: how far and how wide; time: seconds a swing takes; shove: how far it knocks them
+export const WEAPON = {
+  sword: { name: 'Simple sword', hurt: 1, reach: 1.25, arc: 1.35, time: 0.34, shove: 5 }, flintsword: { name: 'Flint-edged sword', hurt: 1.5, reach: 1.25, arc: 1.35, time: 0.34, shove: 5 },
+  coppersword: { name: 'Copper sword', hurt: 2, reach: 1.35, arc: 1.4, time: 0.33, shove: 6 }, amberblade: { name: 'Amber blade', hurt: 3, reach: 1.5, arc: 1.5, time: 0.3, shove: 6 },
+  spear: { name: 'Old spear', hurt: 1.5, reach: 2.1, arc: 0.55, time: 0.36, shove: 5 }, hammer: { name: 'Stone hammer', hurt: 2.5, reach: 1.25, arc: 1.7, time: 0.58, shove: 11 },
+};
+export const DIGGER = { shovel: { name: 'Shovel-pick', digs: 3, luck: 0 }, copperspade: { name: 'Copper shovel-pick', digs: 2, luck: 0.12 }, amberspade: { name: 'Amber shovel-pick', digs: 1, luck: 0.25 } };
+export const WORN = { vest: { name: 'Shell vest', does: 'Hits hurt half as much' }, boots: { name: 'Springy boots', does: 'Walk faster' }, finder: { name: 'Treasure finder', does: 'Points to the nearest treasure' } };
+export const OTHER = { tonic: { name: 'Root tonic', does: 'Heals three hearts' }, charm: { name: 'Heart charm', does: 'One more heart, for good' } };
+export const POWER = { swift: { name: 'Swift feather', does: 'Faster for a while', time: 20 }, might: { name: 'Mighty berry', does: 'Hits twice as hard for a while', time: 20 }, guard: { name: 'Guard stone', does: 'Nothing can hurt you for a while', time: 12 }, heart: { name: 'Heart' } };
+export const NAMES = Object.assign({}, RES, TREASURE, WEAPON, DIGGER, WORN, OTHER, POWER);
+
+const hearts = (n) => `${n} ${n === 1 ? 'heart' : 'hearts'} a hit`;
+export const RECIPES = [
+  { make: 'tonic', need: { root: 2, gel: 1 }, does: OTHER.tonic.does }, { make: 'charm', need: { amber: 1, gel: 4, flint: 3 }, does: OTHER.charm.does },
+  { make: 'flintsword', need: { flint: 4, root: 3 }, does: hearts(1.5) }, { make: 'coppersword', need: { copper: 6, clay: 4, root: 2 }, does: hearts(2) }, { make: 'amberblade', need: { amber: 3, copper: 8, stinger: 3 }, does: hearts(3) + ', longer reach' },
+  { make: 'copperspade', need: { copper: 4, root: 4 }, does: 'Digs in two strikes and finds more' }, { make: 'amberspade', need: { amber: 2, copper: 6, thorn: 3 }, does: 'Digs in one strike and finds the most' },
+  { make: 'vest', need: { shell: 4, thorn: 3, root: 3 }, does: WORN.vest.does }, { make: 'boots', need: { gel: 6, root: 3 }, does: WORN.boots.does }, { make: 'finder', need: { amber: 1, copper: 3, clay: 3 }, does: WORN.finder.does },
+];
+export const pick = (table, r = Math.random()) => { let t = 0; for (const v of Object.values(table)) t += v; r *= t; for (const [k, v] of Object.entries(table)) if ((r -= v) < 0) return k; return Object.keys(table)[0]; };
+export const someTreasure = () => pick(RARE);

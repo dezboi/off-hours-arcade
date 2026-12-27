@@ -3,7 +3,7 @@ import * as THREE from '../lib/three.module.min.js';
 import { hash } from './noise.js';
 
 const V = new THREE.Vector3(), Q = new THREE.Quaternion(), E = new THREE.Euler(), S = new THREE.Vector3(), MX = new THREE.Matrix4(), col = new THREE.Color(), col2 = new THREE.Color();
-class Mould {
+export class Mould {
   constructor(seed = 1) { this.p = []; this.c = []; this.s = []; this.seed = seed; this.n = 0; }
   // add a piece: colour at the top, colour at the bottom, where it goes, how lumpy it is and how much it sways
   add(geo, top, { at = [0, 0, 0], turn = [0, 0, 0], size = 1, low = top, lump = 0, sway = 0, speck = 0.06 } = {}) {
@@ -21,15 +21,15 @@ class Mould {
   }
   done() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3)); g.setAttribute('sway', new THREE.Float32BufferAttribute(this.s, 1)); g.computeVertexNormals(); return g; }
 }
-const ball = (d = 1) => new THREE.IcosahedronGeometry(1, d), tube = (a, b, h, n = 6) => new THREE.CylinderGeometry(a, b, h, n).translate(0, h / 2, 0), cone = (r, h, n = 7) => new THREE.ConeGeometry(r, h, n).translate(0, h / 2, 0), box = (x, y, z) => new THREE.BoxGeometry(x, y, z);
+export const ball = (d = 1) => new THREE.IcosahedronGeometry(1, d), tube = (a, b, h, n = 6) => new THREE.CylinderGeometry(a, b, h, n).translate(0, h / 2, 0), cone = (r, h, n = 7) => new THREE.ConeGeometry(r, h, n).translate(0, h / 2, 0), box = (x, y, z) => new THREE.BoxGeometry(x, y, z);
 // one blade or leaf: a thin bent strip, seen from both sides
-const blade = (w, h, bend) => { const g = new THREE.BufferGeometry(), a = [-w, 0, 0], b = [w, 0, 0], c = [w * 0.7, h * 0.55, bend * 0.35], d = [-w * 0.7, h * 0.55, bend * 0.35], e = [0, h, bend]; g.setAttribute('position', new THREE.Float32BufferAttribute([a, b, c, a, c, d, d, c, e, b, a, c, c, a, d, c, d, e].flat(), 3)); return g; };
-const TAU = Math.PI * 2, ring = (n, f) => { for (let i = 0; i < n; i++) f((i / n) * TAU, i); };
+export const blade = (w, h, bend) => { const g = new THREE.BufferGeometry(), a = [-w, 0, 0], b = [w, 0, 0], c = [w * 0.7, h * 0.55, bend * 0.35], d = [-w * 0.7, h * 0.55, bend * 0.35], e = [0, h, bend]; g.setAttribute('position', new THREE.Float32BufferAttribute([a, b, c, a, c, d, d, c, e, b, a, c, c, a, d, c, d, e].flat(), 3)); return g; };
+export const TAU = Math.PI * 2, ring = (n, f) => { for (let i = 0; i < n; i++) f((i / n) * TAU, i); };
 
 const tufts = (m, n, w, h, spread, top, low, sway = 0.16) => ring(n, (a, i) => { const k = 0.7 + hash(m.seed, i, 3) * 0.5; m.add(blade(w, h * k, h * 0.35), top, { low, at: [Math.sin(a) * spread, 0, Math.cos(a) * spread], turn: [0, a + hash(m.seed, i, 4), 0], sway }); });
-const leafy = (m, blobs, top, low, sway = 0.018) => blobs.forEach(([x, y, z, r]) => m.add(ball(1), top, { low, at: [x, y, z], size: [r, r * 0.86, r], lump: 0.09, sway, speck: 0.07 }));
+export const leafy = (m, blobs, top, low, sway = 0.018) => blobs.forEach(([x, y, z, r]) => m.add(ball(1), top, { low, at: [x, y, z], size: [r, r * 0.86, r], lump: 0.09, sway, speck: 0.07 }));
 const bloom = (m, x, z, h, petal, heart, n = 5, r = 0.075, stem = 0x4f9e3e) => { m.add(tube(0.012, 0.016, h, 3), stem, { at: [x, 0, z], sway: 0.2 }); ring(n, (a) => m.add(ball(0), petal, { at: [x + Math.sin(a) * r, h, z + Math.cos(a) * r], size: [r * 0.62, r * 0.35, r * 0.62], sway: 0.2 })); m.add(ball(0), heart, { at: [x, h + 0.015, z], size: r * 0.5, sway: 0.2 }); };
-const rock = (m, x, z, r, y = 0.75, top = 0xb9b6ae, low = 0x8b8580) => m.add(ball(1), top, { low, at: [x, r * y * 0.55, z], size: [r, r * y, r * 0.88], turn: [0, x * 9 + z, 0], lump: 0.13, speck: 0.08 });
+export const rock = (m, x, z, r, y = 0.75, top = 0xb9b6ae, low = 0x8b8580) => m.add(ball(1), top, { low, at: [x, r * y * 0.55, z], size: [r, r * y, r * 0.88], turn: [0, x * 9 + z, 0], lump: 0.13, speck: 0.08 });
 const trunk = (m, h, r, c = 0x8a5a3a, low = 0x6b4530) => m.add(tube(r * 0.62, r, h, 6), c, { low, lump: 0.02 });
 const lying = (m, r, l, bark, low, ends = 0xe2b87c, n = 8) => { m.add(tube(r, r * 1.06, l, n), bark, { low, at: [-l / 2, r * 0.9, 0], turn: [0, 0, -Math.PI / 2], lump: 0.02 }); for (const s of [-1, 1]) { m.add(new THREE.CircleGeometry(r * 0.86, n), ends, { at: [s * (l / 2 + 0.012), r * 0.9, 0], turn: [0, (s * Math.PI) / 2, 0] }); m.add(new THREE.CircleGeometry(r * 0.45, n), 0xc6935a, { at: [s * (l / 2 + 0.02), r * 0.9, 0], turn: [0, (s * Math.PI) / 2, 0] }); } };
 
