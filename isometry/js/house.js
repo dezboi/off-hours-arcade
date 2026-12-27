@@ -37,7 +37,7 @@ export const HEARTH = { level: 1, x: 1.2, z: 6.3 }, PARCEL = [3.6, 9.75];
 const inside = (x, z) => x > 0 && x < WIDE && z > 0 && z < LONG;
 export class House {
   constructor() {
-    this.level = 1; this.solid = [[], [], []]; const add = (l, x0, z0, x1, z1) => this.solid[l].push([x0, z0, x1, z1]);
+    this.level = 1; this.doors = WALLS.flatMap((w) => w.gaps.filter((g) => g.kind === 'door').map((g) => ({ wall: w, x: (g.a + g.b) / 2, z: w.at, open: false, k: 0 }))); this.solid = [[], [], []]; const add = (l, x0, z0, x1, z1) => this.solid[l].push([x0, z0, x1, z1]);
     for (const w of WALLS) { let a = w.from; const put = (b) => { if (b - a > 0.01) w.along === 'x' ? add(w.level, a, w.at - T, b, w.at + T) : add(w.level, w.at - T, a, w.at + T, b); }; for (const g of w.gaps) if (g.kind !== 'window') { put(g.a); a = g.b; } put(w.to); }
     for (const [l, x0, z0, x1, z1] of RAILS) add(l, x0 - 0.04, z0 - 0.04, x1 + 0.04, z1 + 0.04);
     for (const [l, , x, z, , hx, hz] of THINGS) if (hx) add(l, x - hx, z - hz, x + hx, z + hz);
@@ -60,6 +60,15 @@ export class House {
     const { x, z } = p; this.x = x; this.z = z; if (z <= 4 || z >= 8) return;
     if (x > UP.x0 - 0.1 && x < UP.x1 + 0.1 && this.level > 0) this.level = z < (this.level === 2 ? 4.95 : 4.8) ? 2 : 1; else if (x > DOWN.x0 - 0.1 && x < DOWN.x1 + 0.1 && this.level < 2) this.level = z > (this.level === 0 ? 4.25 : 4.4) ? 0 : 1;
   }
+  // The outside doors open by themselves for the explorer and shut again behind them: `k` is how far open each one is. Returns the doors that have just started to move.
+  swing(p, dt) {
+    return this.doors.filter((d) => {
+      const far = Math.hypot(p.x - d.x, p.z - d.z), step = far - (d.far ?? far); d.far = far; if (Math.abs(step) > 1e-4) d.leaving = step > 0;
+      const reach = d.leaving ? (d.open ? 1.4 : 0) : d.open ? 1.95 : 1.7, want = this.level === 1 && Math.abs(p.x - d.x) < Math.max(0, reach - 0.4) && Math.abs(p.z - d.z) < reach, moved = want !== d.open;
+      d.open = want; d.k = Math.max(0, Math.min(1, d.k + (want ? dt / 0.26 : -dt / 0.42))); return moved;
+    });
+  }
+  shutDoors() { for (const d of this.doors) { d.open = d.leaving = false; d.k = 0; d.far = undefined; } }
   // the nearest thing to use from here
   near(p, parcel) { let best = null, r = 9; for (const u of USES) { if (u.level !== this.level || (u.id === 'parcel' && !parcel)) continue; const d = Math.hypot(u.x - p.x, u.z - p.z); if (d < (u.r || 1.35) && d < r) { r = d; best = u; } } return best; }
   byFire(p) { return this.level === HEARTH.level && Math.hypot(p.x - HEARTH.x, p.z - HEARTH.z) < 2.4; }

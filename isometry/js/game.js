@@ -76,7 +76,7 @@ export class Game {
   remote() { if (this.down || this.act || this.warp || this.p.air || this.p.leap) return; this.act = { kind: 'remote', t: 0, time: 0.6 }; this.say('press'); }
   // ---- at home, where nothing can hurt you: `house` is set while the player is there
   indoors(dt, dx, dz) {
-    const p = this.p, s = this.s, a = this.act; this.t += dt; s.time += dt; p.floats = false; p.quick = this.has('boots') ? 1.15 : 1; p.slow = a ? 0.001 : 1; p.lock = !!a; p.move(this.house, dx, dz, dt, (w, q) => w !== 'step' && this.say(w, q)); this.house.settle(p);
+    const p = this.p, s = this.s, a = this.act; this.t += dt; s.time += dt; p.floats = false; p.quick = this.has('boots') ? 1.15 : 1; p.slow = a ? 0.001 : 1; p.lock = !!a; p.move(this.house, dx, dz, dt, (w, q) => w !== 'step' && this.say(w, q)); this.house.settle(p); for (const d of this.house.swing(p, dt)) this.say('door', d);
     if (a && (a.t += dt) >= a.time) { this.act = null; this.say('remote'); } this.near = a ? null : this.house.near(p, Object.keys(s.home.parcel).length > 0);
     if (this.house.byFire(p)) { this.heat += dt; if (this.heat > 0.7) { this.heat = 0; if (s.hp < s.most) this.heal(0.5); } } else this.heat = 0;
   }

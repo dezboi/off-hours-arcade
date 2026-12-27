@@ -18,7 +18,7 @@ const GLOWS = [[1, 6.85, 4.15, 3.4], [1, 1.2, 6.3, 5], [2, 0.4, 5.05, 2.2], [2, 
 const base = (l) => (l - 1) * HIGH;
 
 export class HomeStage {
-  constructor(view, stage, house) { Object.assign(this, { v: view, st: stage, house, t: 0, scene: new THREE.Scene(), flames: [], smoke: 0 }); }
+  constructor(view, stage, house) { Object.assign(this, { v: view, st: stage, house, t: 0, scene: new THREE.Scene(), flames: [], hinges: [], smoke: 0 }); }
   add(geo, parent = this.scene, x = 0, y = 0, z = 0, turn = 0) { const o = new THREE.Mesh(geo, this.mat); o.castShadow = o.receiveShadow = true; o.position.set(x, y, z); o.rotation.y = turn; parent.add(o); return o; }
   make(fn, parent) { const m = new Mould(11); fn(m); return this.add(m.done(), parent); }
   async build(pause = async () => {}) {
@@ -66,13 +66,18 @@ export class HomeStage {
         if (!kind) { boards(m, a, b, 0, ROWS); continue; } boards(m, a, b, HEAD, ROWS); const top = HEAD * ROW, sill = kind === 'window' ? SILL * ROW : 0; if (sill) boards(m, a, b, 0, SILL);
         for (const s of [a, b]) bar(m, s - 0.05, s + 0.05, sill, top - sill, 0, 0.26, DARK); bar(m, a - 0.1, b + 0.1, top - 0.02, 0.1, 0, 0.28, DARK);
         if (kind === 'window') { bar(m, a - 0.1, b + 0.1, sill - 0.05, 0.08, 0, 0.34, PALE); bar(m, a, b, sill, top - sill, 0, 0.03, 0xfff2c4, { low: 0xffdf9a, speck: 0 }); bar(m, (a + b) / 2 - 0.02, (a + b) / 2 + 0.02, sill, top - sill, 0, 0.09, DARK); bar(m, a, b, (sill + top) / 2, 0.04, 0, 0.09, DARK); const c = w.level === 1 ? RED : TEAL; for (const s of [a, b]) { const k = s === a ? 1 : -1; bar(m, Math.min(s - k * 0.08, s + k * 0.16), Math.max(s - k * 0.08, s + k * 0.16), sill - 0.12, top - sill + 0.12, -out * 0.13, 0.06, c, { speck: 0.05 }); } bar(m, a - 0.18, b + 0.18, top + 0.02, 0.035, -out * 0.14, 0.035, GOLD); if (w.level === 1) { bar(m, a + 0.05, b - 0.05, sill - 0.2, 0.16, out * 0.2, 0.2, WOOD); for (let i = 0; i < (b - a) * 5; i++) { const p = a + 0.12 + i * 0.2; if (p < b - 0.08) { const q = [p, y + sill + 0.02, w.at + out * 0.2]; m.add(ball(0), 0x4f9e3e, { at: X ? q : [q[2], q[1], q[0]], size: 0.09 }); m.add(ball(0), [0xff6a8a, 0xffd35a, 0xffffff, 0xff8a4a][i % 4], { at: X ? [q[0], q[1] + 0.07, q[2] + out * 0.03] : [q[2] + out * 0.03, q[1] + 0.07, q[0]], size: 0.055 }); } } } }
-        else { bar(m, b + 0.06, b + 1.18, 0.02, top - 0.06, out * 0.16, 0.07, X && w.at === 9 ? 0x3f8a7c : 0x3f6a9a, { low: X && w.at === 9 ? 0x2f6c62 : 0x2f5078 }); bar(m, b + 0.18, b + 1.06, 1.15, 0.7, out * 0.2, 0.03, 0xfff2c4, { speck: 0 }); const k = [b + 1.02, y + 1, w.at + out * 0.23]; m.add(ball(1), GOLD, { at: X ? k : [k[2], k[1], k[0]], size: 0.05 }); }
       }
       bar(m, w.from - 0.1, w.to + 0.1, ROW * ROWS, 0.12, out * 0.03, 0.26, w.level ? 0x7d4c28 : 0x6e6866, {}); for (const s of [w.from, w.to]) if (w.level) bar(m, s - 0.11, s + 0.11, 0, ROW * ROWS, out * 0.03, 0.26, 0x7d4c28);
       for (const [l, along, at, x, cy, pw, ph, kind] of PICS) if (l === w.level && along === w.along && at === w.at) { const p = new Mould(3); picture(p, kind, pw, ph, x, 0, along); for (let i = 0; i < p.p.length; i += 3) { const j = X ? 2 : 0; p.p[i + j] = w.at - out * (0.09 + p.p[i + j]); p.p[i + 1] += y + cy; } if (out > 0) for (let i = 0; i < p.p.length; i += 9) for (let k = 0; k < 3; k++) { [p.p[i + k], p.p[i + 3 + k]] = [p.p[i + 3 + k], p.p[i + k]]; [p.c[i + k], p.c[i + 3 + k]] = [p.c[i + 3 + k], p.c[i + k]]; } m.p.push(...p.p); m.c.push(...p.c); m.s.push(...p.s); }
       if (!X && w.at === 0 && w.level) put(m, 0.62, HIGH, 1.2, -0.38, y, HEARTH.z, STONE, { low: STONE2, lump: 0.01 });
     }, L.g);
-    L.walls.push({ low, full, out: w.out });
+    const rec = { low, full, out: w.out }; L.walls.push(rec); for (const d of this.house.doors) if (d.wall === w) this.leaf(d, rec, L.g);
+  }
+  // a door on its hinges, whole for a tall wall and short for one that is cut low
+  leaf(d, wall, parent) {
+    const front = d.z > 0, out = front ? 1 : -1, w = 1.1, h = HEAD * ROW - 0.05, top = front ? 0x3f8a7c : 0x3f6a9a, low = front ? 0x2f6c62 : 0x2f5078, g = new THREE.Group(); g.position.set(d.x + 0.55, 0, d.z + out * 0.09); parent.add(g);
+    const whole = this.make((m) => { put(m, w, h, 0.07, -w / 2, 0.02, 0, top, { low }); for (const s of [-1, 1]) { put(m, w - 0.24, 0.66, 0.03, -w / 2, 1.2, s * 0.035, 0xfff2c4, { speck: 0 }); put(m, 0.05, 0.66, 0.045, -w / 2, 1.2, s * 0.035, low); put(m, w - 0.3, 0.6, 0.03, -w / 2, 0.3, s * 0.035, front ? 0x4f9c8d : 0x4f7cae); m.add(ball(1), GOLD, { at: [-w + 0.12, 1, s * 0.075], size: 0.05 }); } }, g), short = this.make((m) => { put(m, w, 0.42, 0.07, -w / 2, 0.02, 0, top, { low }); }, g);
+    this.hinges.push({ d, g, whole, short, wall, out });
   }
   stairs() {
     const steps = (g, x0, x1, y0, up) => this.make((m) => { for (let i = 0; i < 12; i++) { const z = up ? 8 - (i + 0.5) / 3 : 4 + (11 - i + 0.5) / 3, h = (i + 1) * 0.25; put(m, x1 - x0, h - 0.05, 0.334, (x0 + x1) / 2, y0, z, i % 2 ? 0xb8763c : 0xbf7f42, { low: 0x9a5f34 }); put(m, x1 - x0 + 0.03, 0.055, 0.38, (x0 + x1) / 2, y0 + h - 0.055, z + (up ? 0.02 : 0.02), 0xdba262); put(m, (x1 - x0) * 0.56, 0.018, 0.385, (x0 + x1) / 2, y0 + h, z + 0.02, 0xb8443a); } }, g);
@@ -96,6 +101,7 @@ export class HomeStage {
     const t = (this.t += dt), H = this.house, L = H.level, cx = Math.sin(yaw), cz = Math.cos(yaw), indoors = H.indoors, open = indoors || this.behind(p, cx, cz), [a, b, c] = this.levels, whole = !open;
     this.yard.visible = L > 0; a.g.visible = L === 0 || open; a.things.visible = a.floor.visible = L === 0; b.g.visible = L > 0; c.g.visible = L === 2 || whole; this.roof.visible = whole; b.things.visible = c.things.visible = open;
     this.levels.forEach((S, l) => { for (const w of S.walls) { if (!w.full) { w.low.visible = l === L && open; continue; } const shut = whole || l < L; w.full.visible = shut ? l > 0 : l === L && indoors && w.out[0] * cx + w.out[1] * cz < 0.05; w.low.visible = !w.full.visible && l === L; } });
+    for (const q of this.hinges) { const k = q.d.k, e = k * k * (3 - 2 * k); q.g.rotation.y = q.out * e * 3.0; q.whole.visible = q.wall.full.visible; q.short.visible = q.wall.low.visible; }
     const hides = (q) => { const dx = q.o.position.x - p.x, dz = q.o.position.z - p.z, deep = dx * cx + dz * cz, side = Math.abs(dx * cz - dz * cx); return deep > -0.35 && side < q.r + 0.42 && base(q.l) + q.h - p.y > (deep - q.r) * KEEN; };
     for (const q of [...this.tall, ...this.levels[L].tall]) q.o.material = hides(q) ? this.cut[q.l] : this.mat; const steps = (s, y) => { const on = p.z > 4 && p.z < 8 && p.x > s.x0 - 0.1 && p.x < s.x1 + 0.1; for (let t = 0.1; !on && t < 5; t += 0.1) { const x = p.x + cx * t, z = p.z + cz * t; if (x > s.x0 - 0.35 && x < s.x1 + 0.35 && z > 3.8 && z < 8.2 && y + ((8.2 - z) / 4) * HIGH > p.y + 0.3 + t * KEEN) return true; } return false; };
     this.up.material = L === 1 && steps(UP, 0) ? this.cut[1] : this.mat; this.down.material = L === 0 && steps(DOWN, -HIGH) ? this.cut[0] : this.mat;
