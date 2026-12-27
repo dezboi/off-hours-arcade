@@ -5,7 +5,12 @@
 <title>Hivebreak</title>
 <meta name="claude:search" content="Hivebreak is a single player 3D maze shooter. Guide a lantern robot through a random wrap-around maze, destroy hives and the creatures they spawn, and outshoot rival players, across 234 levels from A1 to Z9. Play with arrow keys and WASD or touch sticks.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#070a14">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -73,5 +78,12 @@
 </section>
 
 <script type="module" src="js/main.js"></script>
+<script>
+  // Offline play: sw.js keeps a copy of the game on the phone.
+  if ('serviceWorker' in navigator) addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+    if (navigator.storage && navigator.storage.persist && matchMedia('(display-mode: standalone)').matches) navigator.storage.persist().catch(() => {});
+  });
+</script>
 </body>
 </html>
