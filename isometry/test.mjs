@@ -1,0 +1,179 @@
+// Checks the generated land, the drawn chunks and the save file. Run: node isometry/test.mjs
+import assert from 'node:assert';
+import { Land, parts, R, C, DEEP, LAND, LAVA } from './js/land.js';
+import { THEMES, themeOf, sortOf, others } from './js/themes.js';
+const KINDSOF = Object.keys(THEMES), FAR = ['desert', 'volcano', 'moon', 'alien'];
+
+let slopes = 0, stairs = 0, water = 0, squares = 0, split = 0, levels = new Set(), ms = 0, worst = 0, joinsBad = 0;
+for (const theme of KINDSOF) for (let seed = 1; seed <= 40; seed++) {
+  const land = new Land(seed * 7919, theme);
+  for (const [a, b] of [[0, 0], [1, 0], [0, 1], [-1, -1]]) {
+    const t = performance.now(), s = land.square(a, b), d = performance.now() - t; ms += d; worst = Math.max(worst, d); squares++;
+    const p = parts(s); if (p.sizes.length !== 1 + s.perches.length) split++;
+    for (let i = 0; i < R * R; i++) { if (s.shape[i] > 4) stairs++; else if (s.shape[i]) slopes++; if (s.kind[i]) water++; levels.add(Math.floor(s.h[i])); }
+  }
+  // neighbouring squares meet somewhere you can walk across
+  const A = land.square(0, 0), B = land.square(1, 0); let meet = 0;
+  for (let z = 0; z < R; z++) { const i = z * R + R - 1, j = z * R; if (A.h[i] === B.h[j] && !A.shape[i] && !B.shape[j] && A.kind[i] < DEEP && B.kind[j] < DEEP) meet++; }
+  if (!meet) joinsBad++;
+}
+console.log({ squares, split, joinsBad, slopes, stairs, water: (water / squares / R / R).toFixed(3), levels: levels.size, msAverage: +(ms / squares).toFixed(1), msWorst: +worst.toFixed(1) });
+assert.equal(split, 0, 'every square is one connected place'); assert.equal(joinsBad, 0, 'squares connect'); assert(slopes && stairs && water);
+
+import { buildChunk } from './js/chunk.js';
+import { KINDS } from './js/kinds.js';
+// The same dice every run, so a failure is a real one and can be repeated.
+let dice = 20261227; Math.random = () => { dice = (dice + 0x6d2b79f5) | 0; let t = Math.imul(dice ^ (dice >>> 15), 1 | dice); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+{
+  for (const [theme, seed] of [...KINDSOF.map((t) => [t, 12345]), ['alien', 12346], ['alien', 12347]]) { const seen = {}, land = new Land(seed, theme); let most = 0, tris = 0, n = 0, t = 0, slow = 0; land.square(0, 0); land.square(0, -1); land.square(-1, 0); land.square(-1, -1); land.square(1, 0); land.square(1, 1); land.square(0, 1); land.square(1, -1); land.square(-1, 1);
+  for (let x = -4; x < 8; x++) for (let z = -4; z < 8; z++) { const a = performance.now(), c = buildChunk(land, x, z), d = performance.now() - a; t += d; slow = Math.max(slow, d); n++; tris += c.idx.length / 3; most = Math.max(most, c.inst.length / 7); for (let i = 0; i < c.inst.length; i += 7) seen[KINDS[c.inst[i]].name] = (seen[KINDS[c.inst[i]].name] || 0) + 1; assert(c.pos.every(Number.isFinite) && c.inst.every(Number.isFinite)); }
+  console.log({ chunkMs: +(t / n).toFixed(1), slowest: +slow.toFixed(1), trianglesPerChunk: Math.round(tris / n), mostThings: most, kindsSeen: Object.keys(seen).length, of: KINDS.length }); console.log(seen); }
+}
+
+// a stand-in for worker.js
+const makeWorker = () => { let land, run; const k = { postMessage(m) { if (m.seed !== undefined) { run = m.run; land = new Land(m.seed, m.theme, m.door); for (const d of m.dug || []) land.dug.add(d); queueMicrotask(() => k.onmessage({ data: { ready: run, start: land.start() } })); return; } if (m.dig) land.dug.add(m.dig); const c = buildChunk(land, m.cx, m.cz); c.run = run; c.redo = !!m.redo; k.onmessage({ data: c }); } }; return k; };
+// Walk a tireless explorer about through the real loading and movement code.
+import { World } from './js/world.js';
+import { Player } from './js/player.js';
+import { floorAt } from './js/land.js';
+import { check, parse, pack, VERSION } from './js/save.js';
+import { Game, blank, MONSTER } from './js/game.js';
+import { FIRE, CHEST, GLINT, PORTAL, BOUNCE, JUMP, spotsIn } from './js/spots.js';
+import { RES, RECIPES, NAMES, STACK, SLOTS, FOOD, ORDERS, TREASURE } from './js/items.js';
+import { House, THINGS, USES, HIGH } from './js/house.js';
+import { STEP } from './js/land.js';
+{
+  let far = 0, stuck = 0, frames = 0, climbs = 0, drops = 0, deepest = 0;
+  for (const [seed, theme] of [[3], [777], [90210], [5, 'mountain'], [777, 'mountain'], [4242, 'mountain'], [5, 'desert'], [777, 'desert'], [5, 'volcano'], [777, 'volcano'], [5, 'moon'], [777, 'moon'], [3, 'alien'], [4, 'alien'], [5, 'alien']]) {
+    const w = new World({ reach: 24, add() {}, drop() {}, clear() {} }, makeWorker);
+    const start = await w.open(seed, [], theme), p = new Player(); p.put(start.x, start.z, start.y); while (w.update(p.x, p.z, true)) ;
+    assert.equal(w.floor(p.x, p.z), start.y, 'starts on the ground');
+    let a = seed, still = 0, n = seed; const rnd = () => (n = (n * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 60 * 240; i++) {
+      if (i % 90 === 0) a += (rnd() - 0.5) * 1.6; const x = p.x, z = p.z, y = p.y, air = p.air; p.move(w, Math.sin(a), Math.cos(a), 1 / 60); w.update(p.x, p.z); frames++;
+      assert([p.x, p.y, p.z].every(Number.isFinite)); assert(!w.shut(p.x, p.z), 'never in deep or unloaded ground'); assert(p.y >= w.floor(p.x, p.z) - 0.55, 'never under the ground');
+      if (p.air && !air) drops++; if (p.y > y + 0.01) climbs++;
+      if (Math.hypot(p.x - x, p.z - z) < 0.004) { if (++still > 25) { a += 1.9 + rnd(); still = 0; if (++deepest > 14) { stuck++; deepest = 0; } } } else { still = 0; if (Math.hypot(p.x - x, p.z - z) > 0.03) deepest = 0; }
+    }
+    far = Math.max(far, Math.hypot(p.x - start.x, p.z - start.z)); assert(w.map.size < 80, 'old land is let go');
+    const s = pack({ seed, turn: -3, seconds: 12.4, p, life: blank() }), back = parse(JSON.stringify(s)); assert.deepEqual(back, s); assert.equal(back.turn, 1);
+  }
+  console.log({ frames, furthest: Math.round(far), climbingFrames: climbs, drops, stuck }); assert.equal(stuck, 0);
+  for (const bad of ['', '{}', '[]', 'null', '{"game":"isometry"}', '{"game":"isometry","version":1,"seed":5,"player":{"x":"1","y":0,"z":0,"face":0}}']) assert.equal(parse(bad), null);
+}
+
+// Dig, fight, gather, make things, fall and come back, with the real rules.
+const makeWorld = () => new World({ reach: 24, add() {}, drop() {}, clear() {} }, makeWorker);
+const all = (w, p) => { while (w.update(p.x, p.z, true)); };
+const begin = async (seed, life = blank(), at, theme = 'plain', back = null, door = false) => { const w = makeWorld(seed), p = new Player(), said = {}, g = new Game(w, p, (n) => (said[n] = (said[n] || 0) + 1)); g.begin(life, null, { seed, theme, back }); const start = await w.open(seed, life.dug, theme, door); life.safe ??= { ...start }; const a = at || start; p.put(a.x, a.z, a.y); all(w, p); return { w, p, g, said, start }; };
+const go = (o, secs, dx = 0, dz = 0) => { for (let i = 0; i < secs * 60; i++) { o.g.update(1 / 60, dx, dz); o.w.update(o.p.x, o.p.z); } };
+{
+  const o = await begin(12345), { w, p, g, said } = o; let dug = 0; go(o, 1);
+  assert([...g.spots.values()].some((s) => s.type === FIRE && s.on), 'the first campfire is beside you and lights'); assert(g.s.safeId && said.safe === 1);
+  // digging lowers the ground, once
+  for (let k = 0; k < 400 && dug < 60; k++) { const a = k * 2.4; p.face = a; const at = g.target(); if (at) { const h = w.floor(at.x + 0.5, at.z + 0.5); g.dig(); go(o, 1.4); assert(Math.abs(w.floor(at.x + 0.5, at.z + 0.5) - (h - 0.28)) < 1e-6, 'a dug tile is lower'); assert.equal(w.soil(at.x + 0.5, at.z + 0.5), 2); dug++; } g.safeT = 9; go(o, 0.4, Math.sin(a * 0.31), Math.cos(a * 0.31)); }
+  assert(dug > 30, 'found places to dig: ' + dug); assert(Object.keys(g.s.items).length > 1, 'digging finds things');
+  // the same ground is still dug after saving and loading
+  g.s.time = Math.round(g.s.time);
+  const s = parse(JSON.stringify(pack({ seed: 12345, turn: 0, seconds: 1, p, life: g.s }))); assert.deepEqual(s.life, JSON.parse(JSON.stringify({ ...g.s, safe: { x: g.s.safe.x, y: g.s.safe.y, z: g.s.safe.z } }))); const b = await begin(12345, s.life, p); for (const d of s.life.dug.slice(-5)) { const [x, z] = d.split(',').map(Number); if (b.w.tile(x, z)) assert.equal(b.w.tile(x, z).h, w.tile(x, z).h); }
+  console.log({ dug, items: g.s.items, treasure: g.s.treasure });
+}
+{ // everything can be made, from exactly what it asks for
+  const { g } = await begin(7); for (const r of RECIPES) { assert(NAMES[r.make]); for (const k in r.need) assert(RES[k], k); assert(!g.can(r)); for (const [k, n] of Object.entries(g.cost(r))) g.give(k, n); assert(g.can(r), r.make); assert(g.make(r.make)); assert.equal(g.can(r), false); }
+  assert.equal(g.s.most, 6); assert.equal(g.s.weapon, 'plasmasword'); assert.equal(g.s.digger, 'stardrill'); assert.deepEqual(g.s.items, { tonic: 1 });
+  g.s.hp = 1; assert(g.drink()); assert.equal(g.s.hp, 4); let left = 0; for (const k in RES) left += g.give(k, STACK * SLOTS); assert(left > 0); assert.equal(g.slots(), SLOTS, 'the pack fills up and stops');
+}
+{ // each kind of monster can hurt you and can be beaten with the first sword
+  const tally = {}; for (const name of Object.keys(MONSTER)) { let won = 0, hits = 0, time = 0; for (let k = 0; k < 6; k++) {
+    const o = await begin(100 + k), { p, g } = o; for (const f of g.spots.values()) g.spots.delete(f.id); g.next = 1e9; let at = null; for (let t = 0; t < 40 && !at; t++) at = g.place(3, 5, '', false); assert(at); const b = g.add(name, ...at, true); b.angry = true; for (let i = 0; i < 24 && !o.said.ouch; i++) go(o, 0.5); hits += o.said.ouch ? 1 : 0;
+    g.s.hp = 50; g.down = 0; for (let i = 0; i < 60 * 40 && g.beasts.includes(b); i++) { const d = Math.hypot(b.x - p.x, b.z - p.z); const far = d > 1.2 || Math.abs(b.y - p.y) > 1; if (d < 1.7) g.attack(); g.update(1 / 60, far ? (b.x - p.x) / d : 0, far ? (b.z - p.z) / d : 0); time += 1 / 60; } won += b.dead ? 1 : 0; }
+    tally[name] = { hurtYou: hits + '/6', beaten: won + '/6', seconds: +(time / 6).toFixed(1) }; assert(hits >= 4, name + ' can hurt you'); assert(won >= 5, name + ' can be beaten'); } console.log(tally);
+}
+{ // falling: resources stay behind, everything else comes back with you, and the bag can be fetched
+  const o = await begin(12345), { p, g, w, said } = o; go(o, 1); g.give('root', 7); g.give('amber', 2); g.give('tonic'); g.give('spear'); g.give('crown'); const home = { ...g.s.safe }; let a = 0.7; for (let i = 0; i < 60 * 6; i++) { const x = p.x, z = p.z; g.safeT = 1; g.update(1 / 60, Math.sin(a), Math.cos(a)); w.update(p.x, p.z); if (Math.hypot(p.x - x, p.z - z) < 0.004) a += 1.1; }
+  const have = { ...g.s.items }; delete have.tonic; const spot = { x: p.x, z: p.z }; g.safeT = 0; g.power = {}; g.s.hp = 0.25; assert(g.hurt(1, p.x + 1, p.z)); assert.equal(said.fall, 1); assert.deepEqual(g.s.bags[0].items, have); assert.deepEqual(Object.keys(g.s.items), ['tonic']); go(o, 2.3); assert.equal(said.wake, 1); assert(Math.hypot(p.x - home.x, p.z - home.z) < 0.6); assert.equal(g.s.hp, g.s.most); assert(g.has('spear') && g.s.treasure.crown);
+  const s = parse(JSON.stringify(pack({ seed: 1, turn: 0, seconds: 1, p, life: g.s }))); assert.deepEqual(s.life.bags, g.s.bags); p.put(spot.x, spot.z, g.s.bags[0].y); all(w, p); p.y = w.floor(p.x, p.z); go(o, 0.2); assert.equal(g.s.bags.length, 0); assert.equal(g.s.items.root, have.root); 
+}
+{ // chests and glints: every one near the start can be reached and opened, once
+  const o = await begin(4242), { p, g, w } = o; let chests = 0, glints = 0; for (const [rx, rz] of [[0, 0], [1, 0], [0, 1]]) for (let cx = rx * 64 + 8; cx < rx * 64 + 64; cx += 24) for (let cz = rz * 64 + 8; cz < rz * 64 + 64; cz += 24) { p.put(cx, cz, 0); all(w, p); for (const q of [...g.spots.values()]) { if ((q.type !== CHEST && q.type !== GLINT) || Math.floor(q.x / 64) !== rx || Math.floor(q.z / 64) !== rz || (q.type === CHEST && q.on)) continue; g.beasts = []; p.put(q.x + 0.75, q.z, w.floor(q.x + 0.75, q.z), -Math.PI / 2); if (q.type === GLINT) { for (let k = 0; k < 6 && g.spots.has(q.id); k++) { g.safeT = 9; p.x = q.x + 0.75; p.z = q.z; p.face = -Math.PI / 2; g.dig(); go(o, 1.5); } if (!g.spots.has(q.id)) glints++; } else { go(o, 1); assert(q.on, 'chest opens'); chests++; } } }
+  console.log({ chests, glints, treasure: g.s.treasure, gear: g.s.gear }); assert.equal(chests, 9); assert(glints >= 25);
+}
+{ // a long wander: monsters and creatures come and go, nothing ends up under the ground or stuck in a wall of numbers
+  const o = await begin(777), { p, g, w, said } = o; let a = 1, most = 0, ms = 0, worst = 0; const names = new Set(); for (let i = 0; i < 60 * 300; i++) { if (i % 80 === 0) a += Math.random() - 0.5; const x = p.x, z = p.z, t = performance.now(); if (g.nearest(1.6)) g.attack(); g.update(1 / 60, Math.sin(a), Math.cos(a)); const d = performance.now() - t; ms += d; worst = Math.max(worst, d); w.update(p.x, p.z); if (Math.hypot(p.x - x, p.z - z) < 0.004) a += 1.3; if (said.wake > (g.woke || 0)) { g.woke = said.wake; all(w, p); } most = Math.max(most, g.beasts.length); for (const b of g.beasts) { names.add(b.name); assert([b.x, b.y, b.z, b.up].every(Number.isFinite)); const h = w.floor(b.x, b.z); if (h !== null && b.age > 1 && !b.kind.fly && !b.kind.air) assert(b.y > h - 1.3, b.name + ' under ground'); } }
+  console.log({ said, most, kinds: names.size, msPerFrame: +(ms / 18000).toFixed(3), worst: +worst.toFixed(1), hp: g.s.hp }); assert(names.size >= 10);
+}
+{ // a save from step 1 still opens
+  const s = check({ game: 'isometry', version: 1, saved: 1, seed: 5, world: 'plain', turn: 1, walked: 9, seconds: 9, player: { x: 1, y: 0, z: 1, face: 0 } }); assert.deepEqual(s.life, blank()); assert.equal(s.back, null); assert.equal(VERSION, 4); assert.equal(s.home, null);
+  const junk = check({ game: 'isometry', version: 2, seed: 5, player: { x: 1, y: 0, z: 1, face: 0 }, life: { hp: 'x', most: 1e9, items: { root: -4, gel: 1.5, nope: 3, clay: 1e12 }, gear: ['nope', 'spear', '__proto__'], weapon: 'nope', dug: [5, 'a', '1,2'], bags: [{ x: 1 }], safe: 4 } }).life; assert.deepEqual(junk.items, { clay: STACK * SLOTS }); assert.deepEqual(junk.gear, ['sword', 'shovel', 'spear']); assert.equal(junk.most, 10); assert.deepEqual(junk.dug, ['1,2']); assert.equal(junk.weapon, 'sword'); assert.equal(junk.bags.length, 0);
+}
+{ // the mountains: springy caps land you by their chest, rings lead to each other, portals are where they should be
+  for (const theme of ['mountain', ...FAR]) { let caps = 0, rings = 0, highest = 0, first = 0; for (const seed of [11, 12, 13]) {
+    const o = await begin(seed, blank(), null, theme), { p, g, w, said } = o, land = new Land(seed, theme); g.next = 1e9;
+    for (const [rx, rz] of [[0, 0], [1, 0], [0, 1], [-1, 0], [0, -1]]) for (const [i, type] of spotsIn(land, rx, rz)) {
+      const x = rx * R + (i % R), z = rz * R + Math.floor(i / R); if (type === PORTAL && (rx || rz)) first++; if (type !== BOUNCE && type !== JUMP) continue;
+      p.put(x + 0.5, z + 0.5, 0); all(w, p); const pad = g.spots.get(x + ',' + z), side = Math.abs(pad.to.x - x - 0.5) > Math.abs(pad.to.z - z - 0.5) ? [0, 1] : [1, 0]; p.put(x + 0.5 + side[0] * 0.95, z + 0.5 + side[1] * 0.95, 0); p.y = w.floor(p.x, p.z); g.hold = null; g.beasts = []; const s = g.spots.get(x + ',' + z), low = p.y; assert(s, 'the spot is there'); const said0 = said.jumped || 0;
+      p.x = x + 0.5 + side[0] * 0.4; p.z = z + 0.5 + side[1] * 0.4; go(o, 1.5); assert(Math.hypot(p.x - s.to.x, p.z - s.to.z) < 0.7 && Math.abs(p.y - s.to.y) < 0.35, `${type === BOUNCE ? 'cap' : 'ring'} puts you down where it should: ${[p.x, p.y, p.z]} for ${JSON.stringify(s.to)}`);
+      if (type === BOUNCE) { assert(p.y - low >= 2.9); caps++; const chest = [...g.spots.values()].find((c) => c.type === CHEST && Math.hypot(c.x - p.x, c.z - p.z) < 1.6); assert(chest, 'a chest on the crag'); go(o, 2, Math.sin(1), Math.cos(1)); }
+      else { rings++; assert.equal((said.jumped || 0) - said0, 1, 'and not straight back again'); highest = Math.max(highest, Math.abs(s.to.y - low)); }
+    }
+  }
+  console.log({ theme, caps, rings, highestJump: highest, portals: first }); assert(caps >= 6 && rings >= 6, theme); assert(first >= 2); }
+}
+{ // where portals lead: only new worlds at first; the linked one leads back once another world is kept
+  const life = blank(), o = await begin(9, life); for (const s of o.g.spots.values()) if (s.type === PORTAL) assert.equal(s.leads, 'new'); life.link = '5,5'; o.g.back = { seed: 4, world: 'mountain' }; assert.equal(o.g.leads('5,5', 5, 5), 'back'); let back = 0; for (let i = 0; i < 400; i++) back += o.g.leads(i + ',0', i, 0) === 'back'; assert(back > 60 && back < 140);
+  let near = 0; for (let seed = 1; seed <= 40; seed++) { const l = new Land(seed), one = [[1, 0], [0, 1], [-1, 0], [0, -1]].some(([a, b]) => [...spotsIn(l, a, b).values()].includes(PORTAL)); near += one; } assert.equal(near, 40, 'every first world has a portal close by'); const l = new Land(5, 'mountain', true); assert([...spotsIn(l, 0, 0).values()].includes(PORTAL), 'the way back stands at the start');
+}
+{ // both worlds are saved, and a damaged one is dropped without losing the rest
+  const life = { ...blank(), been: ['plain', 'mountain'], dug: ['1,2'], link: '3,4' }, p = { x: 1, y: 0, z: 2, face: 0, walked: 5 }, back = { seed: 8, world: 'plain', door: false, player: { x: 3, y: 1, z: 4, face: 1 }, place: { dug: ['9,9'], opened: [], fires: ['7,7'], safe: { x: 1, y: 0, z: 1 }, safeId: '7,7', bags: [{ x: 1, y: 0, z: 2, items: { root: 3 } }], link: '6,6', picked: { '8,8': 40 } } }, s = pack({ seed: 2, theme: 'mountain', door: true, turn: 0, seconds: 1, p, life, back }), r = parse(JSON.stringify(s)); assert.deepEqual(r, JSON.parse(JSON.stringify(s)));
+  for (const bad of [{ ...back, world: 'nope' }, { ...back, world: '__proto__' }, { ...back, seed: 'x' }, { ...back, player: null }, 5, []]) { const q = parse(JSON.stringify({ ...s, back: bad })); assert.equal(q.back, null); assert.deepEqual(q.life.dug, ['1,2']); } assert.equal(parse(JSON.stringify({ ...s, world: 'moonbase' })), null);
+  const v2 = check({ game: 'isometry', version: 2, saved: 1, seed: 5, world: 'plain', turn: 1, walked: 9, seconds: 9, player: { x: 1, y: 0, z: 1, face: 0 }, life: { hp: 3, most: 6, items: { root: 4 }, dug: ['1,1'], fires: ['2,2'], safe: { x: 1, y: 0, z: 1 }, safeId: '2,2', gear: ['spear'] } }); assert.equal(v2.life.items.root, 4); assert.deepEqual(v2.life.dug, ['1,1']); assert.equal(v2.life.safeId, '2,2'); assert(v2.life.gear.includes('spear')); assert.equal(v2.back, null); assert.equal(v2.door, false);
+}
+{ // a cold blade slows, armour softens, a cloak lets you step off anything
+  const o = await begin(100, blank(), null, 'mountain'), { p, g } = o; g.give('armour'); g.s.hp = 5; g.hurt(1.5, p.x + 1, p.z); assert.equal(g.s.hp, 4.5); g.give('cloak'); go(o, 0.1); assert(p.floats);
+  const names = new Set(); let a = 1; for (let i = 0; i < 60 * 150; i++) { if (i % 80 === 0) a += Math.random() - 0.5; const x = p.x, z = p.z; g.s.hp = 5; if (g.nearest(1.6)) g.attack(); g.update(1 / 60, Math.sin(a), Math.cos(a)); o.w.update(p.x, p.z); if (Math.hypot(p.x - x, p.z - z) < 0.004) a += 1.3; for (const b of g.beasts) names.add(b.name); for (const q of g.shots) assert([q.x, q.y, q.z].every(Number.isFinite)); } console.log('mountain life', [...names].join(' ')); assert(names.size >= 8 && !names.has('slime') && !names.has('rabbit'));
+}
+{ // jumping: over bushes and onto ledges one step high, but not two, nor over trees or deep water
+  const o = await begin(4242), { p, w, g } = o; g.next = 1e9; let one = 0, two = 0, bush = 0, tree = 0, walked = 0; const hopTo = (x, z, dx, dz) => { g.beasts = []; g.s.hp = 5; p.put(x, z, w.floor(x, z)); g.hold = null; go(o, 0.05); go(o, 0.12, dx, dz); g.jump(); let best = p.y; for (let i = 0; i < 45; i++) { go(o, 1 / 60, dx, dz); if (!p.air) best = Math.max(best, p.y); } return best; };
+  for (const [ax, az] of [[8, 8], [40, 8], [8, 40], [40, 40], [-24, 8], [8, -24], [72, 8], [8, 72], [-24, -24], [100, 40]]) { p.put(ax, az, 0); all(w, p); for (let x = ax - 14; x < ax + 14; x++) for (let z = az - 14; z < az + 14; z++) for (const [dx, dz] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) {
+    if (one > 60 && two > 60) break; const a = w.tile(x, z), b = w.tile(x + dx, z + dz), c = w.tile(x - dx, z - dz); if (!a || !b || !c || a.shape || b.shape || c.shape || a.kind || b.kind || c.h !== a.h || w.shut(x + 0.5, z + 0.5)) continue; const up = b.h - a.h; if (up < 1 || up > 4) continue; const near = [...w.map.values()].some((q) => { for (let i = 0; i < q.solid.length; i += 4) if (Math.hypot(q.solid[i] - x - 0.5 - dx * 0.5, q.solid[i + 1] - z - 0.5 - dz * 0.5) < 1.6 + q.solid[i + 2]) return true; return false; }); if (near) continue;
+    const y = w.floor(x + 0.5, z + 0.5), t = w.floor(x + 0.5 + dx, z + 0.5 + dz) - y; const best = hopTo(x + 0.5 - dx * 0.35, z + 0.5 - dz * 0.35, dx, dz), got = best - y > t - 0.3; if (t < 1.05 && t > STEP + 0.05) { one++; assert(got, `up a ledge of ${t} at ${x},${z}: ${p.y - y}`); } else if (t > 1.05) { two++; assert(!got, `not up a ledge of ${t}`); }
+  } }
+  for (const [cx, cz] of [[0, 0], [40, 0], [0, 40], [-40, 0], [0, -40]]) { p.put(cx, cz, 0); all(w, p); for (const c of [...w.map.values()]) for (let i = 0; i < c.solid.length; i += 4) { const [x, z, r, top] = c.solid.slice(i, i + 4), y = w.floor(x, z); if (bush > 40 && tree > 40) break; if (y === null || r > 0.5) continue; let flat = true; for (let d = -2; d <= 2; d += 0.25) for (const e of [-0.35, 0, 0.35]) { if (w.shut(x + d, z + e) || Math.abs((w.floor(x + d, z + e) ?? 99) - y) > 0.01 || w.tile(x + d, z + e).kind) flat = false; } if (!flat) continue; let alone = true; for (const q of w.map.values()) for (let j = 0; j < q.solid.length; j += 4) if (q !== c || j !== i) if (Math.abs(q.solid[j + 1] - z) < 0.4 + q.solid[j + 2] && Math.abs(q.solid[j] - x) < 2.4) alone = false; if (!alone) continue;
+    g.beasts = []; p.put(x - 1.25, z, y); go(o, 0.05); go(o, 0.1, 1, 0); g.jump(); go(o, 0.6, 1, 0); const over = p.x > x; if (top < 99) { bush++; assert(over, `over a low thing ${top - y} high, ${r} wide: ${p.x - x}`); } else { tree++; assert(!over || Math.abs(p.z - z) > 0.3, 'not through a tree'); } } }
+  console.log({ ledgesOneStep: one, ledgesHigher: two, jumpedOver: bush, treesStillSolid: tree }); assert(one > 20 && two > 20 && bush > 15 && tree > 15);
+}
+{ // fruit: picked once, bare for a while, then back; it goes in the pack and gives hearts
+  const got = {}; for (const theme of KINDSOF) { const o = await begin(31, blank(), null, theme), { p, g, w, said } = o; g.next = 1e9; let n = 0; for (let k = 0; k < 49 && n < 40; k++) { p.put((k % 7) * 24 - 70, Math.floor(k / 7) * 24 - 60, 0); all(w, p); for (const c of [...w.map.values()]) for (const f of c.fruit) { if (f.bare || (got[f.gives] || 0) >= 6) continue; let a = null; for (let i = 0; i < 12 && !a; i++) { const x = f.x + Math.sin(i / 2) * (f.r + 0.5), z = f.z + Math.cos(i / 2) * (f.r + 0.5); if (!w.shut(x, z) && Math.abs(w.floor(x, z) - f.y) < 0.4) a = [x, z]; } if (!a) continue; g.beasts = []; p.put(a[0], a[1], w.floor(...a)); go(o, 0.05); if (!g.ripe) continue; const q = g.ripe, was = g.s.items[q.gives] || 0; g.pick(); assert(q.bare && q.id in g.s.picked); go(o, 2.5); g.gather(); assert((g.s.items[q.gives] || 0) >= was + 2, 'fruit ends up in the pack'); assert.notEqual(g.ripe, q); got[q.gives] = (got[q.gives] || 0) + 1; n++; } } assert(n >= 5, 'fruit in ' + theme); const id = Object.keys(g.s.picked)[0]; g.s.time += 599; g.regrow(); g.s.time += 20; g.regrow(); assert(!(id in g.s.picked), 'grows back'); const food = Object.keys(g.s.items).find((i) => FOOD[i]); g.s.hp = 5; assert(!g.eat(food)); g.s.hp = 2; assert(g.eat(food)); assert.equal(g.s.hp, 2 + FOOD[food].heals); }
+  console.log('picked', got); assert(['apple', 'berries', 'rowanberries', 'juniperberries', 'dates', 'pears', 'firepeppers', 'moonmelon', 'bubblefruit'].every((f) => got[f]));
+}
+{ // home: every room can be walked to, every station reached, and nobody gets through a wall
+  const h = new House(), p = new Player(), S = 0.25, key = (l, x, z) => l + ':' + x + ':' + z, seen = new Set([key(1, 8.5, 6.5)]), todo = [[1, 8.5, 6.5]], near = new Set(), rooms = { living: [1, 1.8, 7.4, 3.8, 9], kitchen: [1, 0, 7.4, 0, 3.4], hall: [1, 7.6, 12, 0, 4], frontGarden: [1, 3, 8, 10, 15], backGarden: [1, 8, 11, -4, -1], bedroom: [2, 2.6, 7.2, 4.4, 9], bathroom: [2, 0, 7.2, 1.2, 3.4], landing: [2, 7.6, 12, 0, 4], workroom: [0, 0, 7.2, 1.2, 4.2], storeroom: [0, 1, 7.2, 4.6, 9], cellar: [0, 7.6, 12, 0, 4] }, found = {};
+  while (todo.length) { const [l, x, z] = todo.pop(); for (const [k, [a, x0, x1, z0, z1]] of Object.entries(rooms)) if (a === l && x > x0 && x < x1 && z > z0 && z < z1) found[k] = (found[k] || 0) + 1; for (const [a, c] of [[S, 0], [-S, 0], [0, S], [0, -S]]) { h.level = l; p.put(x, z, 0, 0); h.settle(p); p.y = h.floor(x, z); const u = h.near(p, true); if (u) near.add(u.id); for (let i = 0; i < 16; i++) { p.move(h, Math.sign(x + a - p.x) * Math.min(1, Math.abs(x + a - p.x) * 9), Math.sign(z + c - p.z) * Math.min(1, Math.abs(z + c - p.z) * 9), 1 / 60); h.settle(p); } if (Math.hypot(p.x - x - a, p.z - z - c) > 0.09) continue; assert(Math.abs(p.y - h.floor(p.x, p.z)) < 0.2, `on the floor at ${h.level} ${p.x} ${p.z}: ${p.y}`); const k = key(h.level, x + a, z + c); if (!seen.has(k)) { seen.add(k); todo.push([h.level, x + a, z + c]); } } }
+  console.log(found, [...near].join(' ')); assert.deepEqual(Object.keys(found).sort(), Object.keys(rooms).sort()); assert.deepEqual([...near].sort(), USES.map((u) => u.id).sort());
+  for (const [x, from, way] of [[5, 6.4, 1], [5, 12.2, -1], [10, 3, -1], [10, -3.4, 1]]) { h.shutDoors(); h.level = 1; p.put(x, from, 0); const d = h.doors.find((q) => q.x === x); let moves = 0, least = 1; for (let i = 0; i < 75; i++) { p.move(h, 0, way, 1 / 60); h.settle(p); moves += h.swing(p, 1 / 60).length; if (Math.abs(p.z - d.z) < 0.3) least = Math.min(least, d.k); } assert.equal(least, 1, `the door is open before you reach it: ${least}`); assert.equal(moves, 2, 'opens once and shuts once'); for (let i = 0; i < 40; i++) h.swing(p, 1 / 60); assert(h.doors.every((q) => q.k === 0), 'shut again'); }
+  h.level = 1; p.put(8.5, 6.5, 0); let a = 1, seed = 1; const lev = new Set(); for (let i = 0; i < 60 * 240; i++) { if (i % 50 === 0) a += ((seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5) * 3; if (i % 97 === 0) p.hop(); const l = h.level, ox = p.x, oz = p.z; p.move(h, Math.sin(a), Math.cos(a), 1 / 60); h.settle(p); lev.add(h.level); assert(p.y > (h.level - 1) * HIGH - 3.05 && p.y < h.level * HIGH + 1.4, 'stays on a floor'); assert(h.level === 1 || (p.x > 0 && p.x < 12 && p.z > 0 && p.z < 9), 'inside'); if (l !== h.level) assert(Math.hypot(p.x - ox, p.z - oz) < 0.3); } console.log('wandered on floors', [...lev].sort().join(' '));
+}
+{ // the remote, the chest, the bench, the mailbox and the parcel
+  const o = await begin(4242), { p, g, said } = o, house = new House(); g.remote(); assert.equal(g.act.kind, 'remote'); g.s.hp = 5; g.hurt(0.5, p.x + 1, p.z); assert.equal(g.act, null, 'being hit stops it'); go(o, 1.5); g.remote(); go(o, 0.8); assert.equal(said.remote, 1);
+  g.house = house; house.level = 1; p.put(1.6, 6.3, 0); g.s.hp = 2; const home = (t, x = 0, z = 0) => { for (let i = 0; i < t * 60; i++) g.indoors(1 / 60, x, z); }; home(5); assert.equal(g.s.hp, 5, 'the hearth warms you'); g.remote(); home(0.8); assert.equal(said.remote, 2);
+  g.give('copper', 10); g.give('clay', 3); g.give('root', 1); g.stash('copper', 9); assert.equal(g.s.items.copper, 1); assert.equal(g.s.home.store.copper, 9); g.stash('clay'); g.stash('root'); const cs = RECIPES.find((r) => r.make === 'coppersword'); g.s.home.store.clay = 4; g.s.home.store.root = 2; assert(!g.can(cs), 'out in the world only the pack counts'); g.bench = true; assert(g.can(cs)); assert(g.make('coppersword')); assert.equal(g.s.items.copper, undefined); assert.equal(g.s.home.store.copper, 4); assert(!g.s.home.store.clay); g.bench = false; assert(g.fetch('copper')); assert.equal(g.s.items.copper, 4); assert(!('copper' in g.s.home.store));
+  g.give('crown'); assert(!g.order(ORDERS[0]) || g.s.treasure.coin >= 0); const c0 = g.s.treasure.coin || 0; g.trade('crown'); assert.equal(g.s.treasure.coin, c0 + 20); assert(!g.s.treasure.crown && g.s.known.includes('crown')); const pie = ORDERS.find((q) => q.id === 'pie'); assert(g.order(pie)); assert.equal(g.s.treasure.coin, c0 + 15); assert.deepEqual(g.s.home.parcel, {}); g.deliver(); assert.equal(g.s.home.parcel.pie, 1); assert.deepEqual(g.s.home.orders, {}); assert.deepEqual(g.unwrap(), { pie: 1 }); assert.equal(g.s.items.pie, 1); assert.deepEqual(g.s.home.parcel, {});
+  for (const q of ORDERS) assert(NAMES[q.id] && q.cost > 0); for (const t of Object.values(TREASURE)) assert(t.worth > 0);
+  g.stash('pie'); g.order(ORDERS[0]); const out = { x: 3, y: 1, z: 4, face: 0 }, s = JSON.parse(JSON.stringify(pack({ seed: 1, theme: 'plain', turn: 0, seconds: 1, p, life: g.s, back: null, out, house }))), r = check(s); assert.deepEqual(r.player, out); assert.equal(r.home.level, 1); assert.deepEqual(r.life.home, g.s.home); assert.deepEqual(r.life.known, g.s.known); assert.equal(check({ ...s, home: { x: 1, z: 1, level: 7, face: 0 } }).home, null); const v3 = check({ ...s, version: 3, home: undefined, life: { ...s.life, home: undefined, picked: undefined, known: undefined } }); assert.deepEqual(v3.life.home, { store: {}, orders: {}, parcel: {} }); assert(v3.life.known.includes('coin')); assert.deepEqual(v3.life.picked, {});
+}
+{ // life in the newer worlds: only what belongs there, for every sort of alien world
+  for (const [theme, seed] of [['desert', 100], ['volcano', 100], ['moon', 100], ['alien', 99], ['alien', 100], ['alien', 101]]) { const o = await begin(seed, blank(), null, theme), { p, g, w, said } = o, T = themeOf(theme, seed); const names = new Set(); let a = 1, burnt = 0; for (let i = 0; i < 60 * 150; i++) { if (i % 80 === 0) a += Math.random() - 0.5; const x = p.x, z = p.z; g.s.hp = 5; g.s.time += 0; if (g.nearest(1.6)) g.attack(); g.update(1 / 60, Math.sin(a), Math.cos(a)); w.update(p.x, p.z); assert(!w.shut(p.x, p.z)); if (Math.hypot(p.x - x, p.z - z) < 0.004) a += 1.3; for (const b of g.beasts) { names.add(b.name); assert([b.x, b.y, b.z].every(Number.isFinite)); } } for (const n of names) assert(n in T.monsters || n in T.creatures, `${n} in ${theme}`); console.log(theme, sortOf(theme, seed), [...names].join(' '), said); assert(names.size >= 6, theme); }
+  assert.equal(new Set([1, 2, 3, 4, 5, 6, 7, 8].map((q) => themeOf('alien', q).title)).size, 3); for (const t of KINDSOF) for (const seed of [1, 2, 3]) { const T = themeOf(t, seed); assert(T.sky && T.light && T.title && T.mine, t); }
+}
+{ // new portals go somewhere not seen yet, while there is such a place
+  for (const t of KINDSOF) { assert(!others(t).includes(t)); const been = KINDSOF.filter((k) => k !== 'moon'); if (t !== 'moon') assert.equal(others(t, been)[0], 'moon'); assert.equal(new Set(others(t, KINDSOF)).size, KINDSOF.length - 1); }
+}
+{ // lava: nobody walks into it, it burns at the edge, the ward stops that, and bridges cross it
+  let bridged = 0, burnt = 0, safe = 0; for (const seed of [5, 6]) { const o = await begin(seed, blank(), null, 'volcano'), { p, g, w, said } = o, land = new Land(seed, 'volcano'); g.next = 1e9; for (const [rx, rz] of [[0, 0], [1, 0], [0, 1]]) { const s = land.square(rx, rz); for (let i = 0; i < R * R; i++) { const X = rx * R + (i % R), Z = rz * R + Math.floor(i / R); if (s.under[i] > -50 && !s.shape[i] && bridged < 60) { p.put(X + 0.5, Z + 0.5, 0); all(w, p); g.beasts = []; assert(!w.shut(X + 0.5, Z + 0.5), 'a bridge can be walked on'); g.hold = null; g.s.hp = 5; const was = said.singe || 0; go(o, 0.3); assert.equal(said.singe || 0, was, 'and does not burn'); bridged++; } } let n = 0; for (let i = 0; i < R * R && n < 12; i++) { if (s.kind[i] !== LAVA || i % R < 2 || s.kind[i - 1] >= DEEP || s.shape[i - 1]) continue; const X = rx * R + (i % R), Z = rz * R + Math.floor(i / R); p.put(X - 0.5, Z + 0.5, 0); all(w, p); if (w.shut(X - 0.5, Z + 0.5)) continue; assert(w.shut(X + 0.5, Z + 0.5), 'lava is shut'); n++; g.beasts = []; g.hold = null; g.s.hp = 5; g.safeT = 0; g.s.gear = g.s.gear.filter((q) => q !== 'ward'); go(o, 0.8, 1, 0); if (g.s.hp < 5) { burnt++; assert(g.s.hp >= 4, 'a little at a time'); g.beasts = []; p.put(X - 0.5, Z + 0.5, w.floor(X - 0.5, Z + 0.5)); g.s.hp = 5; g.safeT = 0; g.hold = null; g.give('ward'); go(o, 0.8, 1, 0); assert.equal(g.s.hp, 5, 'the ward keeps you cool'); safe++; } } } }
+  console.log({ bridged, burnt, safe }); assert(bridged >= 30 && burnt >= 15 && safe === burnt);
+}
+{ // the moon boots reach two steps, and the belt takes a blow now and then
+  const o = await begin(4242), { p, w, g } = o; g.next = 1e9; let top = [0, 0]; for (const k of [0, 1]) { if (k) g.give('moonboots'); p.put(o.start.x, o.start.z, o.start.y); go(o, 0.3); const y = p.y; g.jump(); for (let i = 0; i < 70; i++) { go(o, 1 / 60); top[k] = Math.max(top[k], p.y - y); } } console.log('jump heights', top.map((q) => +q.toFixed(2))); assert(top[0] < 1.6 && top[1] > 2);
+  g.beasts = []; g.give('belt'); g.s.hp = 5; g.safeT = 0; go(o, 0.1); g.hurt(1, p.x + 1, p.z); assert.equal(g.s.hp, 5, 'the belt takes it'); g.safeT = 0; g.hurt(1, p.x + 1, p.z); assert(g.s.hp < 5, 'but not the next one');
+}
+console.log('All good');

@@ -14,11 +14,12 @@ One-thumb arcade games for phones held upright, made alongside Interrobang. This
 | **HIVEBREAK** | `hivebreak/` | not there (off-hour-studios.com only) | A 3D maze shooter: break the hives in a wrap-around maze while the swarm and rival players hunt you. Uses three.js. |
 | **POP PALOOZA** | `pop-palooza/` | not there (off-hour-studios.com only) | A 3D platform game: suck up monsters with a vacuum and throw them as bouncing balls, through ten places from Moscow to the Moon. Uses three.js. |
 | **Morgan and Charlie's Walk** (M&CW) | `mcw/` | not there (off-hour-studios.com only) | A 3D bubble platform game: trap the Cave's creatures in bubbles and pop them, through 100 levels, to rescue Charlie. Uses three.js. |
+| **Nowhere & Back Again** (tentative title) | `isometry/` | not there (off-hour-studios.com only) | Being made, not on the landing page yet. An isometric exploration game: walk freshly generated plains and mountains, dig, fight monsters, find treasure, make better gear, cross between worlds by portal and go home to a house in its own bubble universe. Uses three.js. |
 
 Each game's own README has its controls and details.
 
 ## Playing locally
-The games are plain web pages: serve the repo with `python3 -m http.server` and open `/hivefall/`, `/riftwing/`, `/bulwark/`, `/overclock/`, `/swell/`, `/blastway/`, `/lowpass/`, `/hivebreak/`, `/pop-palooza/` or `/mcw/`. RIFTWING, BULWARK, OVERCLOCK, SWELL, BLASTWAY, LOWPASS, HIVEBREAK, POP PALOOZA and M&CW are ES modules, so they need to be served this way rather than opened as a file.
+The games are plain web pages: serve the repo with `python3 -m http.server` and open `/hivefall/`, `/riftwing/`, `/bulwark/`, `/overclock/`, `/swell/`, `/blastway/`, `/lowpass/`, `/hivebreak/`, `/pop-palooza/`, `/mcw/` or `/isometry/`. RIFTWING, BULWARK, OVERCLOCK, SWELL, BLASTWAY, LOWPASS, HIVEBREAK, POP PALOOZA, M&CW and Isometry are ES modules, so they need to be served this way rather than opened as a file.
 
 ## Offline play and Home Screen icons
 Each game's `sw.js` keeps a copy of the game on the phone, so it opens with no signal once it has been opened online. Online, the newest files are always used. After adding, renaming or removing a file in a game, run `node tools/offline.mjs` to refresh the file lists (`--check` only checks them). To change how offline play works, edit `tools/sw-template.js` and run it again.
