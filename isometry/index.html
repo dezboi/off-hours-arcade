@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>Isometry</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#17505a">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="icon" type="image/svg+xml" href="icon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="game" aria-label="Isometry"></canvas>
+  <div id="hud" class="hidden">
+    <div id="zone"></div>
+    <div id="stick" aria-hidden="true"><i id="knob"></i></div>
+    <div id="turns">
+      <button id="tl" type="button" aria-label="Turn the view left"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11a7.5 7.5 0 1 1 1.5 5.5M5 5v6h6"/></svg></button>
+      <button id="tr" type="button" aria-label="Turn the view right"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 11a7.5 7.5 0 1 0-1.5 5.5M19 5v6h-6"/></svg></button>
+    </div>
+    <button id="mbtn" type="button" aria-label="Menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14"/></svg></button>
+    <p class="keysonly" id="hint">Move: W A S D or arrows · Turn the view: Q and E · Menu: Esc</p>
+  </div>
+  <p id="fps" class="hidden">measuring…</p>
+
+  <main id="title" class="screen hidden">
+    <a class="home" href="../">‹ OFF-HOUR STUDIOS</a>
+    <h1>Isometry</h1>
+    <div class="col"><button id="cont" class="go hidden" type="button">Continue</button><p id="when"></p><button id="fresh" class="go" type="button">New world</button><button id="import2" class="plain" type="button">Load a save file</button></div>
+  </main>
+  <p id="loading" class="screen hidden">Growing the plain…</p>
+  <section id="menu" class="screen dim hidden"><div class="card"><h2>Paused</h2><p id="stats"></p><button id="resume" class="go" type="button">Resume</button><button id="save" class="go alt" type="button">Save</button><div class="pair"><button id="export" class="go alt" type="button">Export save</button><button id="import" class="go alt" type="button">Load save</button></div><button id="meter" class="plain" type="button"></button><button id="quit" class="plain" type="button">Save and quit to title</button></div></section>
+  <section id="ask" class="screen dim hidden" role="alertdialog" aria-labelledby="askhead"><div class="card"><h2 id="askhead"></h2><p id="asktext"></p><div class="pair"><button id="no" class="go alt" type="button">Cancel</button><button id="yes" class="go" type="button"></button></div></div></section>
+  <p id="toast" role="status"></p>
+  <input id="file" type="file" accept=".json,application/json" hidden>
+  <p id="nogl" class="screen hidden">This device could not start the game. It needs WebGL 2 and a recent browser.</p>
+  <noscript>This game needs JavaScript.</noscript>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

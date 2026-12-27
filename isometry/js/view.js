@@ -1,0 +1,119 @@
+// Draws the world with three.js: ground, water, plants, the explorer, light, and a view that turns in quarter turns.
+import * as THREE from '../lib/three.module.min.js';
+import { KINDS } from './kinds.js';
+import { shapeOf, explorer } from './models.js';
+
+const TILT = Math.atan(1 / Math.SQRT2), FAR = 60, clamp = THREE.MathUtils.clamp;
+export class View {
+  constructor(canvas) {
+    const r = (this.r = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }));
+    r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.setClearColor(0x9fd6e8);
+    this.scene = new THREE.Scene(); this.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, FAR * 2); this.look = new THREE.Vector3();
+    this.scene.add(new THREE.HemisphereLight(0xdff3ff, 0x9a8f62, 1.55)); this.sun = new THREE.DirectionalLight(0xfff0d0, 2.35); this.sun.castShadow = true; this.sun.shadow.bias = -0.0006; this.sun.shadow.normalBias = 0.035; this.sun.shadow.radius = 2.5; this.scene.add(this.sun, this.sun.target);
+    this.u = { time: { value: 0 }, me: { value: new THREE.Vector3() }, feet: { value: 0 }, cut: { value: 0 } };
+    this.quality = 0; this.dpr = Math.min(devicePixelRatio || 1, 2); this.chunks = new Map(); this.busy = [];
+    this.ground = this.paint(new THREE.MeshLambertMaterial({ vertexColors: true }), 'ground'); this.leaf = this.paint(new THREE.MeshLambertMaterial({ vertexColors: true }), 'plant'); this.water = this.wet();
+    this.kinds = KINDS.map((k, i) => { const cap = 128, m = new THREE.InstancedMesh(shapeOf(k.name, i), this.leaf, cap); m.count = 0; m.frustumCulled = false; m.castShadow = !!k.cast; m.receiveShadow = true; m.setColorAt(0, new THREE.Color(1, 1, 1)); this.scene.add(m); return { mesh: m, cap }; });
+    // a speck of water out of sight, so the water is made ready before the first stream comes along
+    const w = new THREE.BufferGeometry(); for (const n of ['position', 'normal', 'wet']) w.setAttribute(n, new THREE.BufferAttribute(new Float32Array(9), 3)); const drip = new THREE.Mesh(w, this.water); drip.frustumCulled = false; drip.receiveShadow = true; this.scene.add(drip); this.shown = new Set();
+    this.me = explorer(this.paint(new THREE.MeshLambertMaterial({ vertexColors: true }), 'me')); this.scene.add(this.me.root); this.puffs();
+    this.setQuality(0);
+  }
+  // Shared touches on the standard material: plants sway, and whatever stands between the player and the viewer fades to dots.
+  paint(mat, what) {
+    mat.onBeforeCompile = (s) => {
+      Object.assign(s.uniforms, { uTime: this.u.time, uMe: this.u.me, uFeet: this.u.feet, uCut: this.u.cut });
+      s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying float vUp; uniform float uTime; ${what === 'plant' ? 'attribute float sway;' : ''}`)
+        .replace('#include <project_vertex>', `#include <project_vertex>
+          { vec4 wp = vec4(transformed, 1.); ${what === 'plant' ? `wp = instanceMatrix * wp; float g = uTime * 1.7 + wp.x * .45 + wp.z * .35; wp.x += sin(g) * sway; wp.z += cos(g * .8) * sway * .6; mvPosition = viewMatrix * wp; gl_Position = projectionMatrix * mvPosition;` : 'wp = modelMatrix * wp;'} vUp = wp.y; }`);
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vUp; uniform vec3 uMe; uniform float uFeet, uCut;\nfloat dots(vec2 p){ p = mod(floor(p), 4.); vec2 q = mod(p, 2.), h = floor(p / 2.); float a = q.x * 2. + q.y * 3. - q.x * q.y * 4., b = h.x * 2. + h.y * 3. - h.x * h.y * 4.; return (a * 4. + b + .5) / 16.; }')
+        .replace('#include <clipping_planes_fragment>', what === 'me' ? '' : `
+          { vec3 p = -vViewPosition - uMe; float hole = smoothstep(${what === 'ground' ? '1.5, 2.3' : '.75, 1.5'}, length(p.xy * vec2(1., ${what === 'ground' ? '.95' : '.8'})));${what === 'ground' ? ' hole = max(hole, smoothstep(-.6, -.95, p.y)); // not below the feet: there is nothing under a hill to see' : ''}
+           
+            if (vUp > uFeet + .55 && p.z > ${what === 'ground' ? '.2' : '.5'} && dots(gl_FragCoord.xy) > max(hole, ${what === 'ground' ? '1. - uCut' : '.16'})) discard; }`);
+    };
+    mat.customProgramCacheKey = () => what; return mat;
+  }
+  wet() {
+    const m = new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, side: THREE.DoubleSide });
+    m.onBeforeCompile = (s) => {
+      s.uniforms.uTime = this.u.time;
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 wet; varying vec3 vWet, vAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWet = wet; vAt = position;');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+        varying vec3 vWet, vAt; uniform float uTime;
+        float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5); }
+        float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }`)
+        .replace('#include <color_fragment>', `#include <color_fragment>
+        vec3 shallow = vec3(.16, .72, .78), deep = vec3(.03, .28, .55), foam = vec3(.93, 1., 1.);
+        if (vWet.z > .5) { // falling water
+          float s = n2(vec2((vAt.x + vAt.z) * 9., (vAt.y * 1.6 + uTime * 3.2))), e = smoothstep(.55, .8, s) + smoothstep(.55, 1., vWet.x) * .7;
+          diffuseColor = vec4(mix(shallow, foam, clamp(e, 0., 1.)) * 1.7, .93);
+        } else {
+          vec2 p = vAt.xz; float a = n2(p * 1.5 + vec2(uTime * .35, uTime * .2)), b = n2(p * 2.1 - vec2(uTime * .3, -uTime * .16)), r = abs(a - b);
+          float line = smoothstep(.055, .02, r) * .5, edge = smoothstep(.62, .8, vWet.x + (n2(p * 3. + uTime * .5) - .5) * .35);
+          diffuseColor = vec4(mix(mix(shallow, deep, vWet.y), foam, clamp(line * .55 + edge * .75, 0., 1.)), mix(.72, .9, vWet.y));
+        }`);
+    };
+    return m;
+  }
+  // little puffs of dust and splashes
+  puffs() {
+    const N = (this.pn = 40), m = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshLambertMaterial(), N); m.frustumCulled = false; m.setColorAt(0, new THREE.Color()); this.puff = m; this.pp = Array.from({ length: N }, () => ({ t: 1, life: 1, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, s: 0 })); this.pi = 0; this.scene.add(m);
+  }
+  burst(x, y, z, colour, n, speed, size, up) { for (let k = 0; k < n; k++) { const i = (this.pi = (this.pi + 1) % this.pn), a = Math.random() * 6.283, p = this.pp[i]; Object.assign(p, { t: 0, life: 0.35 + Math.random() * 0.25, x, y: y + 0.05, z, vx: Math.sin(a) * speed, vz: Math.cos(a) * speed, vy: up * (0.6 + Math.random() * 0.6), s: size * (0.6 + Math.random() * 0.7) }); this.puff.setColorAt(i, new THREE.Color(colour)); } this.puff.instanceColor.needsUpdate = true; }
+
+  // ---- chunks of land arriving and leaving
+  add(c) {
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(c.pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(c.nor, 3)); g.setAttribute('color', new THREE.BufferAttribute(c.col, 3)); g.setIndex(new THREE.BufferAttribute(c.idx, 1)); g.computeBoundingSphere();
+    const land = new THREE.Mesh(g, this.ground); land.position.set(c.cx * 16, 0, c.cz * 16); land.castShadow = land.receiveShadow = true; land.matrixAutoUpdate = false; land.updateMatrix(); this.scene.add(land); let wet = null;
+    if (c.wi.length) { const w = new THREE.BufferGeometry(); w.setAttribute('position', new THREE.BufferAttribute(c.wp, 3)); w.setAttribute('wet', new THREE.BufferAttribute(c.wd, 3)); w.setIndex(new THREE.BufferAttribute(c.wi, 1)); w.computeVertexNormals(); wet = new THREE.Mesh(w, this.water); wet.receiveShadow = true; wet.position.copy(land.position); this.scene.add(wet); }
+    const M = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), at = new THREE.Vector3(), s = new THREE.Vector3(), count = new Map(), lots = new Map();
+    for (let i = 0; i < c.inst.length; i += 7) count.set(c.inst[i], (count.get(c.inst[i]) || 0) + 1);
+    for (const [k, n] of count) lots.set(this.kinds[k], { m: new Float32Array(n * 16), c: new Float32Array(n * 3), n: 0 });
+    for (let i = 0; i < c.inst.length; i += 7) { const a = c.inst, l = lots.get(this.kinds[a[i]]), n = l.n++; M.compose(at.set(a[i + 1], a[i + 2], a[i + 3]), q.setFromAxisAngle(up, a[i + 4]), s.setScalar(a[i + 5])).toArray(l.m, n * 16); l.c.fill(a[i + 6], n * 3, n * 3 + 3); }
+    this.chunks.set(c.cx + ',' + c.cz, { land, wet, lots, x: c.cx * 16 + 8, z: c.cz * 16 + 8 });
+  }
+  // Only plants in chunks near the screen are handed to the graphics chip, and only when that set changes.
+  arrange(turning) {
+    const now = new Set(), changed = [];
+    for (const o of this.chunks.values()) if (turning ? Math.hypot(o.x - this.look.x, o.z - this.look.z) < this.reach + 11.4 : this.sees(o.x, o.z, 11.4)) now.add(o);
+    for (const o of now) if (!this.shown.has(o)) changed.push(o); for (const o of this.shown) if (!now.has(o)) changed.push(o);
+    if (!changed.length) return; this.shown = now; const kinds = new Set(); for (const o of changed) for (const K of o.lots.keys()) kinds.add(K);
+    for (const K of kinds) {
+      let n = 0; for (const o of now) n += o.lots.get(K)?.n || 0; if (n > K.cap) this.grow(K, n); const m = K.mesh; m.count = n; n = 0;
+      for (const o of now) { const l = o.lots.get(K); if (l) { m.instanceMatrix.array.set(l.m, n * 16); m.instanceColor.array.set(l.c, n * 3); n += l.n; } }
+      m.visible = n > 0; for (const [b, w] of [[m.instanceMatrix, 16], [m.instanceColor, 3]]) { b.clearUpdateRanges(); b.addUpdateRange(0, n * w); b.needsUpdate = true; }
+    }
+  }
+  grow(K, n) { const o = K.mesh; while (K.cap < n) K.cap *= 2; const m = new THREE.InstancedMesh(o.geometry, this.leaf, K.cap); m.setColorAt(0, new THREE.Color(1, 1, 1)); m.frustumCulled = false; m.castShadow = o.castShadow; m.receiveShadow = true; this.scene.remove(o); o.dispose(); this.scene.add(m); K.mesh = m; }
+  drop(id) { const c = this.chunks.get(id); if (!c) return; this.scene.remove(c.land); c.land.geometry.dispose(); if (c.wet) { this.scene.remove(c.wet); c.wet.geometry.dispose(); } this.chunks.delete(id); }
+  clear() { for (const id of [...this.chunks.keys()]) this.drop(id); }
+
+  // ---- size and quality
+  setQuality(q) {
+    this.quality = q; this.pr = [this.dpr, Math.min(this.dpr, 1.5), Math.min(this.dpr, 1.15), 1][q]; const s = [2048, 1536, 1024, 1024][q], sh = this.sun.shadow; if (sh.mapSize.x !== s) { sh.mapSize.set(s, s); if (sh.map) { sh.map.dispose(); sh.map = null; } }
+    this.r.shadowMap.type = q > 1 ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap; if (this.w) this.resize(this.w, this.h);
+  }
+  resize(w, h) {
+    this.w = w; this.h = h; this.r.setPixelRatio(this.pr); this.r.setSize(w, h, false); const a = w / h, tall = clamp(12.5 / a, 13.5, 24), wide = tall * a, c = this.cam; c.left = -wide / 2; c.right = wide / 2; c.top = tall / 2; c.bottom = -tall / 2; c.updateProjectionMatrix(); this.tall = tall; this.wide = wide;
+    this.reach = Math.hypot(wide / 2, tall / 2 / Math.sin(TILT)) + 2; const s = this.sun.shadow.camera, d = this.reach + 2; s.left = s.bottom = -d; s.right = s.top = d; s.near = 1; s.far = 110; s.updateProjectionMatrix();
+  }
+  // is this circle of ground anywhere on screen?
+  sees(x, z, r) { const dx = x - this.look.x, dz = z - this.look.z, s = Math.sin(this.yaw), c = Math.cos(this.yaw), side = dx * c - dz * s, deep = dx * s + dz * c; return Math.abs(side) < this.wide / 2 + r + 2 && Math.abs(deep) < this.tall / 2 / Math.sin(TILT) + r + 6; }
+
+  draw(p, yaw, dt, hidden, turning = true) {
+    this.u.time.value = (this.u.time.value + dt) % 3600; this.yaw = yaw; const L = this.look, k = 1 - Math.exp(-dt * 9), ky = 1 - Math.exp(-dt * 5); if (p.jump) { L.set(p.x, p.y + 0.6, p.z); p.jump = false; } L.x += (p.x - L.x) * k; L.z += (p.z - L.z) * k; L.y += (p.y + 0.6 - L.y) * ky;
+    const c = this.cam, f = Math.cos(TILT) * FAR; c.position.set(L.x + Math.sin(yaw) * f, L.y + Math.sin(TILT) * FAR, L.z + Math.cos(yaw) * f); c.lookAt(L); c.updateMatrixWorld();
+    this.u.me.value.set(p.x, p.y + 0.75, p.z).applyMatrix4(c.matrixWorldInverse); this.u.feet.value = p.y; const u = this.u.cut; u.value += ((hidden ? 1 : 0) - u.value) * (1 - Math.exp(-dt * 10));
+    this.arrange(turning);
+    // the sun stays put in the world, stepping by whole shadow dots so edges don't shimmer
+    const step = ((this.reach + 2) * 2) / this.sun.shadow.mapSize.x, q = (v) => Math.round(v / step) * step, sx = q(L.x), sy = q(L.y), sz = q(L.z); this.sun.target.position.set(sx, sy, sz); this.sun.position.set(sx - 26, sy + 46, sz + 17);
+    this.walkAnim(p, dt); this.fly(dt); this.r.render(this.scene, c);
+  }
+  walkAnim(p, dt) {
+    const m = this.me, s = p.pace, a = Math.sin(p.stride), air = p.air ? 1 : 0; m.root.position.set(p.x, p.y, p.z); m.root.rotation.y = p.face; this.lean = (this.lean || 0) + (s * 0.13 - (this.lean || 0)) * Math.min(1, dt * 9); m.body.rotation.x = this.lean;
+    m.legs[0].rotation.x = a * 0.85 * s - air * 0.5; m.legs[1].rotation.x = -a * 0.85 * s + air * 0.4; m.arms[0].rotation.x = -a * 0.75 * s - air * 1.8; m.arms[1].rotation.x = a * 0.75 * s - air * 1.8; m.arms[0].rotation.z = -0.12 - air * 0.7; m.arms[1].rotation.z = 0.12 + air * 0.7;
+    m.body.position.y = Math.abs(Math.cos(p.stride)) * 0.055 * s + Math.sin(this.u.time.value * 2.2) * 0.008 * (1 - s); m.head.rotation.x = -this.lean * 0.6; m.tail.rotation.x = -0.25 - s * 0.7 + Math.sin(this.u.time.value * 7) * 0.12 * (0.3 + s);
+  }
+  fly(dt) { const M = new THREE.Matrix4(); this.pp.forEach((p, i) => { p.t += dt; const k = p.t / p.life, s = k < 1 ? p.s * (1 - k * k) : 0; p.x += p.vx * dt; p.z += p.vz * dt; p.y += p.vy * dt; p.vy -= 5 * dt; this.puff.setMatrixAt(i, M.makeScale(s, s, s).setPosition(p.x, p.y, p.z)); }); this.puff.instanceMatrix.needsUpdate = true; }
+}
