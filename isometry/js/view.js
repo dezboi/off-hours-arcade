@@ -10,7 +10,7 @@ export class View {
     r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.setClearColor(0x9fd6e8);
     this.scene = new THREE.Scene(); this.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, FAR * 2); this.look = new THREE.Vector3();
     this.scene.add(new THREE.HemisphereLight(0xdff3ff, 0x9a8f62, 1.55)); this.sun = new THREE.DirectionalLight(0xfff0d0, 2.35); this.sun.castShadow = true; this.sun.shadow.bias = -0.0006; this.sun.shadow.normalBias = 0.035; this.sun.shadow.radius = 2.5; this.scene.add(this.sun, this.sun.target);
-    this.u = { time: { value: 0 }, me: { value: new THREE.Vector3() }, feet: { value: 0 }, cut: { value: 0 } };
+    this.u = { time: { value: 0 } };
     this.quality = 0; this.dpr = Math.min(devicePixelRatio || 1, 2); this.chunks = new Map(); this.busy = [];
     this.ground = this.paint(new THREE.MeshLambertMaterial({ vertexColors: true }), 'ground'); this.leaf = this.paint(new THREE.MeshLambertMaterial({ vertexColors: true }), 'plant'); this.water = this.wet();
     this.kinds = KINDS.map((k, i) => { const cap = 128, m = new THREE.InstancedMesh(shapeOf(k.name, i), this.leaf, cap); m.count = 0; m.frustumCulled = false; m.castShadow = !!k.cast; m.receiveShadow = true; m.setColorAt(0, new THREE.Color(1, 1, 1)); this.scene.add(m); return { mesh: m, cap }; });
@@ -19,18 +19,14 @@ export class View {
     this.me = explorer(this.paint(new THREE.MeshLambertMaterial({ vertexColors: true }), 'me')); this.scene.add(this.me.root); this.puffs();
     this.setQuality(0);
   }
-  // Shared touches on the standard material: plants sway, and whatever stands between the player and the viewer fades to dots.
+  // Plants sway in the breeze. Nothing is ever see-through: the player turns the view instead.
   paint(mat, what) {
+    if (what !== 'plant') return mat;
     mat.onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, { uTime: this.u.time, uMe: this.u.me, uFeet: this.u.feet, uCut: this.u.cut });
-      s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying float vUp; uniform float uTime; ${what === 'plant' ? 'attribute float sway;' : ''}`)
+      s.uniforms.uTime = this.u.time;
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime; attribute float sway;')
         .replace('#include <project_vertex>', `#include <project_vertex>
-          { vec4 wp = vec4(transformed, 1.); ${what === 'plant' ? `wp = instanceMatrix * wp; float g = uTime * 1.7 + wp.x * .45 + wp.z * .35; wp.x += sin(g) * sway; wp.z += cos(g * .8) * sway * .6; mvPosition = viewMatrix * wp; gl_Position = projectionMatrix * mvPosition;` : 'wp = modelMatrix * wp;'} vUp = wp.y; }`);
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vUp; uniform vec3 uMe; uniform float uFeet, uCut;\nfloat dots(vec2 p){ p = mod(floor(p), 4.); vec2 q = mod(p, 2.), h = floor(p / 2.); float a = q.x * 2. + q.y * 3. - q.x * q.y * 4., b = h.x * 2. + h.y * 3. - h.x * h.y * 4.; return (a * 4. + b + .5) / 16.; }')
-        .replace('#include <clipping_planes_fragment>', what === 'me' ? '' : `
-          { vec3 p = -vViewPosition - uMe; float hole = smoothstep(${what === 'ground' ? '1.5, 2.3' : '.75, 1.5'}, length(p.xy * vec2(1., ${what === 'ground' ? '.95' : '.8'})));${what === 'ground' ? ' hole = max(hole, smoothstep(-.6, -.95, p.y)); // not below the feet: there is nothing under a hill to see' : ''}
-           
-            if (vUp > uFeet + .55 && p.z > ${what === 'ground' ? '.2' : '.5'} && dots(gl_FragCoord.xy) > max(hole, ${what === 'ground' ? '1. - uCut' : '.16'})) discard; }`);
+          { vec4 wp = instanceMatrix * vec4(transformed, 1.); float g = uTime * 1.7 + wp.x * .45 + wp.z * .35; wp.x += sin(g) * sway; wp.z += cos(g * .8) * sway * .6; mvPosition = viewMatrix * wp; gl_Position = projectionMatrix * mvPosition; }`);
     };
     mat.customProgramCacheKey = () => what; return mat;
   }
@@ -101,10 +97,9 @@ export class View {
   // is this circle of ground anywhere on screen?
   sees(x, z, r) { const dx = x - this.look.x, dz = z - this.look.z, s = Math.sin(this.yaw), c = Math.cos(this.yaw), side = dx * c - dz * s, deep = dx * s + dz * c; return Math.abs(side) < this.wide / 2 + r + 2 && Math.abs(deep) < this.tall / 2 / Math.sin(TILT) + r + 6; }
 
-  draw(p, yaw, dt, hidden, turning = true) {
+  draw(p, yaw, dt, turning = true) {
     this.u.time.value = (this.u.time.value + dt) % 3600; this.yaw = yaw; const L = this.look, k = 1 - Math.exp(-dt * 9), ky = 1 - Math.exp(-dt * 5); if (p.jump) { L.set(p.x, p.y + 0.6, p.z); p.jump = false; } const sh = (this.shake = Math.max(0, (this.shake || 0) - dt * 1.4)); L.x += (p.x - L.x) * k; L.z += (p.z - L.z) * k; L.y += (p.y + 0.6 - L.y) * ky;
     const c = this.cam, f = Math.cos(TILT) * FAR; c.position.set(L.x + Math.sin(yaw) * f, L.y + Math.sin(TILT) * FAR, L.z + Math.cos(yaw) * f); c.lookAt(L); if (sh) { c.position.x += (Math.random() - 0.5) * sh; c.position.y += (Math.random() - 0.5) * sh; } c.updateMatrixWorld();
-    this.u.me.value.set(p.x, p.y + 0.75, p.z).applyMatrix4(c.matrixWorldInverse); this.u.feet.value = p.y; const u = this.u.cut; u.value += ((hidden ? 1 : 0) - u.value) * (1 - Math.exp(-dt * 10));
     this.arrange(turning);
     // the sun stays put in the world, stepping by whole shadow dots so edges don't shimmer
     const step = ((this.reach + 2) * 2) / this.sun.shadow.mapSize.x, q = (v) => Math.round(v / step) * step, sx = q(L.x), sy = q(L.y), sz = q(L.z); this.sun.target.position.set(sx, sy, sz); this.sun.position.set(sx - 26, sy + 46, sz + 17);

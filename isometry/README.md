@@ -23,7 +23,7 @@ Plain JavaScript and [three.js](https://threejs.org) (r171, MIT licence, in `lib
 - **Places** (`js/spots.js`): each 64 x 64 square has one campfire, three chests and nine glinting patches. Lit campfires are safe spots: monsters keep away, hearts refill, and you wake there after a fall.
 - **Moving things** (`js/stage.js`) are drawn from shapes in `js/beasts.js`, which also give the pack its pictures. They are all made while the loading words are up, so nothing is built mid-play.
 - **Screens and sound**: `js/ui.js` and `js/audio.js`. The sound stops whenever the page is hidden.
-- **View** (`js/view.js`): whatever hides the player fades to dots.
+- **View** (`js/view.js`): nothing goes see-through when it hides the player (the user's decision, 2026-12-27); turning the view does that job.
 - **Detail** drops by itself (sharpness, then shadows) if the game runs below about 51 frames a second, and goes back if that didn't help. "Show smoothness" in the menu, or `?fps` in the address, shows the numbers.
 
 ## Saving

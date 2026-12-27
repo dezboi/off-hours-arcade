@@ -50,7 +50,7 @@ async function enter(s) {
   let tries = 0; while (world.update(p.x, p.z, true) > 0 && tries++ < 1500) await new Promise((r) => setTimeout(r, 8));
   // if the saved spot can't be stood on, go back to the start
   if (world.shut(p.x, p.z)) { p.put(start.x, start.z, start.y); while (world.update(p.x, p.z, true) > 0 && tries++ < 3000) await new Promise((r) => setTimeout(r, 8)); }
-  p.y = world.floor(p.x, p.z) ?? p.y; world.clear(p, 0.27); ui.hud(); view.r.compile(view.scene, view.cam); view.draw(p, g.yaw, 0.016, false);
+  p.y = world.floor(p.x, p.z) ?? p.y; world.clear(p, 0.27); ui.hud(); view.r.compile(view.scene, view.cam); view.draw(p, g.yaw, 0.016);
   show('loading', false); show('hud', true); g.live = true; play(); keep();
 }
 function play() { g.state = 'play'; controls.on = true; controls.letGo(); last = 0; pace.reset(); }
@@ -94,9 +94,6 @@ const pace = {
   },
 };
 
-const behind = () => { // is higher ground between the player and the viewer?
-  const y = p.y + 0.7, sx = Math.sin(g.yaw), sz = Math.cos(g.yaw), up = Math.SQRT1_2; for (let d = 0.4; d < 9; d += 0.35) { const h = world.floor(p.x + sx * d, p.z + sz * d); if (h !== null && h > y + d * up) return true; } return false; };
-
 let last = 0;
 function frame(now) {
   requestAnimationFrame(frame); if (g.state === 'title' || g.state === 'loading') return; const raw = last ? now - last : 16.7; last = now; const dt = Math.min(0.05, raw / 1000);
@@ -104,7 +101,7 @@ function frame(now) {
     pace.tick(raw); g.seconds += dt; const [sx, sy] = controls.read(), c = Math.cos(g.yaw), s = Math.sin(g.yaw); if (controls.want('hit')) game.attack(); if (controls.want('dig') && !game.act) game.dig(); game.update(dt, sx * c + sy * s, -sx * s + sy * c); ui.hud();
     const want = Math.PI / 4 + g.turn * QUARTER; g.yaw += (want - g.yaw) * (1 - Math.exp(-dt * 11)); if (Math.abs(want - g.yaw) < 0.0005) g.yaw = want; if (g.state === 'play') world.update(p.x, p.z); g.dirty = (g.dirty || 0) + dt; if (g.dirty > 5) keep();
   }
-  view.draw(p, g.yaw, g.state === 'play' ? dt : 0, behind(), g.yaw !== Math.PI / 4 + g.turn * QUARTER);
+  view.draw(p, g.yaw, g.state === 'play' ? dt : 0, g.yaw !== Math.PI / 4 + g.turn * QUARTER);
 }
 const size = () => view.resize(innerWidth, innerHeight); addEventListener('resize', size); size();
 document.addEventListener('visibilitychange', () => { last = 0; pace.reset(); if (document.hidden) { hush(); if (g.state === 'play') menu(); else keep(); } else unhush(); }); addEventListener('pagehide', () => { hush(); keep(); });
