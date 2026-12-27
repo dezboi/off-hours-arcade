@@ -2,6 +2,7 @@
 import { LEVELS, STAGES, FH, WORD, KINDS, BOSSES, isBoss, ramp, makeLayout, rng } from './levels.js';
 
 const G = 40, JUMP = 17.2, VAULT = 9.6;
+const PIN = 3.2, ROOM = 4; // within PIN of a wall counts as cornered; a boss then keeps ROOM away
 export const HOLD_MAX = 6.5, HOLD_WARN = 3.6, BALL_V = 11.5;
 // monsters hold fire when they first appear, then wind up in plain sight before every attack
 export const HOLD_FIRE = 3, WINDUP = 1, BOSS_WINDUP = 1.1;
@@ -537,7 +538,7 @@ export class Game {
     else if (k === 'dragon') { b.x = Math.cos(h * 0.6) * X; b.y = 0.6 + (top + 0.8) * (0.5 + 0.5 * Math.sin(h * 0.37 + 1)) + Math.sin(h * 2.4) * 0.5; }
     else if (k === 'genie') {
       b.move -= dt * rage;
-      if (b.away > 0) { b.away = Math.max(0, b.away - dt); if (!b.away) { b.x = b.tx; b.y = b.ty; this.emit('magic', { x: b.x, y: b.y + 1.5 }); } }
+      if (b.away > 0) { b.away = Math.max(0, b.away - dt); if (!b.away) { const p = this.nearest(b.tx, b.ty); if (p && Math.abs(p.x - b.tx) < 2.6) b.tx = clamp(p.x + (p.x > 0 ? -2.6 : 2.6), -X, X); b.x = b.tx; b.y = b.ty; this.emit('magic', { x: b.x, y: b.y + 1.5 }); } }
       else if (b.move <= 0) { const p = this.nearest(b.x, b.y); b.move = 6; b.away = 0.9; b.tx = (this.rand() * 2 - 1) * X; b.ty = Math.min(map.n - 2, p && this.rand() < 0.45 ? this.floorOf(p.y) : Math.floor(this.rand() * (map.n - 1))) * FH + 0.2; this.emit('magic', { x: b.x, y: b.y + 1.5 }); }
       b.y += Math.sin(t * 2) * 0.35 * dt;
     } else if (k === 'bigoctopus') { // slides along a floor, then climbs to another
@@ -566,6 +567,16 @@ export class Game {
         } else if (k === 'scientist' && p && b.move > 0.4) b.x = clamp(b.x + Math.sign(p.x - b.x) * dt * 0.8, -X, X);
       }
     }
+    // never pin anyone against a wall: back off far enough to leave the gap open, then drift back slowly
+    const lim = b.lim ||= [-map.half, map.half]; // how far left and right it may go just now
+    for (const i of [0, 1]) {
+      const s = i ? 1 : -1;
+      let want = map.half;
+      for (const p of this.players) if (!p.out && !p.dead && s * p.x > map.half - PIN && p.y > b.y - 3.4 && p.y < b.y + (k === 'twohead' ? 7.5 : 4.6)) want = Math.min(want, s * p.x - ROOM);
+      const now = s * lim[i];
+      lim[i] = s * (want < now ? Math.max(want, Math.min(now, s * b.x + 0.3) - dt * 7) : Math.min(want, now + dt * 1.2));
+    }
+    b.x = clamp(b.x, Math.min(lim[0], 0), Math.max(lim[1], 0));
     if (Math.abs(b.x - ox) > 0.002) b.dir = Math.sign(b.x - ox);
     // where it can be hit, and where it hurts
     const P = b.parts, y = b.y;
@@ -580,7 +591,7 @@ export class Game {
       c(0, 1, 0.9);
       const reach = Math.min(map.half - 1.2, 5.2);
       b.heads = [-1, 1].map((s, i) => ({ x: s * (1.5 + (reach - 1.5) * (0.5 + 0.5 * Math.sin(h * 0.8 + i * 1.9))), y: 1.2 + (FH * 1.5) * (0.5 + 0.5 * Math.sin(h * 1.05 + i * 2.6)) }));
-      for (const q of b.heads) c(q.x, q.y, 0.85);
+      for (const q of b.heads) { q.x = clamp(q.x, Math.min(lim[0], -0.6), Math.max(lim[1], 0.6)); c(q.x, q.y, 0.85); }
     } else if (k === 'daruma') { const n = Math.max(1, Math.ceil((b.hp / b.max) * 4)); b.stack = n; for (let i = 0; i < n; i++) c(b.x + Math.sin(t * 3 + i) * 0.1 * i, y + 0.55 + i * 0.95, 0.62); }
     else { c(b.x, y + 0.9, 0.95); c(b.x, y + 2.1, 0.85); }
   }

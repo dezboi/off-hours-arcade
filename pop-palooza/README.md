@@ -24,7 +24,7 @@ Plain JavaScript and [three.js](https://threejs.org) (r171, MIT licence, in `lib
 - **Drops:** coins, notes, gems, rubies, and power-ups for a longer beam (up to three times, the commonest until you have one), power (faster suction, bigger tank) and speed.
 - **POP PALOOZA:** letters float by in bubbles. Finish the word for a 25-second bonus level with an extra life in it, then you go back to where you were.
 - **The vampire** comes when time runs out (80 seconds, 150 with a boss, 25 in the bonus level). Nothing hurts it.
-- **Bosses** wait at the fifth and last stage of every level. Beat one and you move on to the next place. The Moon's is the final battle, and the toughest. Only thrown monsters hurt them; they keep calling helpers for you to throw, which arrive stunned. For a moment after a hit a boss is dazed and can't hurt you by touch, and leaping bosses never aim right on top of you.
+- **Bosses** wait at the fifth and last stage of every level. Beat one and you move on to the next place. The Moon's is the final battle, and the toughest. Only thrown monsters hurt them; they keep calling helpers for you to throw, which arrive stunned. For a moment after a hit a boss is dazed and can't hurt you by touch, and leaping bosses never aim right on top of you. If you're against a wall, a boss backs off to leave you a way out. Its shots still reach you.
 - The title screen lets you start from any level you've reached. The best score and levels reached are kept in the browser.
 
 ## Levels
