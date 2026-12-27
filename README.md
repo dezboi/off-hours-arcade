@@ -21,6 +21,11 @@ Each game's own README has its controls and details.
 ## Playing locally
 The games are plain web pages: serve the repo with `python3 -m http.server` and open `/hivefall/`, `/riftwing/`, `/bulwark/`, `/overclock/`, `/swell/`, `/blastway/`, `/lowpass/`, `/hivebreak/`, `/pop-palooza/`, `/mcw/` or `/isometry/`. RIFTWING, BULWARK, OVERCLOCK, SWELL, BLASTWAY, LOWPASS, HIVEBREAK, POP PALOOZA, M&CW and Isometry are ES modules, so they need to be served this way rather than opened as a file.
 
+## Offline play and Home Screen icons
+Each game's `sw.js` keeps a copy of the game on the phone, so it opens with no signal once it has been opened online. Online, the newest files are always used. After adding, renaming or removing a file in a game, run `node tools/offline.mjs` to refresh the file lists (`--check` only checks them). To change how offline play works, edit `tools/sw-template.js` and run it again.
+
+Each game's `apple-touch-icon.png` is its iPhone Home Screen icon, made from `icon.svg` with `node tools/icons.cjs` (needs Playwright). The lettering is stored in each game's `fonts/` folder, with its licence.
+
 ## Publishing to the site
 The site's copies live in the same folders of dezboi/interrobang-site. After a change here, copy the game's folder across and open a pull request there:
 
