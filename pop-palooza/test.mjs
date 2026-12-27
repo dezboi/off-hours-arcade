@@ -98,6 +98,15 @@ for (const boss of [false, true]) { // the word sends you to the bonus level and
   const g = empty({ stage: 5 }), b = g.w.boss, p = g.players[0]; b.spawn = b.cd = 1e9; g.moveBoss = () => {}; b.daze = 1;
   Object.assign(p, { x: b.parts[0].x, y: 0 }); b.parts[0].y = 0.7; run(g, 0.8); assert.equal(p.lives, 3); run(g, 0.5); assert.equal(p.lives, 2);
 }
+for (const land of [true, false]) for (let l = 1; l <= 10; l++) { // no boss stays on top of someone who is against a wall
+  const g = new Game({ land, level: l, stage: 5, seed: l }), b = g.w.boss, p = g.players[0], h = g.w.map.half; g.setState('play'); g.w.time = b.spawn = b.cd = 1e9; b.hp = b.max / 2;
+  let near = 0, n = 0;
+  for (let t = 0; t < 40; t += DT) {
+    const s = t % 20 < 10 ? 1 : -1; Object.assign(p, { x: s * (h - 0.42), y: (Math.floor(t / 2.5) % 4) * FH, vy: 0, on: 0, inv: 1 }); g.update(DT, []); g.events.length = 0;
+    if (t % 2.5 > 1.3) { n++; if (!b.away && b.parts.some((c) => Math.hypot(c.x - p.x, c.y - p.y - 0.65) < c.r + 1.2)) near++; }
+  }
+  assert(near / n < 0.03, `${b.kind} crowds the wall ${near}/${n}`);
+}
 { // out of lives, insert a coin
   const g = empty(), p = g.players[0]; dummy(g, 9); p.lives = 1; g.kill(p); run(g, 1.2);
   assert.equal(g.state, 'continue'); g.insertCoin(); assert.equal(g.state, 'play'); assert.equal(p.lives, 3);
