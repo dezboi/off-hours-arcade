@@ -522,19 +522,19 @@ export class Game {
   // ---------------------------------------------------------------- bosses
   spawnBoss() {
     const kind = LEVELS[this.level - 1].boss, B = BOSSES[kind], { map } = this.w;
-    const hp = B.hp + (this.level === LEVELS.length ? 10 : 0);
+    const hp = B.hp + (this.level === LEVELS.length ? 2 : 0);
     this.w.boss = { id: uid++, kind, hp, max: hp, x: map.half - 2.6, y: 0, tx: 0, ty: 0, t: 0, cd: HOLD_FIRE, tele: 0, flash: 0, spawn: 1.2, parts: [], dying: 0, away: 0, move: 2, arc: null, dir: -1, trail: [], shotN: 0 };
     this.moveBoss(this.w.boss, 0);
   }
   moveBoss(b, dt) {
-    const { map } = this.w, X = map.half - 2, top = map.H - 3.2, t = b.t, rage = 1 + 0.5 * (1 - b.hp / b.max), k = b.kind;
+    const { map } = this.w, X = map.half - 2, top = map.H - 3.2, t = b.t, rage = 0.7 + 0.3 * (1 - b.hp / b.max), k = b.kind; // speeds up as it weakens
     const ox = b.x;
     b.ph = (b.ph || 0) + dt * rage;
     const h = b.ph;
     if (k === 'turkey') { b.x = Math.cos(h * 0.55) * X; b.y = top * (0.5 + 0.5 * Math.sin(h * 0.42 + 1)); }
     else if (k === 'flybot') { b.x = Math.cos(h * 0.7) * X; b.y = top * (0.5 + 0.5 * Math.cos(h * 0.31)); }
     else if (k === 'alienbot') { b.x = Math.cos(h * 0.5) * X * (0.75 + 0.25 * Math.sin(h * 1.3)); b.y = top * (0.5 + 0.45 * Math.sin(h * 0.75)); }
-    else if (k === 'dragon') { b.x = Math.cos(h * 0.6) * (X + 0.4); b.y = 0.6 + (top + 0.8) * (0.5 + 0.5 * Math.sin(h * 0.37 + 1)) + Math.sin(h * 2.4) * 0.5; }
+    else if (k === 'dragon') { b.x = Math.cos(h * 0.6) * X; b.y = 0.6 + (top + 0.8) * (0.5 + 0.5 * Math.sin(h * 0.37 + 1)) + Math.sin(h * 2.4) * 0.5; }
     else if (k === 'genie') {
       b.move -= dt * rage;
       if (b.away > 0) { b.away = Math.max(0, b.away - dt); if (!b.away) { b.x = b.tx; b.y = b.ty; this.emit('magic', { x: b.x, y: b.y + 1.5 }); } }
@@ -550,7 +550,7 @@ export class Game {
         b.arc.t += dt / 1.05;
         const q = Math.min(1, b.arc.t);
         b.x = b.arc.x0 + (b.arc.x1 - b.arc.x0) * q; b.y = b.arc.y0 + (b.arc.y1 - b.arc.y0) * q + Math.sin(q * Math.PI) * 2.4;
-        if (q >= 1) { b.arc = null; b.move = 1.9; this.emit('stomp', { x: b.x, y: b.y }); }
+        if (q >= 1) { b.arc = null; b.move = 2.4; this.emit('stomp', { x: b.x, y: b.y }); }
       } else {
         b.move -= dt * rage;
         const p = this.nearest(b.x, b.y);
@@ -561,6 +561,8 @@ export class Game {
           const a = Math.max(-X, s[0] + 0.8), c = Math.min(X, s[1] - 0.8);
           b.arc = { t: 0, x0: b.x, y0: b.y, x1: a > c ? (s[0] + s[1]) / 2 : clamp(want, a, c), y1: f * FH };
           b.arc.x1 = clamp(b.arc.x1, -X, X);
+          // it leaps near you, never right on top of you
+          if (p && Math.abs(p.x - b.arc.x1) < 2.4) { const s = b.arc.x1 < p.x || p.x > X - 1 ? -1 : 1, x = p.x + s * 2.4; b.arc.x1 = clamp(Math.abs(x) > X ? p.x - s * 2.4 : x, -X, X); }
         } else if (k === 'scientist' && p && b.move > 0.4) b.x = clamp(b.x + Math.sign(p.x - b.x) * dt * 0.8, -X, X);
       }
     }
@@ -598,48 +600,50 @@ export class Game {
     }
     this.moveBoss(b, dt);
     if (this.state !== 'play') return;
-    if (!b.away) for (const p of this.players) if (!p.out && !p.dead) for (const c of b.parts) if (Math.hypot(c.x - p.x, c.y - p.y - 0.65) < c.r * 0.88 + 0.42) { this.kill(p); break; }
+    // just after a hit it's too dazed to hurt anyone: a chance to slip past
+    b.daze = Math.max(0, (b.daze || 0) - dt);
+    if (!b.away && !b.daze) for (const p of this.players) if (!p.out && !p.dead) for (const c of b.parts) if (Math.hypot(c.x - p.x, c.y - p.y - 0.65) < c.r * 0.88 + 0.42) { this.kill(p); break; }
     // it keeps calling helpers: they are the ammunition
     b.spawn -= dt;
-    const map = this.w.map, cap = map.land ? 4 : 3;
+    const map = this.w.map, cap = map.land ? 3 : 2;
     if (b.spawn <= 0 && this.w.enemies.length < cap) {
       b.spawn = 3.2;
       const pool = LEVELS[this.level - 1].enemies, k = pool[Math.floor(this.rand() * pool.length)];
       const e = this.addEnemy(k, clamp(b.x + (this.rand() - 0.5) * 3, -map.half + 1, map.half - 1), Math.max(b.y, 1) + 1.4);
-      e.vy = 6; this.emit('summon', { x: e.x, y: e.y });
+      e.vy = 6; e.stun = 1.5; this.emit('summon', { x: e.x, y: e.y });
     }
-    const rage = 1 + 0.6 * (1 - b.hp / b.max) + this.level * 0.03;
+    const rage = 1 + 0.3 * (1 - b.hp / b.max) + this.level * 0.015;
     if (b.tele > 0) { b.tele -= dt; if (b.tele <= 0 && !b.away) this.bossAttack(b); }
-    else if ((b.cd -= dt * rage) <= 0 && !b.away) { b.cd = 3.1; b.tele = BOSS_WINDUP; this.emit('bossTele', { x: b.x, y: b.y + 1.5 }); }
+    else if ((b.cd -= dt * rage) <= 0 && !b.away) { b.cd = 4.4; b.tele = BOSS_WINDUP; this.emit('bossTele', { x: b.x, y: b.y + 1.5 }); }
   }
   bossAttack(b) {
     const p = this.nearest(b.x, b.y), x = b.x, y = b.y + 1.5, k = b.kind;
     if (!p) return;
     b.shotN++;
     const aim = Math.atan2(p.y + 0.6 - y, p.x - x);
-    const ray = (a, v, type, r = 0.3, sx = x, sy = y) => this.shoot(sx, sy, Math.cos(a) * v, Math.sin(a) * v, type, 0, 6, r, true);
+    const ray = (a, v, type, r = 0.3, sx = x, sy = y) => this.shoot(sx, sy, Math.cos(a) * v * 0.85, Math.sin(a) * v * 0.85, type, 0, 6, r, true);
     const fan = (n, spread, v, type, r) => { for (let i = 0; i < n; i++) ray(aim + (i - (n - 1) / 2) * spread, v, type, r); };
     const ring = (n, v, type) => { for (let i = 0; i < n; i++) ray(b.t + (i / n) * Math.PI * 2, v, type); };
     const lobs = (n, type, r = 0.3) => { for (let i = 0; i < n; i++) this.shoot(x, y, ((i - (n - 1) / 2) * 5) / Math.max(1, n - 1) * 2 + Math.sign(p.x - x), 7 + (i % 2) * 2, type, 15, 6, r); };
     if (k === 'turkey') lobs(4, 'egg', 0.34);
     else if (k === 'genie') b.shotN % 2 ? ring(8, 3.6, 'magic') : fan(3, 0.28, 5, 'magic', 0.36);
     else if (k === 'flybot') b.shotN % 2 ? fan(3, 0.2, 7, 'laser') : [-1, 1].forEach((s) => ray(s > 0 ? 0 : Math.PI, 7, 'laser'));
-    else if (k === 'bigoctopus') b.shotN % 2 ? fan(5, 0.3, 4.6, 'ink', 0.36) : lobs(4, 'ink', 0.36);
-    else if (k === 'dragon') fan(5, 0.13, 5.6, 'fire', 0.36);
-    else if (k === 'bigsnowman') lobs(5, 'snow', 0.44);
-    else if (k === 'twohead') for (const h of b.heads) { const a = Math.atan2(p.y + 0.6 - h.y, p.x - h.x); for (const d of [-0.2, 0.2]) ray(a + d, 4.8, 'seed', 0.28, h.x, h.y); }
+    else if (k === 'bigoctopus') b.shotN % 2 ? fan(3, 0.4, 4.6, 'ink', 0.36) : lobs(4, 'ink', 0.36);
+    else if (k === 'dragon') fan(3, 0.2, 5.6, 'fire', 0.36);
+    else if (k === 'bigsnowman') lobs(4, 'snow', 0.44);
+    else if (k === 'twohead') for (const h of b.heads) { const a = Math.atan2(p.y + 0.6 - h.y, p.x - h.x); ray(a, 4.8, 'seed', 0.28, h.x, h.y); }
     else if (k === 'daruma') b.shotN % 2 ? lobs(3, 'mini', 0.42) : [-1, 1].forEach((s) => this.shoot(x + s, b.y + 0.4, s * 5.5, 0, 'mini', 0, 5, 0.42));
-    else if (k === 'alienbot') b.shotN % 2 ? ring(10, 3.8, 'plasma') : fan(4, 0.16, 6.5, 'plasma');
+    else if (k === 'alienbot') b.shotN % 2 ? ring(8, 3.8, 'plasma') : fan(3, 0.22, 6.5, 'plasma');
     else {
       const m = b.shotN % 3;
-      if (m === 1) fan(5, 0.18, 6.5, 'laser');
+      if (m === 1) fan(3, 0.25, 6.5, 'laser');
       else if (m === 2) for (const s of [-1, 1]) { this.shoot(x + s, y + 1, s * 3, 4, 'missile', 0, 4.2, 0.32, true); this.w.shots.at(-1).home = true; }
-      else ring(12, 4, 'plasma');
+      else ring(8, 4, 'plasma');
     }
   }
   hitBoss(b, ball) {
     ball.gone = true;
-    b.hp -= ball.n; b.flash = 0.35;
+    b.hp -= ball.n; b.flash = 0.35; b.daze = 1.5;
     ball.p.score += 1000 * ball.n;
     this.emit('points', { x: ball.x, y: ball.y + 1.5, pts: 1000 * ball.n });
     this.emit('shatter', { x: ball.x, y: ball.y + ball.r, n: ball.n });

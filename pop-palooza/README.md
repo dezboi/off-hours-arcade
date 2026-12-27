@@ -19,12 +19,12 @@ Plain JavaScript and [three.js](https://threejs.org) (r171, MIT licence, in `lib
 - **Fair warning:** monsters hold fire for their first 3 seconds, then swell and flash for a second before each attack. Bosses wind up a touch longer.
 - **Don't hold on too long:** after 6.5 seconds they break out and it costs a life. The tank shakes and flashes from 3.6 seconds, and the red ring on the VACUUM button fills up.
 - **The ball:** until its first bounce off a wall it sweeps monsters up into itself. After that it bowls over any it hits. It drops through the gaps and shatters against a wall at the bottom. It never hurts you.
-- **Platforms:** four floors sideways, five upright. You can jump up anywhere, but only go down through gaps. Monsters need a gap to go up as well. Walk into a low block and you hop over it, staying on the same floor.
+- **Platforms:** four floors sideways, five upright. Every upper floor has a platform in the middle, a gap on each side of it, and a platform at each end, so there are always two ways down. You can jump up anywhere, but only go down through gaps. Monsters need a gap to go up as well. Walk into a low block and you hop over it, staying on the same floor.
 - **Being hit** costs a life and your power-ups. You start again at once from where the stage began. With no lives left, insert a coin (free) to carry on where you were.
 - **Drops:** coins, notes, gems, rubies, and power-ups for a longer beam (up to three times, the commonest until you have one), power (faster suction, bigger tank) and speed.
 - **POP PALOOZA:** letters float by in bubbles. Finish the word for a 25-second bonus level with an extra life in it, then you go back to where you were.
 - **The vampire** comes when time runs out (80 seconds, 150 with a boss, 25 in the bonus level). Nothing hurts it.
-- **Bosses** wait at the fifth and last stage of every level. Beat one and you move on to the next place. The Moon's is the final battle, and the toughest. Only thrown monsters hurt them; they keep calling helpers for you to throw.
+- **Bosses** wait at the fifth and last stage of every level. Beat one and you move on to the next place. The Moon's is the final battle, and the toughest. Only thrown monsters hurt them; they keep calling helpers for you to throw, which arrive stunned. For a moment after a hit a boss is dazed and can't hurt you by touch, and leaping bosses never aim right on top of you.
 - The title screen lets you start from any level you've reached. The best score and levels reached are kept in the browser.
 
 ## Levels
