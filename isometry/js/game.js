@@ -8,7 +8,7 @@ import { cliffAhead, dropAhead } from './cliffs.js';
 import { isIndoor, inStore } from './rooms.js';
 import { isTown } from './town.js';
 import { arena, duel, echo, awake, KAIWAN } from './kaiwan.js';
-import { GIFT, STACK, SLOTS, RES, TREASURE, WEAPON, DIGGER, WORN, POWER, FOOD, RECIPES, RARE, NAMES, SNACKS, CLOTHES, LOOK, HOMEWARE, ROOMFUL, MOVES, PLANS, STALLS, PRIZES, SEARCH, LOOT, pick } from './items.js';
+import { GIFT, STACK, SLOTS, RES, TREASURE, WEAPON, DIGGER, WORN, POWER, FOOD, RECIPES, RARE, NAMES, SNACKS, CLOTHES, LOOK, HOMEWARE, ROOMFUL, MOVES, PLANS, STALLS, PRIZES, SEARCH, LOOT, PLANNED, GIFTS, COOKING, pick } from './items.js';
 
 const KICK = {}, fists = (w) => ({ hurt: Math.max(1, Math.round((w.hurt / w.time) * 0.78) / 4), reach: 1.05, arc: 1.3, time: 0.17, shove: 3 }); // iron fists are as strong as the weapon that was put away, and a little more
 const wet = (t) => t && t.kind && t.kind !== BUILT; // water or lava, not a building
@@ -66,7 +66,7 @@ export class Game {
     world.arrived = (c) => this.arrive(c); world.gone = (c) => this.leave(c); world.felled = (id) => id in this.s.felled; world.picked = (id) => this.s.time - (this.s.picked[id] ?? -1e9) < GROW; }
   // a new or loaded game, or another world; `s` is the saved part, `at` the world: its seed, kind, and whether another world is kept (`back`)
   begin(s, start, at = {}) {
-    Object.assign(this, { seed: at.seed || 0, theme: at.theme || 'plain', T: themeOf(at.theme || 'plain', at.seed || 0), shield: 0, toast: 0, back: at.back || null, hold: null, warp: null, chill: 0, shots: [], s, beasts: [], drops: [], spots: new Map(), act: null, power: {}, safeT: 0, down: 0, next: 22, calm: 0, t: 0, rooms: isIndoor(at.theme), town: isTown(at.theme), held: 0, edge: 0, kicked: false, dugSet: new Set(s.dug), done: new Set(s.opened) }); this.combo = 0; this.heat = 0; Object.assign(this, { boss: null, waves: [], marks: [], fled: 0, thing: null, cliff: null, tree: null, brink: 0, told: 0 });
+    Object.assign(this, { seed: at.seed || 0, theme: at.theme || 'plain', T: themeOf(at.theme || 'plain', at.seed || 0), shield: 0, toast: 0, back: at.back || null, hold: null, warp: null, chill: 0, shots: [], s, beasts: [], drops: [], spots: new Map(), act: null, power: {}, safeT: 0, down: 0, next: 22, calm: 0, t: 0, rooms: isIndoor(at.theme), town: isTown(at.theme), held: 0, edge: 0, kicked: false, dugSet: new Set(s.dug), done: new Set(s.opened) }); this.combo = 0; this.heat = 0; Object.assign(this, { pet: null, find: null, boss: null, waves: [], marks: [], fled: 0, thing: null, cliff: null, tree: null, brink: 0, told: 0 });
     if (start) s.safe ??= { x: start.x, z: start.z, y: start.y }; Object.assign(this.p, { quick: 1, slow: 1, lock: false });
   }
   // ---- places on the map
@@ -119,15 +119,16 @@ export class Game {
   // ---- abilities, and plans on scraps of paper
   learn(id) { const s = this.s; if (!MOVES[id] || s.moves.includes(id)) return false; s.moves.push(id); s.move ??= id; this.say('learnt', id); return true; }
   practise(id) { if (id && !this.s.moves.includes(id)) return; this.s.move = id; this.edge = 0; }
-  // the weapon whose plan is being pieced together, if there is one left
-  get plan() { return Object.keys(PLANS).find((k) => (this.s.scraps[k] || 0) < PLANS[k] && !this.has(k)); }
+  // the weapon whose plan is being pieced together, if there is one left. The city and the suburbs each have a plan of their own, which comes first there
+  get plan() { const first = PLANNED[this.theme]; return [...(first ? [first] : []), ...Object.keys(PLANS)].find((k) => (this.s.scraps[k] || 0) < PLANS[k] && !this.has(k)); }
   piece() { const k = this.plan; if (!k) return; const n = (this.s.scraps[k] = (this.s.scraps[k] || 0) + 1); this.say('scrap', { id: k, n, most: PLANS[k] }); }
   // ---- the city: stores and carts, the arcade, the fountain, and searching bins
-  // each store has only one scrap to sell; `u` is the store
-  gone(id, u) { return MOVES[id] ? this.s.moves.includes(id) : id === 'scrap' && (!this.plan || this.done.has(u.id)); }
+  // most stores have only one scrap to sell; `u` is the store. A second one is remembered as the next tile along
+  scrapsAt(u) { const [x, z] = u.id.split(',').map(Number); return Array.from({ length: STALLS[u.shop]?.scraps || 1 }, (_, i) => x + i + ',' + z).filter((id) => !this.done.has(id)); }
+  gone(id, u) { return MOVES[id] ? this.s.moves.includes(id) : id === 'scrap' && (!this.plan || !this.scrapsAt(u).length); }
   shop(u, id) {
     const o = STALLS[u.shop]?.goods?.find((q) => q.id === id), s = this.s; if (!o || this.gone(id, u) || (s.treasure.coin || 0) < o.cost) return false; const left = this.give(id, o.n); if (left) { if (left < o.n) this.less(s.items, id, o.n - left); this.say('full'); return false; }
-    this.pays(o.cost); if (id === 'scrap') this.finish(u); this.say('sold', o); return true;
+    this.pays(o.cost); if (id === 'scrap') this.finish({ id: this.scrapsAt(u)[0] }); this.say('sold', o); return true;
   }
   finish(u) { this.done.add(u.id); this.s.opened.push(u.id); }
   // one coin, one go. Being lucky often gives a second chance
@@ -135,24 +136,78 @@ export class Game {
   wish(u) { if (this.power.lucky > 5) { this.say('wished', false); return false; } if (!this.pays(1)) { this.say('nocoin'); return false; } this.boost('lucky'); this.say('wished', u); return true; }
   // each one can be searched once. Now and then something is hiding in it
   search(u) {
-    const S = SEARCH[u.name], s = this.s, p = this.p; if (!S || this.done.has(u.id) || this.down || this.act) return false; this.finish(u); this.thing = null; p.face = Math.atan2(u.x - p.x, u.z - p.z); this.say('search', u); const books = Object.keys(MOVES).filter((k) => !s.moves.includes(k) && !this.drops.some((o) => o.id === k));
+    const S = SEARCH[u.name], s = this.s, p = this.p; if (!S || this.done.has(u.id) || this.down || this.act) return false; this.finish(u); this.thing = null; p.face = Math.atan2(u.x - p.x, u.z - p.z); this.say('search', u); const books = Object.keys(MOVES).filter((k) => !MOVES[k].lesson && !s.moves.includes(k) && !this.drops.some((o) => o.id === k));
+    if (S.loot) { let k = pick(S.loot); if (k === 'none' && this.power.lucky) k = pick(S.loot); if (k === 'scrap' && !this.plan) k = 'coin1'; if (k === 'none') this.say('empty', u); else this.spill(...(k.startsWith('coin') ? ['coin', +k.slice(4)] : [k, 1]), u.x, u.z, u.y0, u.r + 0.9, 0.6); return true; }
     if (rnd() < S.lurk && !this.nearFire(u.x, u.z)) { const way = Math.atan2(p.x - u.x, p.z - u.z); for (const a of [2.4, -2.4, 1.6, -1.6, Math.PI, 0.8, -0.8]) { const x = u.x + Math.sin(way + a) * (u.r + 1), z = u.z + Math.cos(way + a) * (u.r + 1), t = this.world.tile(x, z); if (!t || t.kind || Math.abs(this.world.floor(x, z) - u.y0) > 0.5) continue; const b = this.add(S.who, x, z, true); b.angry = true; b.wait = 0.8; b.mt = 0.6; this.say('lurk', b); this.spill('coin', 1, u.x, u.z, u.y0, u.r + 1.1, 0.7); return true; } }
     for (let i = 0; i < S.finds; i++) { let id = pick(this.power.lucky ? { ...LOOT, scrap: 6, book: 1.5, pocketwatch: 1.5 } : LOOT); if (id === 'book') id = books.length ? books.splice(Math.floor(rnd(books.length)), 1)[0] : 'coin'; if (id === 'scrap' && (!this.plan || PLANS[this.plan] - (s.scraps[this.plan] || 0) <= this.drops.filter((o) => o.id === 'scrap').length)) id = 'coin'; this.spill(id, 1, u.x, u.z, u.y0, u.r + 1.1, 0.7); } return true;
+  }
+  // ---- the suburbs: birdbaths, barbecues, rides, and the dog
+  tip(u) {
+    if (this.down || this.act) return false; if (!this.pays(1)) { this.say('nocoin'); return false; } let k = pick(GIFTS); if (k === 'none' && this.power.lucky) k = pick(GIFTS); this.p.face = Math.atan2(u.x - this.p.x, u.z - this.p.z); this.say('tipped', u);
+    for (let i = 0; i < 3; i++) { const a = i * 2.1 + rnd(0.6), b = this.add('robin', u.x + Math.sin(a) * 0.5, u.z + Math.cos(a) * 0.5, false); if (b) { b.up = 0.7; b.mood = 'flee'; b.mt = 2.4; b.dir = a; } }
+    if (k !== 'none') this.spill(...(k.startsWith('coin') ? ['coin', +k.slice(4)] : [k, 1]), u.x, u.z, u.y0, u.r + 1.1, 0.7); return k;
+  }
+  // everything that could go on the barbecue now: what it becomes, and what it is made from
+  get menu() { return Object.entries(COOKING).flatMap(([id, o]) => o.from.filter((k) => (this.s.items[k] || 0) >= o.n).map((k) => ({ id, from: k, n: o.n }))); }
+  cook(id, from) { const o = COOKING[id], s = this.s; if (!o?.from.includes(from) || (s.items[from] || 0) < o.n) return false; this.less(s.items, from, o.n); if (this.give(id)) { s.items[from] = (s.items[from] || 0) + o.n; this.say('full'); return false; } this.say('cooked', id); return true; }
+  // On a ride the explorer's own place is the middle of it, and `act.at` is where they are drawn: their feet if `act.stand`, or else their seat. `act.k` is how far the moving part has turned.
+  ride(u) {
+    const p = this.p; if (this.down || this.act || this.warp || p.air || p.leap) return false; const s = Math.sin(u.turn), c = Math.cos(u.turn), x = (p.x - u.x) * c - (p.z - u.z) * s, z = (p.x - u.x) * s + (p.z - u.z) * c;
+    p.seat = { x: p.x, y: p.y, z: p.z }; Object.assign(p, { x: u.x, z: u.z, y: u.y0, vx: 0, vz: 0, kx: 0, kz: 0, pace: 0 }); this.act = { kind: 'rest', ride: u.name, u, t: 0, free: false, side: x < 0 ? -1 : 1, way: z < 0 ? -1 : 1, from: Math.atan2(x, z), k: 0, beat: 0 }; this.world.ride(u, true); this.say('settle', u); this.riding(0); return true;
+  }
+  riding(dt) {
+    const a = this.act, u = a.u, p = this.p, s = Math.sin(u.turn), c = Math.cos(u.turn), t = a.t, at = (x, y, z) => (a.at = { x: u.x + x * c + z * s, y: u.y0 + y, z: u.z - x * s + z * c }), beat = (n, what) => { if (n !== a.beat) { a.beat = n; this.say(what, a); } }; a.stand = false;
+    if (a.ride === 'swings') { a.k = Math.min(0.85, t * 0.2) * Math.sin(t * 2.7); at(a.side * 0.45, 1.7 - Math.cos(a.k) * 1.3, a.way * Math.sin(a.k) * 1.3); p.face = u.turn + (a.way < 0 ? Math.PI : 0); beat(Math.floor((t * 2.7) / Math.PI), 'creak'); }
+    else if (a.ride === 'seesaw') { a.k = 0.2 * Math.cos(t * 2.8); at(a.side * 0.86, 0.45 + Math.sin(a.k) * a.side * 0.86, 0); p.face = Math.atan2(-a.side * c, a.side * s); beat(Math.floor((t * 2.8) / Math.PI), 'creak'); }
+    else if (a.ride === 'roundabout') { a.k += Math.min(3.4, t * 0.9) * dt; const q = a.from + a.k; at(Math.sin(q) * 0.5, 0.29, Math.cos(q) * 0.5); p.face = u.turn + q; beat(Math.floor(a.k / Math.PI), 'whirl'); }
+    else if (a.ride === 'paddlingpool') { a.stand = true; a.k = Math.abs(Math.sin(t * 4)); at(0, 0.1 + a.k * 0.45, 0); p.face = u.turn + t * 0.7; beat(Math.floor((t * 4) / Math.PI), 'splish'); }
+    else { // up the ladder of the slide, and down
+      p.face = Math.atan2(-c, s); if (t < 0.9) { a.stand = true; at(1.12 - 0.4 * (t / 0.9) ** 3, t / 0.9, 0); beat(Math.floor(t * 4.5), 'rung'); } else { const k = Math.max(0, t - 1.15) / 0.75, x = 0.45 - 1.55 * Math.min(1, k * k); at(x, 0.64 + (x + 0.33) * 0.573, 0); if (t > 1.15) beat(99, 'whee');
+        if (k >= 1) { at(-1.55, 0, 0); const q = { ...a.at }; if (!this.world.shut(q.x, q.z) && !this.world.tile(q.x, q.z).kind && Math.abs(this.world.floor(q.x, q.z) - u.y0) < 0.3 && !this.world.clear({ ...q }, 0.27)) p.seat = q; this.rise(); this.say('land', p); } } }
+  }
+  // The dog: out of its house, it follows the explorer about. Every so often it runs to something buried and jumps up and down there.
+  call(u) {
+    if (this.down || this.act) return false; if (this.pet) { this.say('onedog'); return false; } for (const a of [0, 0.5, -0.5, 1, -1, 2, -2, Math.PI]) { const x = u.x + Math.sin(u.turn + a) * (u.r + 0.4), z = u.z + Math.cos(u.turn + a) * (u.r + 0.4), t = this.world.tile(x, z); if (!t || t.kind || Math.abs(this.world.floor(x, z) - u.y0) > 0.5) continue;
+      const b = this.add(hash(this.seed, Math.floor(u.x), Math.floor(u.z), 431) < 0.35 ? 'corgi' : 'dog', x, z, false); Object.assign(b, { face: u.turn + a, mood: 'pet', kind: { ...b.kind, climb: 3.2, damp: 1 }, pet: { mode: 'heel', t: 0, wait: 5, left: 4, lost: 0, told: new Set() } }); this.pet = b; this.s.picked[u.id] = Math.round(this.s.time); this.boost('dog'); this.thing = null; this.say('dog', b); return true; }
+    return false;
+  }
+  // back to the explorer's side, if it was left behind
+  fetchDog(b) { const p = this.p; let to = [p.x, p.z]; for (let k = 0; k < 8; k++) { const a = p.face + Math.PI + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.7, x = p.x + Math.sin(a) * 1.3, z = p.z + Math.cos(a) * 1.3, t = this.world.tile(x, z); if (t && !t.kind && Math.abs(this.world.floor(x, z) - p.y) < 0.6 && this.world.soil(x, z) !== 3) { to = [x, z]; break; } } [b.x, b.z] = to; b.y = this.world.floor(...to) ?? p.y; b.kx = b.kz = 0; Object.assign(b.pet, { mode: 'heel', lost: 0 }); b.age = 0; this.find = null; }
+  // can something as big as a dog, or the explorer behind it, run straight from here to there?
+  straight(b, x, z) { const w = this.world, d = Math.hypot(x - b.x, z - b.z), n = Math.ceil(d / 0.35); let h = b.y; for (let i = 1; i <= n; i++) { const q = { x: b.x + ((x - b.x) * i) / n, z: b.z + ((z - b.z) * i) / n, y: 0 }, t = w.tile(q.x, q.z); if (!t || t.kind) return false; q.y = w.floor(q.x, q.z); if (Math.abs(q.y - h) > 0.5 || w.clear(q, 0.27)) return false; h = q.y; } return true; }
+  // something to sniff out: a patch that glints, if there is one close by, or else a find of the dog's own
+  scent(b) {
+    const p = this.p; for (const o of this.spots.values()) if (o.type === GLINT && !b.pet.told.has(o.id) && Math.hypot(o.x - p.x, o.z - p.z) < 11 && this.straight(b, o.x, o.z)) return o;
+    for (let k = 0; k < 70; k++) { const a = rnd(TAU), d = rnd(2, 8), x = Math.floor(p.x + Math.sin(a) * d) + 0.5, z = Math.floor(p.z + Math.cos(a) * d) + 0.5, id = Math.floor(x) + ',' + Math.floor(z); if (this.world.soil(x, z) || this.spots.has(id) || this.dugSet.has(id) || !this.straight(b, x, z)) continue; return { id, type: GLINT, x, z, y: this.world.floor(x, z), on: false, pup: 1 }; } return null;
+  }
+  tag(b, x, z, d, dt) {
+    const q = b.pet; q.t += dt; b.nose = 0; b.pace = 0; if (!this.power.dog) { this.pet = this.find = null; b.pet = null; b.kind = CREATURE[b.name]; b.up = 0; b.mood = 'flee'; b.mt = 2.4; b.dir = Math.atan2(-x, -z); this.say('dogoff', b); return; }
+    const run = (tx, tz, v, near) => { const u = tx - b.x, w = tz - b.z, r = Math.hypot(u, w); if (r <= near) { this.go(b, 0, 0, dt); q.lost = 0; return true; } const was = [b.x, b.z], a = Math.atan2(u, w) + (q.lost > 0.3 ? (Math.floor(q.t * 1.3) % 2 ? 1.1 : -1.1) : 0), go = Math.min(v, r / dt); this.go(b, Math.sin(a) * go, Math.cos(a) * go, dt); b.pace = v; q.lost = Math.hypot(b.x - was[0], b.z - was[1]) < v * dt * 0.35 ? q.lost + dt : Math.max(0, q.lost - dt * 0.5); return false; }, home = (wait) => { q.mode = 'heel'; q.wait = wait; b.up = 0; this.find = null; };
+    if (q.mode === 'heel') {
+      b.up *= Math.exp(-dt * 12); if (d < 0.75) { const a = this.p.face + (Math.floor(q.t / 1.2) % 2 ? 1.9 : -1.9); run(this.p.x + Math.sin(a) * 1.3, this.p.z + Math.cos(a) * 1.3, 2.6, 0.1); } else if (run(this.p.x, this.p.z, d > 5 ? 8 : d > 2.4 ? 5.6 : 2.6, 1.35)) b.face += angle(Math.atan2(x, z) - b.face) * Math.min(1, dt * 6); if (q.lost > 1.6 && d > 3) { this.fetchDog(b); return; }
+      if ((q.wait -= dt) < 0 && q.left > 0 && d < 5 && !this.p.air) { const o = this.scent(b); if (!o) { q.wait = 1.5; return; } const r = Math.hypot(o.x - b.x, o.z - b.z) || 1; Object.assign(q, { mode: 'sniff', o, tx: o.x - ((o.x - b.x) / r) * Math.min(r, 0.75), tz: o.z - ((o.z - b.z) / r) * Math.min(r, 0.75), end: q.t + 6, nose: 0, lost: 0 }); this.say('sniff', b); }
+    } else if (q.mode === 'sniff') {
+      b.nose = 1; if (q.t > q.end || d > 14 || (!q.o.pup && !this.spots.has(q.o.id))) { home(3); return; } if (!run(q.tx, q.tz, 3.4, 0.2)) return; b.face += angle(Math.atan2(q.o.x - b.x, q.o.z - b.z) - b.face) * Math.min(1, dt * 9); if ((q.nose += dt) < 0.8) return;
+      const o = q.o; if (o.pup) { if (this.world.soil(o.x, o.z) || this.spots.has(o.id)) { home(1); return; } this.spots.set(o.id, o); this.say('spot', o); } q.told.add(o.id); q.left--; Object.assign(q, { mode: 'point', jump: 0, beat: 0 }); this.find = o; this.say('dogfind', { b, o, first: true });
+    } else { // jumping for joy, until it is dug up
+      this.go(b, 0, 0, dt); if (this.spots.get(q.o.id) !== q.o) { b.up = 0; this.say('dogglad', b); home(rnd(9, 14)); return; } q.jump += dt; if (q.jump > 24 || d > 15) { home(rnd(6, 9)); return; }
+      const c = q.jump % 4.2; b.up = c < 1.9 ? Math.abs(Math.sin((c * Math.PI) / 0.475)) * 0.62 : 0; b.face += angle(Math.atan2(x, z) - b.face) * Math.min(1, dt * 8); const n = Math.floor(q.jump / 4.2); if (n > q.beat) { q.beat = n; this.say('dogfind', { b, o: q.o, first: false }); }
+    }
   }
   // ---- resting on the furniture: hearts come back until the explorer moves, jumps, or is hit
   rest(u) {
     const p = this.p; if (this.down || this.act || this.warp || p.air || p.leap) return false; const s = Math.sin(u.turn), c = Math.cos(u.turn), side = u.wide ? ((p.x - u.x) * c - (p.z - u.z) * s < 0 ? -u.wide : u.wide) : 0;
     p.seat = { x: p.x, y: p.y, z: p.z }; Object.assign(p, { x: u.x + c * side, z: u.z - s * side, y: u.y0, vx: 0, vz: 0, kx: 0, kz: 0, pace: 0, face: u.turn - (u.inward ? Math.sign(side) * (Math.PI / 2) : 0) }); this.act = { kind: 'rest', pose: u.pose, t: 0, free: false }; this.heat = 0; this.say('settle', u); return true;
   }
-  rise() { const p = this.p; if (this.act?.kind !== 'rest') return; this.act = null; Object.assign(p, p.seat); p.seat = null; this.thing = null; this.heat = 0; }
+  rise() { const p = this.p; const a = this.act; if (a?.kind !== 'rest') return; if (a.ride) this.world.ride(a.u, false); this.act = null; Object.assign(p, p.seat); p.seat = null; this.thing = null; this.heat = 0; }
   resting(dt, len) {
-    const a = this.act, p = this.p, s = this.s; a.t += dt; if (len < 0.2) a.free = true; else if (a.free && a.t > 0.25 && len > 0.35) { this.rise(); return; } if ((this.heat += dt) > 1) { this.heat = 0; if (s.hp < s.most) { this.heal(0.5); if (s.hp >= s.most) this.say('rested'); } }
-    this.next = Math.max(this.next, 3); this.thing = { up: 1, x: p.x, z: p.z, y: p.y + 1.1, label: s.hp < s.most ? 'Resting…' : 'Fully rested' }; this.ripe = this.cliff = this.tree = null; this.live(dt); this.fling(dt); // nothing new comes along meanwhile
+    const a = this.act, p = this.p, s = this.s; a.t += dt; if (len < 0.2) a.free = true; else if (a.free && a.t > 0.25 && len > 0.35) { this.rise(); return; } if (a.ride) { this.riding(dt); if (!this.act) return; } else if ((this.heat += dt) > 1) { this.heat = 0; if (s.hp < s.most) { this.heal(0.5); if (s.hp >= s.most) this.say('rested'); } }
+    this.next = Math.max(this.next, 3); this.thing = { up: 1, x: p.x, z: p.z, y: p.y + 1.1, label: a.ride ? '' : s.hp < s.most ? 'Resting…' : 'Fully rested' }; this.ripe = this.cliff = this.tree = null; this.live(dt); this.fling(dt); // nothing new comes along meanwhile
   }
   // the nearest piece of furniture to use from here, but never through a wall
   furniture() {
     const p = this.p, cx = Math.floor(p.x / 16), cz = Math.floor(p.z / 16); let best = null, r = 0.6; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const u of this.world.map.get(cx + a + ',' + (cz + b))?.uses || []) {
-      if (Math.abs(u.y0 - p.y) > 0.6 || (u.what === 'search' && this.done.has(u.id))) continue; const x = p.x - u.x, z = p.z - u.z, s = Math.sin(u.turn), c = Math.cos(u.turn), k = Math.max(-u.half, Math.min(u.half, x * c - z * s)), d = Math.hypot(x - c * k, z + s * k) - u.r; if (d < r && this.world.tile(p.x - (x - c * k) / 2, p.z - (z + s * k) / 2)?.kind !== BUILT) { r = d; best = { use: u, d, x: u.x, z: u.z, y: u.y0 + u.y, label: u.label }; }
+      if (Math.abs(u.y0 - p.y) > (u.front ? 2.2 : 0.6) || (u.what === 'search' && this.done.has(u.id)) || (u.what === 'call' && (this.pet || u.id in this.s.picked))) continue; const x = p.x - u.x, z = p.z - u.z, s = Math.sin(u.turn), c = Math.cos(u.turn), k = Math.max(-u.half, Math.min(u.half, x * c - z * s)), d = Math.hypot(x - c * k, z + s * k) - u.r; if (d < r && this.world.tile(p.x - (x - c * k) / 2, p.z - (z + s * k) / 2)?.kind !== BUILT) { r = d; best = { use: u, d, x: u.x, z: u.z, y: u.y0 + u.y, label: u.label }; }
     } return best;
   }
   // the odd book, the ladder behind it, and the counter
@@ -203,7 +258,7 @@ export class Game {
   // ---- buttons
   // `tree` is what an axe is swung at. An axe in the hand goes for the nearest one when there is nothing to fight.
   attack(id = this.s.weapon, tree = null) {
-    this.rise(); if (this.down || this.act || this.warp || this.p.leap) return; const move = tree ? null : this.s.move; let w = WEAPON[id], spin = false; if (move === 'flyingkick' && this.p.air && !this.kicked) { this.kick(w); return; }
+    this.rise(); if (this.down || this.act || this.warp || this.p.leap) return; const move = tree ? null : this.s.move; let w = WEAPON[id], spin = false; if (move === 'flyingkick' && this.p.air && !this.kicked) { this.kick(w); return; } if (move === 'groundpound' && this.p.air) { this.act = { kind: 'pound', t: 0, w }; this.p.vy = Math.max(this.p.vy, 2.5); this.say('plunge', this.p); return; }
     if (move === 'ironfists') { id = 'ironfists'; w = fists(w); } if (move === 'spinstrike' && this.held > 0.55 && (this.nearest(2.6) || !(w.shoots || (w.chops && this.treeNear())))) { spin = true; this.held = 0; w = { ...w, hurt: w.hurt * 1.5, reach: (w.shoots ? 1.2 : w.reach) + 0.35, arc: 4, time: 0.5, shove: w.shove + 3 }; } else if (w.shoots) { this.shoot(id, w); return; }
     this.combo = (this.combo + 1) % 2; const b = tree || this.nearest(w.reach + 1.1) || (tree = w.chops ? this.treeNear() : null); if (b) this.p.face = Math.atan2(b.x - this.p.x, b.z - this.p.z); this.act = { kind: 'swing', t: 0, time: w.time, w, id, tree, spin, side: this.combo, hit: new Set(), land: false }; this.say(spin ? 'spin' : 'swing', id);
   }
@@ -231,7 +286,7 @@ export class Game {
   finishDig(at) {
     const w = this.world, id = at.x + ',' + at.z, x = at.x + 0.5, z = at.z + 0.5, luck = DIGGER[this.s.digger].luck + (this.power.lucky ? 0.25 : 0), spot = this.spots.get(id); this.s.dug.push(id); this.dugSet.add(id); w.dig(x, z); this.say('dug', { x, z, y: at.y });
     if (spot?.type === GLINT) {
-      this.done.add(id); this.s.opened.push(id); this.spots.delete(id); this.say('unspot', spot); this.say('found'); const T = this.T; this.spill(pick(T.treasure), 1, x, z, at.y); if (rnd() < 0.55 + luck) this.spill(T.gem, 1, x, z, at.y); if (T.rare && rnd() < T.rare[1] * (1 + luck)) this.spill(T.rare[0], 1, x, z, at.y); this.spill(T.ore, rnd() < 0.5 ? 2 : 1, x, z, at.y);
+      this.spots.delete(id); this.say('unspot', spot); this.say('found'); const T = this.T; if (spot.pup) { this.spill(pick(T.treasure), 1, x, z, at.y); this.spill(T.ore, rnd() < 0.5 ? 2 : 1, x, z, at.y); if (rnd() < 0.15 + luck / 2) this.spill(T.gem, 1, x, z, at.y); return; } this.done.add(id); this.s.opened.push(id); this.spill(pick(T.treasure), 1, x, z, at.y); if (rnd() < 0.55 + luck) this.spill(T.gem, 1, x, z, at.y); if (T.rare && rnd() < T.rare[1] * (1 + luck)) this.spill(T.rare[0], 1, x, z, at.y); this.spill(T.ore, rnd() < 0.5 ? 2 : 1, x, z, at.y);
       if (rnd() < 0.12 && !this.has('spear')) this.spill('spear', 1, x, z, at.y); return;
     }
     let damp = 0, wood = 0; for (let a = -3; a <= 3; a++) for (let b = -3; b <= 3; b++) if (wet(w.tile(x + a, z + b))) damp = 1; const c = w.map.get(Math.floor(x / 16) + ',' + Math.floor(z / 16)); if (c) for (let i = 0; i < c.solid.length; i += 4) if (Math.hypot(c.solid[i] - x, c.solid[i + 1] - z) < 4) wood++;
@@ -247,7 +302,7 @@ export class Game {
       const j = this.warp; j.t += dt; if (!j.done && j.t > 0.28) { j.done = true; p.put(j.to.x, j.to.z, this.world.floor(j.to.x, j.to.z) ?? j.to.y, p.face); p.jump = false; this.say('jumped', j.to); } if (j.t > 0.55) this.warp = null; this.live(dt); return;
     }
     if (this.act?.kind === 'rest') { this.resting(dt, Math.hypot(dx, dz)); return; }
-    p.pull = this.T.yards ? (this.world.tile(p.x, p.z)?.surf ? 1 : this.T.yards) : this.T.pull || 1; p.wades = this.has('wellies'); p.floats = this.has('cloak'); p.spring = this.has('moonboots') ? 1.36 : 1; this.shield = Math.max(0, this.shield - dt); this.chill = Math.max(0, this.chill - dt); p.quick = this.stride() * (this.power.swift ? 1.35 : 1) * (this.chill ? 0.6 : 1); p.slow = this.act ? (['swing', 'shoot', 'kick'].includes(this.act.kind) ? 0.5 : 0.001) : 1; p.lock = !!this.act;
+    p.pull = this.T.yards ? (this.world.tile(p.x, p.z)?.surf ? 1 : this.T.yards) : this.T.pull || 1; p.wades = this.has('wellies'); p.floats = this.has('cloak') && this.act?.kind !== 'pound'; p.spring = this.has('moonboots') ? 1.36 : 1; this.shield = Math.max(0, this.shield - dt); this.chill = Math.max(0, this.chill - dt); p.quick = this.stride() * (this.power.swift ? 1.35 : 1) * (this.chill ? 0.6 : 1); p.slow = this.act ? (['swing', 'shoot', 'kick', 'pound'].includes(this.act.kind) ? 0.5 : 0.001) : 1; p.lock = !!this.act;
     if (this.act?.kind === 'dig' && Math.hypot(dx, dz) > 0.6 && this.act.t > 0.12 && this.act.land) this.act = null; // walking off stops the digging
     const line = p.leap?.line; p.move(this.world, dx, dz, dt, (w, q) => this.say(w, q)); if (line && !p.leap) this.hold = [...this.spots.values()].find((o) => Math.hypot(o.x - p.x, o.z - p.z) < 1.25) || null; this.ledge(dt, dx, dz); // a climb never ends by going straight through a portal
     if (!p.air) this.kicked = false; this.acting(dt); if (this.rooms) this.slide(); if (this.has('medipack')) { if (s.hp >= s.most) this.mend = 0; else if ((this.mend = (this.mend || 0) + dt) > 12) { this.mend = 0; this.heal(0.5); } } this.singe(dt); this.touch(dt); this.live(dt); this.fling(dt); if (this.T.boss) arena(this, dt); else this.spawn(dt); this.thing = this.down || p.leap ? null : this.thingNear(); this.ripe = this.down || this.p.leap ? null : this.fruitNear(); if (this.ripe && this.thing?.use && Math.hypot(this.ripe.x - p.x, this.ripe.z - p.z) - this.ripe.r < this.thing.d) this.thing = null;
@@ -269,6 +324,8 @@ export class Game {
     } else if (a.kind === 'kick') { // carried along through the air until something is hit, or the ground is
       if (!a.hit.size) { const b = a.b && !a.b.dead && a.b; if (b) { const d = Math.hypot(b.x - p.x, b.z - p.z); p.face = Math.atan2(b.x - p.x, b.z - p.z); p.vy = Math.max(-14, Math.min(4, (b.y + b.up + 0.2 - p.y) / Math.max(0.05, (d - 0.5) / 10))); } p.kx = Math.sin(p.face) * 10; p.kz = Math.cos(p.face) * 10; } for (const b of this.beasts) { if (!b.bad || b.dead || a.hit.has(b) || b.mood === 'rouse' || Math.abs(b.y + b.up - p.y) > 1.6) continue; const x = b.x - p.x, z = b.z - p.z; if (Math.hypot(x, z) - b.r > 0.75) continue; if (!a.hit.size) { p.kx = p.kz = 0; p.vy = 3.4; } a.hit.add(b); this.land(b, KICK, x, z, Math.max(2, a.w.hurt * 1.5), 13, 0.45); }
       if (a.t >= a.time || (a.t > 0.1 && !p.air)) { this.act = null; if (!a.hit.size) { p.kx *= 0.3; p.kz *= 0.3; } }
+    } else if (a.kind === 'pound') { // straight down, and everything close by is thrown back
+      if (p.air && !a.land) { if (a.t > 0.12) p.vy = -19; } else if (!a.land) { a.land = a.t; this.say('thump', p); for (const b of [...this.beasts]) { const x = b.x - p.x, z = b.z - p.z; if (!b.bad || b.dead || b.mood === 'rouse' || Math.hypot(x, z) - b.r > 2.2 || Math.abs(b.y - p.y) > 1.3) continue; this.land(b, KICK, x, z, Math.max(2, a.w.hurt * 1.25), 12, 0.6); } } else if (a.t > a.land + 0.22) this.act = null; if (a.t > 4) this.act = null;
     } else if (a.kind === 'remote') { if (a.t >= a.time) { this.act = null; this.say('remote'); }
     } else {
       if (!a.land && a.t > a.time * 0.55) { a.land = true; a.left--; this.say('strike', a.at); if (a.left <= 0) this.finishDig(a.at); }
@@ -283,7 +340,7 @@ export class Game {
   }
   // down: loose resources stay here in a bag; everything else is kept
   fall() { const p = this.p, s = this.s, lost = {}; for (const k in s.items) if (RES[k]) { lost[k] = s.items[k]; delete s.items[k]; } if (Object.keys(lost).length) s.bags.push({ x: +p.x.toFixed(2), z: +p.z.toFixed(2), y: +p.y.toFixed(2), items: lost }); this.down = 0.001; this.act = null; this.power = {}; this.say('fall', lost); }
-  wake() { const s = this.s; s.hp = s.most; this.down = 0; this.safeT = 3; this.next = 12; for (const b of this.beasts) this.say('away', b); this.beasts = []; this.shots = []; Object.assign(this, { boss: null, waves: [], marks: [] }); this.gather(); this.p.put(s.safe.x, s.safe.z, s.safe.y, Math.PI / 4); this.say('wake', s.safe); }
+  wake() { const s = this.s; s.hp = s.most; this.down = 0; this.safeT = 3; this.next = 12; for (const b of this.beasts) this.say('away', b); this.beasts = []; this.shots = []; Object.assign(this, { pet: null, find: null, boss: null, waves: [], marks: [] }); this.gather(); this.p.put(s.safe.x, s.safe.z, s.safe.y, Math.PI / 4); this.say('wake', s.safe); }
   // leaving a place: treasure and gear still lying about comes along
   gather() { for (const o of this.drops) if (!RES[o.id] && !POWER[o.id]) this.give(o.id); this.drops = []; }
   // things the player walks up to
@@ -329,8 +386,8 @@ export class Game {
     const p = this.p;
     for (let i = this.beasts.length - 1; i >= 0; i--) {
       const b = this.beasts[i]; b.age += dt; b.flash = Math.max(0, b.flash - dt); const x = p.x - b.x, z = p.z - b.z, d = Math.hypot(x, z);
-      if (b.dead) { b.dead += dt; this.go(b, 0, 0, dt); if (b.dead > (b.kind.fade || 0.45)) { this.say('away', b); this.beasts.splice(i, 1); } continue; } if ((d > 30 * this.wide && !b.kind.boss) || this.world.tile(b.x, b.z) === null) { this.say('away', b); this.beasts.splice(i, 1); continue; }
-      if (b.cold) b.cold = Math.max(0, b.cold - dt); if (b.burn) { const was = Math.ceil(b.burn); b.burn = Math.max(0, b.burn - dt); if (Math.ceil(b.burn) < was) { b.hp -= 1; b.flash = 0.1; if (b.hp <= 0) { this.slay(b); continue; } } } const own = b.cold ? dt * 0.45 : dt; b.mt -= own; if (b.bad) this.menace(b, x, z, d, own); else this.wander(b, x, z, d, dt);
+      if (b.pet && (d > 13 || !this.world.tile(b.x, b.z))) { this.fetchDog(b); continue; } if (b.dead) { b.dead += dt; this.go(b, 0, 0, dt); if (b.dead > (b.kind.fade || 0.45)) { this.say('away', b); this.beasts.splice(i, 1); } continue; } if ((d > 30 * this.wide && !b.kind.boss) || this.world.tile(b.x, b.z) === null) { this.say('away', b); this.beasts.splice(i, 1); continue; }
+      if (b.cold) b.cold = Math.max(0, b.cold - dt); if (b.burn) { const was = Math.ceil(b.burn); b.burn = Math.max(0, b.burn - dt); if (Math.ceil(b.burn) < was) { b.hp -= 1; b.flash = 0.1; if (b.hp <= 0) { this.slay(b); continue; } } } const own = b.cold ? dt * 0.45 : dt; b.mt -= own; if (b.bad) this.menace(b, x, z, d, own); else if (b.pet) this.tag(b, x, z, d, dt); else this.wander(b, x, z, d, dt);
       for (const o of this.beasts) if (o !== b && o.bad && b.bad && !o.dead) { const u = b.x - o.x, v = b.z - o.z, m = b.r + o.r, q = Math.hypot(u, v); if (q < m && q > 0.001) { b.kx += (u / q) * dt * 14; b.kz += (v / q) * dt * 14; } }
     }
   }
@@ -366,7 +423,7 @@ export class Game {
   }
   // snowballs: thrown at where the player is standing, so moving aside is enough
   throwAt(b, d) { const T = 0.35 + d * 0.085, y = b.y + 1.1; this.shots.push({ n: this.id++, x: b.x + Math.sin(b.face) * 0.5, z: b.z + Math.cos(b.face) * 0.5, y, vx: (this.p.x - b.x) / T, vz: (this.p.z - b.z) / T, vy: (this.p.y + 0.4 - y) / T + 7 * T, hurt: 0.75, look: b.kind.shot || 'snowball', fire: !!b.kind.fire, age: 0 }); this.say('throw', b); }
-  fling(dt) { const p = this.p; for (let i = this.shots.length - 1; i >= 0; i--) { const q = this.shots[i]; q.age += dt; q.x += q.vx * dt; q.z += q.vz * dt; q.y += q.vy * dt; if (!q.flat) q.vy -= 14 * dt; const h = this.world.floor(q.x, q.z); if (q.mine) { const b = this.beasts.find((o) => o.bad && !o.dead && o.mood !== 'rouse' && Math.hypot(q.x - o.x, q.z - o.z) < o.r + 0.22 && q.y > o.y + o.up - 0.3 && q.y < o.y + o.up + (o.kind.boss ? 3.5 : 1.4)); if (b) this.land(b, q.mine, q.vx, q.vz); if (b || h === null || (this.world.tile(q.x, q.z)?.kind === BUILT && q.y < h + 2.4) || q.y < h || q.age > (q.mine.reach + 2) / q.mine.fast) { this.shots.splice(i, 1); if (!b) this.say('clink', q); } continue; } const hit = Math.hypot(q.x - p.x, q.z - p.z) < 0.5 && q.y > p.y - 0.2 && q.y < p.y + 1.3; if (hit) { if (this.has('umbrella') && !this.down) this.say('shield', p); else this.hurt(q.hurt, q.x - q.vx, q.z - q.vz, q.fire); } if (hit || h === null || (this.world.tile(q.x, q.z)?.kind === BUILT && q.y < h + 2.4) || q.y < h || q.age > 3) { this.shots.splice(i, 1); this.say('splat', q); } } }
+  fling(dt) { const p = this.p; for (let i = this.shots.length - 1; i >= 0; i--) { const q = this.shots[i]; q.age += dt; q.x += q.vx * dt; q.z += q.vz * dt; q.y += q.vy * dt; if (!q.flat) q.vy -= 14 * dt; const h = this.world.floor(q.x, q.z); if (q.mine) { const b = this.beasts.find((o) => o.bad && !o.dead && o.mood !== 'rouse' && Math.hypot(q.x - o.x, q.z - o.z) < o.r + 0.22 && q.y > o.y + o.up - 0.3 && q.y < o.y + o.up + (o.kind.boss ? 3.5 : 1.4)); if (b) { this.land(b, q.mine, q.vx, q.vz); if (q.mine.splash) { this.say('soak', q); for (const o of this.beasts) if (o !== b && o.bad && !o.dead && o.mood !== 'rouse' && Math.hypot(o.x - b.x, o.z - b.z) < q.mine.splash + o.r && Math.abs(o.y - b.y) < 1.5) this.land(o, q.mine, o.x - b.x, o.z - b.z, q.mine.hurt / 2, q.mine.shove / 2); } } if (b || h === null || (this.world.tile(q.x, q.z)?.kind === BUILT && q.y < h + 2.4) || q.y < h || q.age > (q.mine.reach + 2) / q.mine.fast) { this.shots.splice(i, 1); if (!b) this.say('clink', q); } continue; } const hit = Math.hypot(q.x - p.x, q.z - p.z) < 0.5 && q.y > p.y - 0.2 && q.y < p.y + 1.3; if (hit) { if (this.has('umbrella') && !this.down) this.say('shield', p); else this.hurt(q.hurt, q.x - q.vx, q.z - q.vz, q.fire); } if (hit || h === null || (this.world.tile(q.x, q.z)?.kind === BUILT && q.y < h + 2.4) || q.y < h || q.age > 3) { this.shots.splice(i, 1); this.say('splat', q); } } }
   // the nearest portal, for the pointer and the sign over it
   portalNear(r = 32) { let best = null; for (const o of this.spots.values()) if (o.type === PORTAL) { const d = Math.hypot(o.x - this.p.x, o.z - this.p.z); if (d < r) { r = d; best = o; } } return best; }
   // where the finder should point: the nearest chest or glint nearby

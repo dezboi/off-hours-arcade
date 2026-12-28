@@ -63,6 +63,7 @@ const FILES = [
   'js/wilds.js',
   'js/worker.js',
   'js/world.js',
+  'js/yardlife.js',
   'lib/three.core.min.js',
   'lib/three.module.min.js',
   'style.css',
