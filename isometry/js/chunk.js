@@ -6,6 +6,7 @@ import { K } from './kinds.js';
 import { spotAt, aimAt } from './spots.js';
 import { lookOf, scatter } from './looks.js';
 import { KERB, soft } from './town.js';
+import { VOID, FACADE } from './rooms.js';
 
 const P = C + 4;                                    // the chunk's tiles plus two around it
 const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
@@ -53,7 +54,7 @@ export function buildChunk(land, cx, cz) {
   };
 
   for (let z = 0; z < C; z++) for (let x = 0; x < C; x++) {
-    const t = tile(x, z), gx = X0 + x, gz = Z0 + z, drop = t.kind ? BED : 0, pts = [], cols = [], speck = 0.955 + hash(seed, gx, gz, 3) * 0.09, chk = (gx + gz) & 1 ? 1.018 : 0.982;
+    const t = tile(x, z); if (L?.face && t.surf === VOID) continue; const gx = X0 + x, gz = Z0 + z, drop = t.kind ? BED : 0, pts = [], cols = [], speck = 0.955 + hash(seed, gx, gz, 3) * 0.09, chk = (gx + gz) & 1 ? 1.018 : 0.982;
     const wetNear = !t.kind && [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]].some(([a, b]) => tile(x + a, z + b).kind);
     for (let c = 0; c < 4; c++) {
       const i = x + CX[c], j = z + CZ[c], [nx, nz] = nudge(i, j), y = corner(t.h, t.shape, c) - drop; pts.push([nx, y, nz]);
@@ -111,11 +112,14 @@ export function buildChunk(land, cx, cz) {
     }
   }
   // in town: a pale kerb, or a wall of brick or stone with a coping along the top
+  // the sides of a high platform indoors: framed panels, with a coloured band near the top
   function townWall(a, b, la, lb, t, gx, gz, d) {
     const out = DIRS[d], up = Math.max(a[1] - la, b[1] - lb), at = (p, y, push) => [p[0] + out[0] * push, y, p[2] + out[1] * push], flat = (y0, y1, z0, z1, push, c, e) => face([at(a, y0, push), at(b, y1, push), at(b, z1, push), at(a, z0, push)], [c, c, e, e]);
     if (up <= KERB + 0.02) { flat(a[1], b[1], la, lb, 0, L.kerb, L.kerb.map((v) => v * 0.8)); return; }
     const cap = Math.min(0.14, up * 0.5), ea = Math.max(la, a[1] - cap), eb = Math.max(lb, b[1] - cap), tone = L.wall(t); flat(a[1], b[1], ea, eb, 0, L.coping, L.coping.map((v) => v * 0.82)); const full = Math.max(ea - la, eb - lb), n = Math.max(1, Math.round(full / 0.25));
-    for (let k = 0; k < n; k++) { const p = k / n, q = (k + 1) / n, v = (k & 1 ? 0.92 : 1.04) * (0.94 + 0.12 * hash(seed, gx * 5 + k, gz * 5 + d, 6)) * (k === n - 1 ? 0.8 : 1), c = tone.map((m) => m * v); flat(ea + (la - ea) * p, eb + (lb - eb) * p, ea + (la - ea) * q, eb + (lb - eb) * q, 0, c, c); }
+    if (L.face && full > FACADE - 2) { const m = FACADE - 2; for (let k = 0; k < m; k++) { const c = L.face(k, gx, gz, seed), e = c.map((v) => v * 0.8); flat(ea + (la - ea) * (k / m), eb + (lb - eb) * (k / m), ea + (la - ea) * ((k + 1) / m), eb + (lb - eb) * ((k + 1) / m), 0, c, e); } return; } // the outside of the skyscraper, storey after storey
+    const panel = (k, n, p, q, v) => { const y = (e, l, s) => e + (l - e) * s, x = (s) => [a[0] + (b[0] - a[0]) * s, 0, a[2] + (b[2] - a[2]) * s], rail = k === 0 || k === n - 1 || k === 3; for (const [s, e, edge] of rail ? [[0, 1, 1]] : [[0, 0.1, 1], [0.1, 0.9, 0], [0.9, 1, 1]]) { const c = (edge ? L.frame : k < 3 ? L.band : tone).map((m) => m * (k === n - 1 ? 0.8 : edge ? 1 : v)), u = x(s), w = x(e); face([at(u, y(ea, la, p), 0), at(w, y(eb, lb, p), 0), at(w, y(eb, lb, q), 0), at(u, y(ea, la, q), 0)], [c, c, c, c]); } };
+    for (let k = 0; k < n; k++) { const p = k / n, q = (k + 1) / n, v = (k & 1 ? 0.92 : 1.04) * (0.94 + 0.12 * hash(seed, gx * 5 + k, gz * 5 + d, 6)) * (k === n - 1 ? 0.8 : 1), c = tone.map((m) => m * v); if (L.frame && full > 2) { panel(k, n, p, q, v); continue; } flat(ea + (la - ea) * p, eb + (lb - eb) * p, ea + (la - ea) * q, eb + (lb - eb) * q, 0, c, c); }
   }
   function stairs(t, pts) {
     // two steps to a tile, as natural stone
@@ -199,8 +203,8 @@ export function buildChunk(land, cx, cz) {
   }
 
   // what the player needs to know to walk on it
-  const h = new Float32Array(C * C), shape = new Uint8Array(C * C), kind = new Uint8Array(C * C), firm = new Uint8Array(C * C);
-  for (let z = 0; z < C; z++) for (let x = 0; x < C; x++) { const t = tile(x, z), i = z * C + x; h[i] = t.h; shape[i] = t.shape; kind[i] = t.built ? BUILT : t.kind; firm[i] = t.built || (town && !soft(t.surf)) || t.shape || t.keep || t.under !== NONE || t.kind || (t.spot && t.spot !== 3) ? 1 : t.dug ? 2 : 0; }
-  return { cx, cz, pos: new Float32Array(pos), nor: new Float32Array(nor), col: new Float32Array(col), idx: new Uint32Array(idx), wp: new Float32Array(wp), wd: new Float32Array(wd), wi: new Uint32Array(wi), inst: new Float32Array(inst), h, shape, kind, firm, spots };
+  const h = new Float32Array(C * C), shape = new Uint8Array(C * C), kind = new Uint8Array(C * C), firm = new Uint8Array(C * C), surf = new Uint8Array(C * C);
+  for (let z = 0; z < C; z++) for (let x = 0; x < C; x++) { const t = tile(x, z), i = z * C + x; h[i] = t.h; shape[i] = t.shape; kind[i] = t.built ? BUILT : t.kind; surf[i] = t.surf; firm[i] = t.built || (town && !soft(t.surf)) || t.shape || t.keep || t.under !== NONE || t.kind || (t.spot && t.spot !== 3) ? 1 : t.dug ? 2 : 0; }
+  return { cx, cz, pos: new Float32Array(pos), nor: new Float32Array(nor), col: new Float32Array(col), idx: new Uint32Array(idx), wp: new Float32Array(wp), wd: new Float32Array(wd), wi: new Uint32Array(wi), inst: new Float32Array(inst), h, shape, kind, firm, surf, spots };
 }
-export const buffers = (c) => [c.pos, c.nor, c.col, c.idx, c.wp, c.wd, c.wi, c.inst, c.h, c.shape, c.kind, c.firm].map((a) => a.buffer);
+export const buffers = (c) => [c.pos, c.nor, c.col, c.idx, c.wp, c.wd, c.wi, c.inst, c.h, c.shape, c.kind, c.firm, c.surf].map((a) => a.buffer);

@@ -8,6 +8,10 @@ export class Player {
   put(x, z, y, face = 0) { Object.assign(this, { x, y, z, vx: 0, vy: 0, vz: 0, face, pace: 0, air: false, jump: true, kx: 0, kz: 0, leap: null }); }
   // can the edge of the body move to here from the height it is at?
   free(w, x, z) { if (w.shut(x, z)) return false; const h = w.floor(x, z); return h - this.y <= (this.air ? 0.3 : STEP) && (this.air ? this.from : this.y) - h <= (this.floats ? 99 : this.pull < 1 ? DROP * 2 : DROP); }
+  // how many corners of the body are clear of walls there
+  fits(w, x, z) { let n = 0; for (const a of [-1, 1]) for (const b of [-1, 1]) if (this.free(w, x + a * GIRTH * 0.7, z + b * GIRTH * 0.7)) n++; return n; }
+  // too narrow a gap to stand in: pushed out by one thing, straight back into another
+  tight(w, x, z) { const q = { x, z, y: this.y, air: this.air }; for (let k = 0; k < 2; k++) if (!w.clear(q, GIRTH)) return false; const a = q.x, b = q.z; w.clear(q, GIRTH); return Math.hypot(q.x - a, q.z - b) > 0.05; }
   hop() { if (this.air || this.leap) return false; this.air = this.hopped = true; this.from = this.y; this.vy = (this.wet ? LEAP * 0.86 : LEAP) * (this.spring || 1) * (this.pull < 1 ? Math.sqrt(this.pull) * 1.35 : 1); return true; }
   // `pull` is how strong gravity is: less than 1 on the moon, where jumps go nearly twice as high and hang in the air, and longer drops are safe
   // dx, dz: which way to go in the world, up to length 1
@@ -22,7 +26,8 @@ export class Player {
       const mx = ((this.vx + this.kx) * dt) / steps, mz = ((this.vz + this.kz) * dt) / steps, was = [this.x, this.z];
       if (mx) { const e = this.x + mx + Math.sign(mx) * GIRTH; if (this.free(w, e, this.z - GIRTH * 0.7) && this.free(w, e, this.z + GIRTH * 0.7) && this.free(w, e, this.z) && this.free(w, this.x + mx, this.z)) this.x += mx; else this.vx *= 0.5; }
       if (mz) { const e = this.z + mz + Math.sign(mz) * GIRTH; if (this.free(w, this.x - GIRTH * 0.7, e) && this.free(w, this.x + GIRTH * 0.7, e) && this.free(w, this.x, e) && this.free(w, this.x, this.z + mz)) this.z += mz; else this.vz *= 0.5; }
-      const here = [this.x, this.z]; w.clear(this, GIRTH); if ((this.x !== here[0] || this.z !== here[1]) && !this.free(w, this.x, this.z)) [this.x, this.z] = was;
+      const here = [this.x, this.z]; w.clear(this, GIRTH); if (this.x === here[0] && this.z === here[1]) continue; if (!this.free(w, this.x, this.z) || (this.tight(w, this.x, this.z) && !this.tight(w, ...was))) [this.x, this.z] = was;
+      else { const n = this.fits(w, ...was); if (this.fits(w, this.x, this.z) < n) { if (this.fits(w, was[0], this.z) >= n) this.x = was[0]; else if (this.fits(w, this.x, was[1]) >= n) this.z = was[1]; else [this.x, this.z] = was; } } // never pushed into a wall by a piece of furniture, and wedged there
     }
     const fade = Math.exp(-dt * 7); this.kx *= fade; this.kz *= fade; const went = Math.hypot(this.x - ox, this.z - oz), g = w.floor(this.x, this.z), speed = went / dt; this.walked += went;
     if (this.air || g < this.y - 0.42) { if (!this.air) { this.air = true; this.from = this.y; this.vy = 1.6; } this.vy = Math.max(this.floats ? -4.5 : -30, this.vy - PULL * this.pull * dt); this.y += this.vy * dt; if (this.y <= g && this.vy <= 0) { this.y = g; this.air = this.hopped = false; this.vy = 0; const wet = w.tile(this.x, this.z).kind; fx?.(wet ? 'splash' : 'land', this); } }

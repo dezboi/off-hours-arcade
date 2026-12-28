@@ -4,6 +4,7 @@
 import { hash, noise, fbm, clamp, smooth } from './noise.js';
 import { sortOf } from './themes.js';
 import { makeTown, isTown } from './town.js';
+import { makeIndoors, isIndoor } from './rooms.js';
 
 export const R = 64, C = 16;                       // tiles in a square of land, tiles in a drawn chunk
 export const DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]];
@@ -70,7 +71,7 @@ export class Land {
   constructor(seed, theme = 'plain', door = false) { this.seed = seed | 0; this.theme = theme; this.door = door; this.squares = new Map(); this.dug = new Set(); }
   square(rx, rz) {
     const id = rx + ',' + rz; let s = this.squares.get(id);
-    if (!s) { s = isTown(this.theme) ? makeTown(this.seed, rx, rz, this.theme) : makeSquare(this.seed, rx, rz, this.theme); this.squares.set(id, s); if (this.squares.size > 40) this.squares.delete(this.squares.keys().next().value); }
+    if (!s) { s = isTown(this.theme) ? makeTown(this.seed, rx, rz, this.theme) : isIndoor(this.theme) ? makeIndoors(this.seed, rx, rz, this.theme) : makeSquare(this.seed, rx, rz, this.theme); this.squares.set(id, s); if (this.squares.size > 40) this.squares.delete(this.squares.keys().next().value); }
     return s;
   }
   // everything about one tile, written into `o`
@@ -83,7 +84,7 @@ export class Land {
     const t = {};
     for (let r = 0; r < 30; r++) for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) {
       if (Math.max(Math.abs(a), Math.abs(b)) !== r) continue; const x = 32 + a, z = 32 + b; let ok = true, h = this.tile(x, z, t).h;
-      for (let i = -1; i <= 1 && ok; i++) for (let j = -1; j <= 1 && ok; j++) { this.tile(x + i, z + j, t); ok = t.h === h && !t.shape && t.kind === LAND && !(t.keep && isTown(this.theme)); }
+      for (let i = -1; i <= 1 && ok; i++) for (let j = -1; j <= 1 && ok; j++) { this.tile(x + i, z + j, t); ok = t.h === h && !t.shape && t.kind === LAND && !(t.keep && (isTown(this.theme) || isIndoor(this.theme))); }
       if (ok) return { x: x + 0.5, z: z + 0.5, y: h };
     }
     return { x: 32.5, z: 32.5, y: this.tile(32, 32, t).h };

@@ -1,9 +1,10 @@
 // The rules: what is carried, digging, fighting, monsters, creatures, treasure, campfires and coming back.
 // Nothing here draws. It tells the rest of the game what happened through `say`.
 import { DEEP, LAVA, BUILT } from './land.js';
-import { FIRE, CHEST, GLINT, PORTAL, BOUNCE, JUMP, SPOT } from './spots.js';
+import { FIRE, CHEST, GLINT, PORTAL, BOUNCE, JUMP, LIFT, STAIR, SPOT } from './spots.js';
 import { themeOf } from './themes.js';
 import { hash } from './noise.js';
+import { isIndoor, floorOf } from './rooms.js';
 import { STACK, SLOTS, RES, TREASURE, WEAPON, DIGGER, WORN, POWER, FOOD, RECIPES, NAMES, pick } from './items.js';
 
 const wet = (t) => t && t.kind && t.kind !== BUILT; // water or lava, not a building
@@ -20,6 +21,10 @@ export const MONSTER = {
   sludge: { hp: 7, hurt: 0.75, r: 0.4, like: 'slime', drop: { sludgegel: 1 } }, conehead: { hp: 7, hurt: 1, r: 0.36, like: 'bramble', drop: { conetip: 1 } }, snapbin: { hp: 10, hurt: 1.25, r: 0.5, like: 'beetle', big: 1, drop: { hinge: 1, bolts: 1 } }, bulbug: { hp: 4, hurt: 0.75, r: 0.28, fly: 1.1, like: 'wasp', drop: { filament: 1 } }, hydrant: { hp: 13, hurt: 1.25, r: 0.52, like: 'yeti', shot: 'waterball', big: 1, drop: { valve: 1 } },
   // the suburbs
   soapling: { hp: 5, hurt: 0.5, r: 0.38, like: 'slime', drop: { suds: 1 } }, gnome: { hp: 6, hurt: 1, r: 0.32, like: 'bramble', drop: { gnomehat: 1 } }, mower: { hp: 9, hurt: 1.25, r: 0.48, like: 'beetle', big: 1, drop: { blade: 1 } }, paperbat: { hp: 4, hurt: 0.75, r: 0.27, fly: 1.1, like: 'wasp', drop: { newsprint: 1 } }, hosesnake: { hp: 10, hurt: 1, r: 0.5, like: 'yeti', shot: 'waterball', big: 1, drop: { hosecoil: 1 } },
+  // the moon-base
+  labjelly: { hp: 6, hurt: 0.75, r: 0.38, like: 'slime', drop: { labgel: 1 } }, sproutling: { hp: 7, hurt: 1, r: 0.34, like: 'bramble', drop: { vine: 1 } }, loaderbot: { hp: 10, hurt: 1.25, r: 0.48, like: 'beetle', big: 1, drop: { servo: 1 } }, zapfly: { hp: 4, hurt: 0.75, r: 0.27, fly: 1.1, like: 'wasp', drop: { sparkjar: 1 } }, vacuumbot: { hp: 13, hurt: 1.25, r: 0.52, like: 'yeti', shot: 'dustball', big: 1, drop: { airfilter: 1 } },
+  // the skyscraper
+  inkblot: { hp: 6, hurt: 0.75, r: 0.38, like: 'slime', drop: { inkpot: 1 } }, stapler: { hp: 7, hurt: 1, r: 0.38, like: 'bramble', drop: { staples: 1 } }, trolley: { hp: 9, hurt: 1.25, r: 0.46, like: 'beetle', big: 1, drop: { caster: 1 } }, paperplane: { hp: 4, hurt: 0.75, r: 0.27, fly: 1.1, like: 'wasp', drop: { crispfold: 1 } }, brewer: { hp: 13, hurt: 1.25, r: 0.5, like: 'yeti', shot: 'coffeeball', big: 1, drop: { coffeebeans: 1 } },
   // moon
   dustling: { hp: 6, hurt: 0.75, r: 0.38, like: 'slime', drop: { stardust: 1 } }, mooncrab: { hp: 10, hurt: 1.25, r: 0.5, like: 'beetle', big: 1, drop: { claw: 1 } }, craterworm: { hp: 9, hurt: 1.25, r: 0.4, like: 'bramble', drop: { silk: 1 } }, starmite: { hp: 4, hurt: 0.75, r: 0.27, fly: 1.1, like: 'wasp', drop: { glimmer: 1 } },
   // alien worlds
@@ -34,6 +39,8 @@ export const CREATURE = {
   salamander: { fast: 3.8, slow: 1, shy: 2.4, r: 0.2 }, firefinch: { fast: 5, slow: 0.9, shy: 2.6, r: 0.12, hop: 1, flies: 1 }, cinderhare: { fast: 5, slow: 1.6, shy: 3.4, r: 0.2, hop: 1 }, lavasnail: { fast: 0.5, slow: 0.3, shy: 1.4, r: 0.22 }, armadillo: { fast: 3.2, slow: 0.8, shy: 2.6, r: 0.24 }, embermoth: { fast: 2.4, slow: 0.9, shy: 1.2, r: 0.05, air: 0.9 },
   pigeon: { fast: 4.6, slow: 0.8, shy: 2.2, r: 0.14, flies: 1 }, robin: { fast: 5, slow: 0.9, shy: 2.6, r: 0.12, hop: 1, flies: 1 }, alleycat: { fast: 5.4, slow: 1.2, shy: 3.2, r: 0.2 }, housecat: { fast: 4.6, slow: 1, shy: 2, r: 0.2 }, dog: { fast: 4.8, slow: 1.5, shy: 1.4, r: 0.28 }, corgi: { fast: 4, slow: 1.4, shy: 1.4, r: 0.25 }, squirrel: { fast: 5.2, slow: 1.6, shy: 3, r: 0.13, hop: 1 }, raccoon: { fast: 3.6, slow: 0.9, shy: 2.8, r: 0.22 },
   moonrabbit: { fast: 4.6, slow: 1.7, shy: 3, r: 0.2, hop: 2.6 }, mooncalf: { fast: 2.4, slow: 0.6, shy: 2, r: 0.42 }, stardrifter: { fast: 1.4, slow: 0.5, shy: 1.6, r: 0.2, air: 1.3 }, dustmouse: { fast: 4, slow: 1.2, shy: 2.8, r: 0.14 }, glowmoth: { fast: 2.2, slow: 0.8, shy: 1.2, r: 0.05, air: 0.8 },
+  labmouse: { fast: 4.4, slow: 1.3, shy: 2.6, r: 0.12 }, helperbot: { fast: 2.6, slow: 1.1, shy: 1.2, r: 0.2 }, spacecat: { fast: 4.6, slow: 1, shy: 2.2, r: 0.2 }, spacehen: { fast: 3.4, slow: 0.8, shy: 2.2, r: 0.16, hop: 1 }, jellyfloat: { fast: 1.2, slow: 0.4, shy: 1.4, r: 0.15, air: 1.2 },
+  poodle: { fast: 4.6, slow: 1.2, shy: 1.6, r: 0.22 }, parrot: { fast: 5, slow: 0.7, shy: 2.4, r: 0.13, hop: 1, flies: 1 }, penguin: { fast: 2, slow: 0.7, shy: 2, r: 0.18 }, robovac: { fast: 1.6, slow: 0.9, shy: 1, r: 0.24 }, hamster: { fast: 3.8, slow: 1.4, shy: 2.6, r: 0.24 },
   puffer: { fast: 1.6, slow: 0.6, shy: 1.8, r: 0.24, air: 1.2 }, hopper: { fast: 4.6, slow: 1.6, shy: 3.2, r: 0.2, hop: 2 }, grazer: { fast: 3.6, slow: 0.7, shy: 2.8, r: 0.4 }, scuttler: { fast: 4.4, slow: 1.3, shy: 2.8, r: 0.2 }, glider: { fast: 3.2, slow: 1.4, shy: 2, r: 0.2, air: 1.6 }, eel: { fast: 2.6, slow: 0.9, shy: 2.4, r: 0.2, swim: 1 },
 };
 const GROW = 600;                                    // seconds before picked fruit has grown back
@@ -49,7 +56,7 @@ export class Game {
   constructor(world, p, say, seen = () => false) { Object.assign(this, { world, p, say, seen, s: blank(), beasts: [], drops: [], spots: new Map(), id: 1 }); world.arrived = (c) => this.arrive(c); world.gone = (c) => this.leave(c); world.picked = (id) => this.s.time - (this.s.picked[id] ?? -1e9) < GROW; }
   // a new or loaded game, or another world; `s` is the saved part, `at` the world: its seed, kind, and whether another world is kept (`back`)
   begin(s, start, at = {}) {
-    Object.assign(this, { seed: at.seed || 0, theme: at.theme || 'plain', T: themeOf(at.theme || 'plain', at.seed || 0), shield: 0, toast: 0, back: at.back || null, hold: null, warp: null, chill: 0, shots: [], s, beasts: [], drops: [], spots: new Map(), act: null, power: {}, safeT: 0, down: 0, next: 22, calm: 0, t: 0, dugSet: new Set(s.dug), done: new Set(s.opened) }); this.combo = 0; this.heat = 0;
+    Object.assign(this, { seed: at.seed || 0, theme: at.theme || 'plain', T: themeOf(at.theme || 'plain', at.seed || 0), shield: 0, toast: 0, back: at.back || null, hold: null, warp: null, chill: 0, shots: [], s, beasts: [], drops: [], spots: new Map(), act: null, power: {}, safeT: 0, down: 0, next: 22, calm: 0, t: 0, rooms: isIndoor(at.theme), dugSet: new Set(s.dug), done: new Set(s.opened) }); this.combo = 0; this.heat = 0;
     if (start) s.safe ??= { x: start.x, z: start.z, y: start.y }; Object.assign(this.p, { quick: 1, slow: 1, lock: false });
   }
   // ---- places on the map
@@ -138,11 +145,13 @@ export class Game {
     if (this.warp) { // between the two rings of a jump portal
       const j = this.warp; j.t += dt; if (!j.done && j.t > 0.28) { j.done = true; p.put(j.to.x, j.to.z, this.world.floor(j.to.x, j.to.z) ?? j.to.y, p.face); p.jump = false; this.say('jumped', j.to); } if (j.t > 0.55) this.warp = null; this.live(dt); return;
     }
-    p.pull = this.T.pull || 1; p.wades = this.has('wellies'); p.floats = this.has('cloak'); p.spring = this.has('moonboots') ? 1.36 : 1; this.shield = Math.max(0, this.shield - dt); this.chill = Math.max(0, this.chill - dt); p.quick = this.stride() * (this.power.swift ? 1.35 : 1) * (this.chill ? 0.6 : 1); p.slow = this.act ? (this.act.kind === 'swing' ? 0.5 : 0.001) : 1; p.lock = !!this.act;
+    p.pull = this.T.yards ? (this.world.tile(p.x, p.z)?.surf ? 1 : this.T.yards) : this.T.pull || 1; p.wades = this.has('wellies'); p.floats = this.has('cloak'); p.spring = this.has('moonboots') ? 1.36 : 1; this.shield = Math.max(0, this.shield - dt); this.chill = Math.max(0, this.chill - dt); p.quick = this.stride() * (this.power.swift ? 1.35 : 1) * (this.chill ? 0.6 : 1); p.slow = this.act ? (this.act.kind === 'swing' ? 0.5 : 0.001) : 1; p.lock = !!this.act;
     if (this.act?.kind === 'dig' && Math.hypot(dx, dz) > 0.6 && this.act.t > 0.12 && this.act.land) this.act = null; // walking off stops the digging
     p.move(this.world, dx, dz, dt, (w, q) => this.say(w, q));
-    this.acting(dt); this.singe(dt); this.touch(dt); this.live(dt); this.fling(dt); this.spawn(dt); this.ripe = this.down || this.p.leap ? null : this.fruitNear();
+    this.acting(dt); if (this.rooms) this.slide(); if (this.has('medipack')) { if (s.hp >= s.most) this.mend = 0; else if ((this.mend = (this.mend || 0) + dt) > 12) { this.mend = 0; this.heal(0.5); } } this.singe(dt); this.touch(dt); this.live(dt); this.fling(dt); this.spawn(dt); this.ripe = this.down || this.p.leap ? null : this.fruitNear();
   }
+  // doors that slide open for whoever is close: only the sound of them is made here
+  slide() { const p = this.p, cx = Math.floor(p.x / 16), cz = Math.floor(p.z / 16); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const d of this.world.map.get(cx + a + ',' + (cz + b))?.doors || []) { const r = Math.hypot(d.x - p.x, d.z - p.z); if (d.open ? r > 2.3 : r < 1.9) { d.open = !d.open; this.say('slide', d); } } }
   // pressed right up against lava
   singe(dt) { const p = this.p; if (this.T.ore !== 'obsidian' || p.leap || this.has('ward')) return; let x = 0, z = 0, n = 0; for (let i = 0; i < 8; i++) { const a = (i * TAU) / 8, u = p.x + Math.sin(a) * 0.31, v = p.z + Math.cos(a) * 0.31; if (this.world.tile(u, v)?.kind === LAVA) { x += u; z += v; n++; } } if (!n) { this.toast = 0; return; } if ((this.toast += dt) > 0.12) { this.toast = 0; if (this.hurt(0.5, x / n, z / n, true)) this.say('singe', p); } }
   acting(dt) {
@@ -170,12 +179,13 @@ export class Game {
   gather() { for (const o of this.drops) if (!RES[o.id] && !POWER[o.id]) this.give(o.id); this.drops = []; }
   // things the player walks up to
   touch(dt) {
-    const p = this.p, s = this.s; if (this.hold && !(Math.hypot(this.hold.x - p.x, this.hold.z - p.z) < 1.25)) this.hold = null;
+    const p = this.p, s = this.s; if (this.hold && !(Math.hypot(this.hold.x - p.x, this.hold.z - p.z) < (this.hold.r || 1.25))) this.hold = null;
     for (const o of this.spots.values()) {
       const d = Math.hypot(o.x - p.x, o.z - p.z); if (d > 3 || Math.abs(o.y - p.y) > 0.6 || p.leap) continue;
       if (o.type === BOUNCE && d < 0.6) { this.act = null; p.throw(o.to.x, o.to.z, this.world.floor(o.to.x, o.to.z) ?? o.to.y); this.say('bounce', o); return; }
       if (o.type === JUMP && d < 0.55 && !this.hold && this.world.tile(o.to.x, o.to.z)) { this.act = null; this.hold = o.to; this.warp = { t: 0, from: o, to: o.to }; this.say('jump', o); return; }
       if (o.type === PORTAL && d < 0.6 && !this.hold) { this.hold = o; this.say('portal', o); return; }
+      if ((o.type === STAIR || o.type === LIFT) && d < 0.62 && !this.hold && !this.act) { this.hold = { x: o.x, z: o.z, r: 2 }; this.say(o.type === LIFT ? 'lift' : 'stairs', o); return; }
       if (o.type === FIRE && d < 2.3) { if (!o.on) { o.on = true; s.fires.push(o.id); this.say('lit', o); } const a = Math.atan2(p.x - o.x, p.z - o.z); if (s.safeId !== o.id) { s.safeId = o.id; s.safe = { x: +p.x.toFixed(2), z: +p.z.toFixed(2), y: p.y, a }; this.say('safe', o); } this.heat += dt; if (this.heat > 0.7) { this.heat = 0; if (s.hp < s.most) this.heal(0.5); } }
       if (o.type === CHEST && !o.on && d < 1.05) { o.on = true; this.done.add(o.id); s.opened.push(o.id); this.say('open', o); const T = this.T; this.spill(pick(T.treasure), 1, o.x, o.z, o.y); this.spill(T.ore, 1 + Math.floor(rnd(3)), o.x, o.z, o.y); this.spill(pick(T.extra), 2, o.x, o.z, o.y); const w = ['spear', 'hammer'].filter((g) => !this.has(g) && !this.drops.some((q) => q.id === g)); if (w.length && rnd() < 0.3) this.spill(w[Math.floor(rnd(w.length))], 1, o.x, o.z, o.y); else if (rnd() < 0.25) this.spill(pick({ swift: 1, might: 1, guard: 1 }), 1, o.x, o.z, o.y); }
     }
@@ -183,22 +193,23 @@ export class Game {
     this.full = Math.max(0, (this.full || 0) - dt);
     for (let i = this.drops.length - 1; i >= 0; i--) {
       const o = this.drops[i]; o.age += dt; if (o.t < 1) { o.t = Math.min(1, o.t + dt * 2.4); const k = o.t; o.x = o.sx + (o.tx - o.sx) * k; o.z = o.sz + (o.tz - o.sz) * k; const g = this.world.floor(o.x, o.z) ?? o.sy; o.y = o.sy + (g + 0.2 - o.sy) * k + Math.sin(k * Math.PI) * 0.9; continue; }
-      const x = p.x - o.x, z = p.z - o.z, d = Math.hypot(x, z); if (o.age > 180 || d > 45) { this.drops.splice(i, 1); continue; }
-      if (d < 1.9 && Math.abs(o.y - p.y) < 1.4 && !(o.stay > this.t)) { const v = Math.min(d, dt * (3 + (1.9 - d) * 6)); o.x += (x / (d || 1)) * v; o.z += (z / (d || 1)) * v; o.y += (p.y + 0.4 - o.y) * Math.min(1, dt * 8); if (d < 0.45) { if (this.give(o.id, 1)) { o.stay = this.t + 2; if (!this.full) this.say('full'); this.full = 2; } else { this.drops.splice(i, 1); this.say('got', o.id); } } }
+      const x = p.x - o.x, z = p.z - o.z, d = Math.hypot(x, z), pull = this.has('magnet') ? 4.4 : 1.9; if (o.age > 180 || d > 45) { this.drops.splice(i, 1); continue; }
+      if (d < pull && Math.abs(o.y - p.y) < 1.4 && !(o.stay > this.t)) { const v = Math.min(d, dt * (3 + (pull - d) * 6)); o.x += (x / (d || 1)) * v; o.z += (z / (d || 1)) * v; o.y += (p.y + 0.4 - o.y) * Math.min(1, dt * 8); if (d < 0.45) { if (this.give(o.id, o.id === 'coin' && this.has('goldbadge') ? 2 : 1)) { o.stay = this.t + 2; if (!this.full) this.say('full'); this.full = 2; } else { this.drops.splice(i, 1); this.say('got', o.id); } } }
     }
   }
 
   // ---- monsters and creatures
-  tierAt(x, z) { return Math.min(3, Math.floor(Math.hypot(x - 32, z - 32) / 110)); }
+  tierAt(x, z) { if (this.theme === 'skyscraper') return Math.min(3, Math.floor((floorOf(z) - 1) / 10)); return Math.min(3, Math.floor(Math.hypot(x - 32, z - 32) / 110)); }
   add(name, x, z, bad) { const kind = bad ? MONSTER[name] : CREATURE[name], y = this.world.floor(x, z); if (y === null) return null; const tier = bad ? this.tierAt(x, z) : 0, b = { n: this.id++, name, kind, bad, tier, x, z, y, r: kind.r * (1 + tier * 0.12), face: rnd(TAU), hp: bad ? kind.hp * (1 + tier * 0.6) : 1, mood: like({ name, kind }) === 'bramble' ? 'hide' : 'roam', mt: rnd(1, 3), dir: rnd(TAU), kx: 0, kz: 0, vx: 0, vz: 0, up: 0, squash: 0, age: 0, flash: 0, dead: 0 }; this.beasts.push(b); this.say('come', b); return b; }
   // an open place out of sight, `near` to `far` tiles away
   place(near, far, ok, hidden = true) { for (let k = 0; k < 14; k++) { const a = rnd(TAU), d = rnd(near, far), x = this.p.x + Math.sin(a) * d, z = this.p.z + Math.cos(a) * d, t = this.world.tile(x, z); if (!t || t.shape || t.kind === BUILT || t.kind >= DEEP && ok !== 'swim' || (hidden && this.seen(x, z)) || this.world.soil(x, z) === 3) continue; if (ok === 'swim' ? t.kind < 2 : t.kind) continue; if (ok === 'damp') { let w = 0; for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) if (wet(this.world.tile(x + i, z + j))) w = 1; if (!w) continue; } return [x, z]; } return null; }
+  fits(name, x, z) { return !this.T.yards || !!this.world.tile(x, z)?.surf === (name !== 'moonrabbit') || (name !== 'moonrabbit' && this.T.outside.includes(name)); } // what needs air stays inside the moon-base
   spawn(dt) {
     let bad = 0, good = 0; for (const b of this.beasts) if (!b.dead) b.bad ? bad++ : good++; const p = this.p;
-    if ((this.next -= dt) <= 0) { const tier = this.tierAt(p.x, p.z); this.next = rnd(6, 13) - tier; if (bad < 3 + tier && !this.nearFire(p.x, p.z, SAFE + 3)) { const at = this.place(9, 21, ''); if (at && !this.nearFire(...at, SAFE + 2)) { const table = { ...this.T.monsters }; for (const n in table) if (MONSTER[n].big) table[n] += tier; const name = pick(table); this.add(name, ...at, true); if (like({ name, kind: MONSTER[name] }) === 'slime' && rnd() < 0.4) { const u = at[0] + 1, v = at[1] + 0.6; if (!this.world.shut(u, v) && !this.world.tile(u, v).kind) this.add(name, u, v, true); } } } }
-    if ((this.calm -= dt) <= 0) { const first = this.t < 1.5; this.calm = good < 5 ? 0.25 : 2; if (good < 9) { const name = pick(this.T.creatures), k = CREATURE[name], at = this.place(first ? 4 : 9, 20, k.swim ? 'swim' : k.damp ? 'damp' : '', !first); if (at && Math.hypot(at[0] - p.x, at[1] - p.z) < 24) this.add(name, ...at, false); } }
+    if ((this.next -= dt) <= 0) { const tier = this.tierAt(p.x, p.z); this.next = rnd(6, 13) - tier; if (bad < 3 + tier && !this.nearFire(p.x, p.z, SAFE + 3)) { const at = this.place(9, 21, ''); if (at && !this.nearFire(...at, SAFE + 2)) { const table = { ...this.T.monsters }; for (const n in table) if (MONSTER[n].big) table[n] += tier; const name = pick(table); if (!this.fits(name, ...at)) { this.next = 0.5; return; } this.add(name, ...at, true); if (like({ name, kind: MONSTER[name] }) === 'slime' && rnd() < 0.4) { const u = at[0] + 1, v = at[1] + 0.6; if (!this.world.shut(u, v) && !this.world.tile(u, v).kind) this.add(name, u, v, true); } } } }
+    if ((this.calm -= dt) <= 0) { const first = this.t < 1.5; this.calm = good < 5 ? 0.25 : 2; if (good < 9) { const name = pick(this.T.creatures), k = CREATURE[name], at = this.place(first ? 4 : 9, 20, k.swim ? 'swim' : k.damp ? 'damp' : '', !first); if (at && this.fits(name, ...at) && Math.hypot(at[0] - p.x, at[1] - p.z) < 24) this.add(name, ...at, false); } }
   }
-  open(b, x, z) { const w = this.world, t = w.tile(x, z); if (!t || t.kind === BUILT) return false; if (b.kind.fly || b.kind.air) return true; if (b.kind.swim) return t.kind > 0 && Math.abs(w.floor(x, z) - b.y) < 0.2; if (t.kind >= DEEP || (!b.bad && t.kind && !b.kind.damp)) return false; const h = w.floor(x, z); const c = b.kind.climb; return h - b.y <= (c || 0.5) && b.y - h < (c || (b.bad ? 2.2 : 1.2)); }
+  open(b, x, z) { const w = this.world, t = w.tile(x, z); if (!t || t.kind === BUILT) return false; if (this.rooms) { const d = w.door(x, z); if (d && !w.door(b.x, b.z) && Math.hypot(d.x - this.p.x, d.z - this.p.z) > 2.6) return false; } if (b.kind.fly || b.kind.air) return true; if (b.kind.swim) return t.kind > 0 && Math.abs(w.floor(x, z) - b.y) < 0.2; if (t.kind >= DEEP || (!b.bad && t.kind && !b.kind.damp)) return false; const h = w.floor(x, z); const c = b.kind.climb; return h - b.y <= (c || 0.5) && b.y - h < (c || (b.bad ? 2.2 : 1.2)); }
   go(b, vx, vz, dt) {
     const mx = (vx + b.kx) * dt, mz = (vz + b.kz) * dt, g = b.r * 0.8, f = Math.exp(-dt * 6); b.kx *= f; b.kz *= f; let ok = true;
     if (mx) { if (this.open(b, b.x + mx + Math.sign(mx) * g, b.z)) b.x += mx; else ok = false; } if (mz) { if (this.open(b, b.x, b.z + mz + Math.sign(mz) * g)) b.z += mz; else ok = false; }
@@ -218,7 +229,7 @@ export class Game {
     const v = b.mood === 'flee' ? k.fast : b.mood === 'roam' ? k.slow : 0; if (k.air) b.dir += rnd(-5, 5) * dt; b.pace = v; if (!this.go(b, Math.sin(b.dir) * v, Math.cos(b.dir) * v, dt) && v) b.dir += rnd(0.6, 2.2); if (k.flies) b.up += ((b.mood === 'flee' ? 2.6 : 0) - b.up) * Math.min(1, dt * 3);
   }
   menace(b, x, z, d, dt) {
-    const k = b.kind, dir = Math.atan2(x, z), fire = this.nearFire(b.x, b.z), near = this.down === 0 && d < (b.angry ? 13 : 8.5) && Math.abs(b.y - this.p.y) < 3.2 && !this.nearFire(this.p.x, this.p.z, SAFE - 1.5), bite = (r) => d < r + b.r && Math.abs(b.y - this.p.y) < 1 && this.hurt(k.hurt * (1 + 0.25 * b.tier), b.x, b.z, !!k.fire) && (k.chill && (this.chill = k.chill), true), name = like(b); let v = 0; b.pace = 0; b.tell = 0;
+    const k = b.kind, dir = Math.atan2(x, z), fire = this.nearFire(b.x, b.z), near = this.down === 0 && d < (b.angry ? 13 : this.has('slippers') ? 5 : 8.5) && Math.abs(b.y - this.p.y) < 3.2 && !this.nearFire(this.p.x, this.p.z, SAFE - 1.5), bite = (r) => d < r + b.r && Math.abs(b.y - this.p.y) < 1 && this.hurt(k.hurt * (1 + 0.25 * b.tier), b.x, b.z, !!k.fire) && (k.chill && (this.chill = k.chill), true), name = like(b); let v = 0; b.pace = 0; b.tell = 0;
     if (b.mood === 'reel') { this.go(b, 0, 0, dt); if (b.mt < 0) { b.mood = 'roam'; b.mt = 0.2; } return; }
     if (fire) { const a = Math.atan2(b.x - fire.x, b.z - fire.z); b.mood = 'roam'; this.go(b, Math.sin(a) * 2.4, Math.cos(a) * 2.4, dt); b.pace = 2; return; }
     const roam = (s) => { if (b.mt < 0) { b.mt = rnd(1, 3); b.dir += rnd(-1.6, 1.6); b.idle = rnd() < 0.4; } v = b.idle ? 0 : s; if (!this.go(b, Math.sin(b.dir) * v, Math.cos(b.dir) * v, dt)) b.dir += 1.7; b.pace = v; };

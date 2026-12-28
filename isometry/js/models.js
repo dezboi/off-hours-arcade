@@ -3,12 +3,15 @@ import * as THREE from '../lib/three.module.min.js';
 import { hash } from './noise.js';
 import { flora } from './flora.js';
 import { street } from './street.js';
+import { walls, moonrooms } from './moonshapes.js';
+import { towerrooms } from './towershapes.js';
 
 const V = new THREE.Vector3(), Q = new THREE.Quaternion(), E = new THREE.Euler(), S = new THREE.Vector3(), MX = new THREE.Matrix4(), col = new THREE.Color(), col2 = new THREE.Color();
 export class Mould {
   constructor(seed = 1) { this.p = []; this.c = []; this.s = []; this.seed = seed; this.n = 0; }
+  // `code` is only for walls and doors (see `wall` in view.js): 1 goes right down into the floor, 10 and up also slides sideways when someone comes near
   // add a piece: colour at the top, colour at the bottom, where it goes, how lumpy it is and how much it sways
-  add(geo, top, { at = [0, 0, 0], turn = [0, 0, 0], size = 1, low = top, lump = 0, sway = 0, speck = 0.06 } = {}) {
+  add(geo, top, { at = [0, 0, 0], turn = [0, 0, 0], size = 1, low = top, lump = 0, sway = 0, speck = 0.06, code } = {}) {
     const g = geo.index ? geo.toNonIndexed() : geo, a = g.attributes.position, n = ++this.n; g.computeBoundingBox(); const y0 = g.boundingBox.min.y, y1 = g.boundingBox.max.y || 1;
     MX.compose(V.set(...at), Q.setFromEuler(E.set(...turn)), typeof size === 'number' ? S.setScalar(size) : S.set(...size)); const T = MX.clone();
     for (let i = 0; i < a.count; i += 3) {
@@ -16,7 +19,7 @@ export class Mould {
       for (let k = 0; k < 3; k++) {
         V.fromBufferAttribute(a, i + k); const f = (V.y - y0) / (y1 - y0 || 1);
         if (lump) { const r = 1 + (hash(this.seed + n, Math.round(V.x * 50), Math.round(V.y * 50), Math.round(V.z * 50)) - 0.5) * lump * 2; V.multiplyScalar(r); }
-        V.applyMatrix4(T); this.p.push(V.x, V.y, V.z); col.set(low).lerp(col2.set(top), f).multiplyScalar(tone); this.c.push(col.r, col.g, col.b); this.s.push(sway * Math.max(0, V.y));
+        V.applyMatrix4(T); this.p.push(V.x, V.y, V.z); col.set(low).lerp(col2.set(top), f).multiplyScalar(tone); this.c.push(col.r, col.g, col.b); this.s.push(code ?? sway * Math.max(0, V.y));
       }
     }
     return this;
@@ -104,7 +107,7 @@ const make = {
   crocus(m) { [[0, 0, 0.13, 0xa86aff], [0.12, 0.06, 0.1, 0xffc83a], [-0.1, 0.09, 0.11, 0xd89aff], [0.03, -0.11, 0.1, 0xa86aff]].forEach(([x, z, h, c]) => { m.add(tube(0.012, 0.014, h, 3), 0x6aa84e, { at: [x, 0, z], sway: 0.1 }); m.add(new THREE.CylinderGeometry(0.06, 0.02, 0.1, 5).translate(0, 0.05, 0), c, { at: [x, h, z], sway: 0.1 }); m.add(ball(0), 0xffa02a, { at: [x, h + 0.09, z], size: 0.02, sway: 0.1 }); }); },
   scree(m) { [[0, 0, 0.1], [0.24, 0.1, 0.08], [-0.2, 0.16, 0.12], [0.06, -0.24, 0.07], [-0.24, -0.12, 0.06]].forEach(([x, z, r], i) => m.add(new THREE.TetrahedronGeometry(1, 0), i % 2 ? 0xd4d0da : 0xb5b0bc, { low: 0x9a94a2, at: [x, r * 0.4, z], size: r * 1.3, turn: [i, i * 2, i * 0.7] })); },
 };
-export const shapeOf = (name, i, bare = false) => { const m = new Mould(i * 37 + 5); m.bare = bare; (make[name] || flora[name] || street[name])(m); return m.done(); };
+export const shapeOf = (name, i, bare = false) => { const m = new Mould(i * 37 + 5); m.bare = bare; (make[name] || flora[name] || street[name] || walls[name] || moonrooms[name] || towerrooms[name])(m); return m.done(); };
 
 // The explorer. Legs, arms and head are separate so they can move.
 export function explorer(material) {

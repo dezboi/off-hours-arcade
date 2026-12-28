@@ -26,17 +26,19 @@ export class World {
     return want.length + this.asked.size + this.inbox.length;
   }
   take(c) {
-    const id = key(c.cx, c.cz), again = this.map.has(id); this.asked.delete(id); if (again) this.view.drop(id); const solid = [], fruit = [];
+    const id = key(c.cx, c.cz), again = this.map.has(id); this.asked.delete(id); if (again) this.view.drop(id); const solid = [], fruit = [], doors = [];
     for (let i = 0; i < c.inst.length; i += 7) { const k = KINDS[c.inst[i]]; if (!k.fruit) continue; const x = c.inst[i + 1], z = c.inst[i + 3], at = Math.floor(x) + ',' + Math.floor(z), bare = !!this.picked?.(at); fruit.push({ id: at, chunk: id, i, x, z, y: c.inst[i + 2], r: k.r * c.inst[i + 5], gives: k.fruit, tall: !k.top, full: c.inst[i], bare }); if (bare) c.inst[i] = K[k.name + 'Bare']; }
     this.view.add(c);
-    for (let i = 0; i < c.inst.length; i += 7) { const k = KINDS[c.inst[i]]; if (!k.r) continue; const x = c.inst[i + 1], z = c.inst[i + 3], s = c.inst[i + 5], t = c.inst[i + 4], top = k.top ? c.inst[i + 2] + k.top * s : 999; if (k.half) for (const e of [-1, 0, 1]) solid.push(x + Math.cos(t) * k.half * e * s, z - Math.sin(t) * k.half * e * s, k.r * s, top); else solid.push(x, z, k.r * s, top); }
+    for (let i = 0; i < c.inst.length; i += 7) { const k = KINDS[c.inst[i]]; if (k.door) doors.push({ x: c.inst[i + 1], z: c.inst[i + 3], y: c.inst[i + 2], along: Math.abs(Math.sin(c.inst[i + 4])) < 0.5, lift: k.name === 'liftdoor', open: false }); if (!k.r) continue; const x = c.inst[i + 1], z = c.inst[i + 3], s = c.inst[i + 5], t = c.inst[i + 4], top = k.top ? c.inst[i + 2] + k.top * s : 999; if (k.half) for (const e of [-1, 0, 1]) solid.push(x + Math.cos(t) * k.half * e * s, z - Math.sin(t) * k.half * e * s, k.r * s, top); else solid.push(x, z, k.r * s, top); }
     for (let i = 0; i < c.spots.length; i += SPOT) if (c.spots[i] === FIRE || c.spots[i] === CHEST) solid.push(c.spots[i + 1] + 0.5, c.spots[i + 2] + 0.5, 0.41, c.spots[i + 3] + (c.spots[i] === FIRE ? 0.45 : 0.6));
-    this.map.set(id, { cx: c.cx, cz: c.cz, h: c.h, shape: c.shape, kind: c.kind, solid, fruit, firm: c.firm, spots: c.spots });
+    this.map.set(id, { cx: c.cx, cz: c.cz, h: c.h, shape: c.shape, kind: c.kind, surf: c.surf, solid, fruit, firm: c.firm, spots: c.spots, doors });
     if (!again) this.arrived?.(this.map.get(id));
   }
   // the fruit on one plant is picked, or has grown back
   strip(f, bare) { f.bare = bare; this.view.swap?.(f.chunk, f.i, bare ? K[KINDS[f.full].name + 'Bare'] : f.full); }
-  tile(x, z) { const u = Math.floor(x), v = Math.floor(z), cx = Math.floor(u / C), cz = Math.floor(v / C), c = this.map.get(key(cx, cz)); if (!c) return null; const i = (v - cz * C) * C + u - cx * C; return { h: c.h[i], shape: c.shape[i], kind: c.kind[i] }; }
+  tile(x, z) { const u = Math.floor(x), v = Math.floor(z), cx = Math.floor(u / C), cz = Math.floor(v / C), c = this.map.get(key(cx, cz)); if (!c) return null; const i = (v - cz * C) * C + u - cx * C; return { h: c.h[i], shape: c.shape[i], kind: c.kind[i], surf: c.surf[i] }; }
+  // the sliding door that stands here, if there is one
+  door(x, z) { const cx = Math.floor(x / C), cz = Math.floor(z / C); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const d of this.map.get(key(cx + a, cz + b))?.doors || []) if (Math.abs(x - d.x) < (d.along ? 1 : 0.5) && Math.abs(z - d.z) < (d.along ? 0.5 : 1)) return d; return null; }
   floor(x, z) { const t = this.tile(x, z); return t ? floorAt(t, x - Math.floor(x), z - Math.floor(z)) : null; }
   // ground the player may not enter: too deep, not loaded yet
   shut(x, z) { const t = this.tile(x, z); return !t || t.kind >= DEEP; }
