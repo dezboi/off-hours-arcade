@@ -1,4 +1,5 @@
 // What makes each kind of world its own: its names, what lives there, and what can be found. Colours and plants are in looks.js.
+// mid: tougher monsters that turn up only now and then, one at a time.
 // yards: how strong gravity is outside, on the dust between the rooms, and outside: what can live there. air: what drifts about: colour, how fast it rises, how thick, how big. water: shallow, deep, foam. dust: what feet kick up.
 export const THEMES = {
   plain: {
@@ -45,7 +46,7 @@ export const THEMES = {
   },
   moonbase: {
     title: 'The moon-base', load: 'Filling the moon-base with air…', mine: 'your moon-base', to: 'the moon-base', yards: 0.42, outside: ['moonrabbit', 'helperbot', 'spacecat', 'loaderbot', 'vacuumbot', 'zapfly'], sky: 0x2a2a58, light: [0xf0f2ff, 0x8a88b0, 1.6, 0xfff6ec, 2.2], dust: 0xdcdcf4, water: [0x5ad8e8, 0x2a6ab8, 0xf4ffff],
-    monsters: { labjelly: 4, sproutling: 3, loaderbot: 2.5, zapfly: 3, vacuumbot: 2 }, creatures: { labmouse: 4, helperbot: 4, spacecat: 3, spacehen: 3, jellyfloat: 2.5, moonrabbit: 2, duck: 2 },
+    monsters: { labjelly: 4, sproutling: 3, loaderbot: 2.5, zapfly: 3, vacuumbot: 2 }, mid: { guardbot: 1 }, creatures: { labmouse: 4, helperbot: 4, spacecat: 3, spacehen: 3, jellyfloat: 2.5, moonrabbit: 2, duck: 2 },
     treasure: { coin: 20, missionpatch: 16, tinrocket: 14, astrowatch: 12, goldvisor: 8, robotheart: 5, goldfootprint: 2 }, ore: 'titanium', gem: 'opal', extra: { fuse: 2, titanium: 2, moonice: 1, opal: 1 },
     dig: (o) => ({ titanium: 26, fuse: 22, root: 6 + Math.min(o.wood, 6) * 3, moonice: 8, opal: 2.5 + o.luck * 8 }),
   },

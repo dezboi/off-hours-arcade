@@ -4,6 +4,7 @@ import { beastShape, flame, wing } from './beasts.js';
 import { FIRE, CHEST, PORTAL, BOUNCE, JUMP, LIFT, STAIR, BOOK } from './spots.js';
 import { EndStage, ENDSHAPES } from './endstage.js';
 import { GearStage } from './gear.js';
+import { Beams } from './beams.js';
 import { explorer } from './explorer.js';
 import { POWER, TREASURE, NAMES, CLOTHES, HOMEWARE } from './items.js';
 import { MONSTER, CREATURE, like } from './game.js';
@@ -41,7 +42,7 @@ export class Stage {
     // the sweep of a swing
     this.sweep = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false })); this.sweep.visible = false; view.scene.add(this.sweep);
     this.ring = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.62, 4, 1, Math.PI / 4).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xfff3c0, transparent: true, opacity: 0.55, depthWrite: false })); this.ring.visible = false; view.scene.add(this.ring);
-    this.end = new EndStage(this); this.gear = new GearStage(this); this.back = new THREE.MeshBasicMaterial({ color: 0x12343b }); this.front = new THREE.MeshBasicMaterial({ color: 0xff5a6e }); this.bar = new THREE.PlaneGeometry(1, 1);
+    this.end = new EndStage(this); this.gear = new GearStage(this); this.beams = new Beams(this); this.back = new THREE.MeshBasicMaterial({ color: 0x12343b }); this.front = new THREE.MeshBasicMaterial({ color: 0xff5a6e }); this.bar = new THREE.PlaneGeometry(1, 1);
     // the hand and the tool on the back
     const me = view.me; this.hand = new THREE.Mesh(beastShape('sword'), this.mat); this.hand.castShadow = true; this.hand.position.set(0, -0.32, 0.03); me.arms[0].add(this.hand); this.slung = new THREE.Mesh(beastShape('shovel'), this.mat); this.slung.castShadow = true; this.slung.position.set(-0.24, 0.32, -0.37); this.slung.rotation.z = -0.5; me.body.add(this.slung);
   }
@@ -66,7 +67,7 @@ export class Stage {
     this.v.scene.add(o); this.spots.set(s.id, o);
   }
   unspot(s) { const o = this.spots.get(s.id); if (o) { this.v.scene.remove(o); this.spots.delete(s.id); } }
-  wipe() { this.gear.wipe(); for (const b of [...this.live.keys()]) this.away(b); for (const o of this.spots.values()) this.v.scene.remove(o); this.spots.clear(); for (const m of [this.drops, this.bags, this.shots, this.end.waves, this.end.marks]) { for (const o of m.values()) this.v.scene.remove(o); m.clear(); } }
+  wipe() { this.gear.wipe(); this.beams.wipe(); for (const b of [...this.live.keys()]) this.away(b); for (const o of this.spots.values()) this.v.scene.remove(o); this.spots.clear(); for (const m of [this.drops, this.bags, this.shots, this.end.waves, this.end.marks]) { for (const o of m.values()) this.v.scene.remove(o); m.clear(); } }
   // keep one mesh for each thing in a list
   match(map, list, make) { const now = new Set(list); for (const [k, o] of map) if (!now.has(k)) { this.v.scene.remove(o); map.delete(k); } for (const k of list) if (!map.has(k)) { const o = make(k); map.set(k, o); this.v.scene.add(o); } }
 
@@ -75,16 +76,16 @@ export class Stage {
     for (const [b, o] of this.live) {
       const fly = b.kind.fly || b.kind.air || 0, grow = Math.min(1, b.age * 3) * (b.dead ? Math.max(0, 1 - (b.dead / (b.kind.fade || 0.45)) ** (b.kind.boss ? 3 : 1)) : 1), run = Math.min(1, (b.pace || 0) / 2); let y = b.y + (b.kind.air ? b.kind.air + Math.sin(b.age * 2.6) * 0.22 : b.up), lean = 0, q = b.squash;
       if (b.kind.hop && !b.up && b.pace) y += Math.abs(Math.sin(b.age * (6 + b.pace))) * 0.16 * Math.max(1, b.kind.hop) * run; else if (!fly && b.pace) lean = Math.sin(b.age * (5 + b.pace * 2.2)) * 0.07; if (b.kind.swim) y += 0.18 + Math.sin(b.age * 2) * 0.015;
-      o.root.position.set(b.x, y, b.z); o.root.rotation.y = b.face; o.body.rotation.z = lean + (b.dead && !b.kind.boss ? b.dead * 3 : 0); o.body.scale.set(grow * (1 + q * 0.5), grow * (1 - q), grow * (1 + q * 0.5)); const way = like(b); if (way === 'wasp') o.body.rotation.x = b.mood === 'dart' ? 0.5 : 0.15; if (way === 'yeti') o.body.rotation.x = b.mood === 'pound' ? -0.35 * b.tell : b.mood === 'lob' ? -0.25 * b.tell : b.mood === 'tired' && b.squash > 0.02 ? 0.3 : 0; if ((b.name === 'rockling' || b.name === 'cinderback') && b.mood === 'charge') o.body.rotation.x = Math.sin(b.age * 22) * 0.25; if (way === 'beetle') o.body.position.z = b.mood === 'paw' ? Math.sin(b.age * 34) * 0.04 - 0.12 * b.tell : 0;
+      o.root.position.set(b.x, y, b.z); o.root.rotation.y = b.face; o.body.rotation.z = lean + (b.dead && !b.kind.boss ? b.dead * 3 : 0); o.body.scale.set(grow * (1 + q * 0.5), grow * (1 - q), grow * (1 + q * 0.5)); const way = like(b); if (way === 'wasp') o.body.rotation.x = b.mood === 'dart' ? 0.5 : 0.15; if (way === 'yeti' || b.kind.mid) o.body.rotation.x = b.mood === 'pound' ? -0.35 * b.tell : b.mood === 'lob' ? -0.25 * b.tell : b.mood === 'tired' && b.squash > 0.02 ? 0.3 : 0; if ((b.name === 'rockling' || b.name === 'cinderback') && b.mood === 'charge') o.body.rotation.x = Math.sin(b.age * 22) * 0.25; if (way === 'beetle') o.body.position.z = b.mood === 'paw' ? Math.sin(b.age * 34) * 0.04 - 0.12 * b.tell : 0;
       if (b.pet || o.pup) { o.body.rotation.x = b.pet ? (b.nose ? 0.32 + Math.sin(b.age * 13) * 0.07 : b.up > 0.03 ? -0.3 + Math.sin(b.age * 24) * 0.12 : 0) : 0; o.body.rotation.y = b.pet && b.up > 0.03 ? Math.sin(b.age * 17) * 0.3 : 0; o.pup = !!b.pet; }
       if (b.kind.boss) this.end.pose(b, o, dt);
       if (way === 'bramble') { const hid = b.mood === 'hide'; if (hid) o.body.scale.y *= b.name === 'craterworm' ? 0.12 : 0.82; o.body.rotation.x = hid && (b.name === 'bramble' || b.name === 'snapper') ? -0.5 : 0; }
       const flap = b.kind.flies ? (b.up > 0.3 ? Math.sin(b.age * 26) * 0.9 : 1.35) : Math.sin(b.age * (b.name === 'wasp' ? 60 : b.name === 'icebat' ? 19 : b.name === 'vulture' ? 8 : b.name === 'glider' ? 5 : b.name === 'starmite' || b.name === 'bulbug' || b.name === 'zapfly' ? 40 : 15)) * 0.8; o.wings.forEach((w, i) => (w.rotation.z = (i ? 1 : -1) * flap));
-      if (b.bad) { const f = b.flash > 0 ? 0.85 : 0, w = (b.tell || 0) * 0.45; o.mat.emissive.setRGB(f + w, f + w * 0.25 + (b.cold ? 0.08 : 0), f + (b.cold ? 0.35 : 0)); if (b.burn) o.mat.emissive.r += 0.35 + Math.sin(t * 20) * 0.15; if (b.hp < b.kind.hp && !b.dead && !b.kind.boss) { if (!o.bar) { o.bar = new THREE.Group(); const a = new THREE.Mesh(this.bar, this.back), c = new THREE.Mesh(this.bar, this.front); a.scale.set(0.8, 0.13, 1); c.scale.set(0.74, 0.07, 1); c.position.z = 0.02; o.bar.add(a, c); o.root.add(o.bar); } const k = Math.max(0, b.hp / (b.kind.hp)), c = o.bar.children[1]; c.scale.x = 0.74 * k + 0.001; c.position.x = -0.37 * (1 - k); o.bar.position.y = way === 'yeti' ? (b.name === 'sandspitter' ? 1.25 : b.name === 'hosesnake' || b.name === 'vacuumbot' ? 1.6 : 1.75) : b.name === 'craterworm' || b.name === 'snapbin' ? 1.4 : b.name === 'conehead' || b.name === 'gnome' || b.name === 'sproutling' || b.name === 'trolley' ? 1.35 : 1.15; o.bar.quaternion.setFromEuler(new THREE.Euler(0, -b.face, 0)).multiply(cam.quaternion); } else if (o.bar) o.bar.visible = !b.dead; }
+      if (b.bad) { const f = b.flash > 0 ? 0.85 : 0, w = (b.tell || 0) * 0.45; o.mat.emissive.setRGB(f + w, f + w * 0.25 + (b.cold ? 0.08 : 0), f + (b.cold ? 0.35 : 0)); if (b.burn) o.mat.emissive.r += 0.35 + Math.sin(t * 20) * 0.15; if (b.hp < b.kind.hp && !b.dead && !b.kind.boss) { if (!o.bar) { o.bar = new THREE.Group(); const a = new THREE.Mesh(this.bar, this.back), c = new THREE.Mesh(this.bar, this.front); a.scale.set(0.8, 0.13, 1); c.scale.set(0.74, 0.07, 1); c.position.z = 0.02; o.bar.add(a, c); o.root.add(o.bar); } const k = Math.max(0, b.hp / (b.kind.hp)), c = o.bar.children[1]; c.scale.x = 0.74 * k + 0.001; c.position.x = -0.37 * (1 - k); o.bar.position.y = b.kind.mid ? 1.95 : way === 'yeti' ? (b.name === 'sandspitter' ? 1.25 : b.name === 'hosesnake' || b.name === 'vacuumbot' ? 1.6 : 1.75) : b.name === 'craterworm' || b.name === 'snapbin' ? 1.4 : b.name === 'conehead' || b.name === 'gnome' || b.name === 'sproutling' || b.name === 'trolley' ? 1.35 : 1.15; o.bar.quaternion.setFromEuler(new THREE.Euler(0, -b.face, 0)).multiply(cam.quaternion); } else if (o.bar) o.bar.visible = !b.dead; }
     }
     this.match(this.drops, g.drops, (d) => { const o = this.mesh(d.id); o.scale.setScalar(POWER[d.id] || TREASURE[d.id] ? 1.35 : 1.15); return o; });
     for (const [d, o] of this.drops) { o.position.set(d.x, d.y + (d.t >= 1 ? Math.sin(t * 3 + d.n) * 0.06 : 0), d.z); o.rotation.y = t * 2 + d.n; o.visible = d.age < 172 || Math.sin(d.age * 14) > 0; }
-    this.match(this.shots, g.shots, (q) => this.mesh(q.look)); for (const [q, o] of this.shots) { o.position.set(q.x, q.y, q.z); if (q.mine) o.rotation.set(-Math.atan2(q.vy, q.mine.fast), Math.atan2(q.vx, q.vz), 0, 'YXZ'); else o.rotation.x = q.age * 9; }
+    this.match(this.shots, g.shots, (q) => { const o = this.mesh(q.look); if (q.mine?.charged) o.scale.setScalar(2.3); return o; }); for (const [q, o] of this.shots) { o.position.set(q.x, q.y, q.z); if (q.mine) o.rotation.set(-Math.atan2(q.vy, q.mine.fast), Math.atan2(q.vx, q.vz), 0, 'YXZ'); else o.rotation.x = q.age * 9; }
     for (const m of Object.values(this.gates)) m.uniforms.t.value = t;
     this.match(this.bags, g.s.bags, () => this.mesh('bag')); for (const [b, o] of this.bags) { o.position.set(b.x, (g.world.floor(b.x, b.z) ?? b.y) + Math.abs(Math.sin(t * 2.4)) * 0.08, b.z); o.rotation.y = Math.sin(t) * 0.3; }
     for (const o of this.spots.values()) {
@@ -95,7 +96,7 @@ export class Stage {
       if (u.rise) u.rise.children.forEach((r, i) => { const k = (t * 0.55 + i / 3) % 1; r.position.y = 0.1 + k * 1.1; r.scale.setScalar((1 - k * 0.45) * Math.min(1, k * 6, (1 - k) * 3) + 0.001); });
       if (u.star) { const k = Math.max(0, Math.sin(t * 2.2 + u.s.x)) ** 4; u.star.scale.setScalar(0.001 + k); u.star.quaternion.copy(cam.quaternion); u.star.position.y = 0.4 + k * 0.1; }
     }
-    this.rides(g.act); this.end.draw(dt); this.arms(dt, p, g.act); this.gear.draw(dt, p); const at = !busy && !g.act && !g.down ? g.target() : null; this.ring.visible = !!at; if (at) this.ring.position.set(at.x + 0.5, at.y + 0.03, at.z + 0.5);
+    this.rides(g.act); this.end.draw(dt); this.arms(dt, p, g.act); this.gear.draw(dt, p); this.beams.draw(dt, g); const at = !busy && !g.act && !g.down ? g.target() : null; this.ring.visible = !!at; if (at) this.ring.position.set(at.x + 0.5, at.y + 0.03, at.z + 0.5);
   }
   // the moving part of whatever is being ridden
   rides(a) {
@@ -134,14 +135,14 @@ export class Stage {
   }
   // lying back on a lounger, flat on a bed, or sitting. `lean`: how far back the body goes, `up` and `back`: where the hips are
   repose(m, a) {
-    const { lean, up, back, bend, tip } = { lounge: { lean: 0.92, up: 0.46, back: 0.2, bend: 1.5, tip: 0.3 }, lie: { lean: 1.5, up: 0.68, back: -0.12, bend: 1.52, tip: 0.1 }, bench: { lean: 0.12, up: 0.42, back: -0.02, bend: 1.42, tip: 0.05 }, stool: { lean: -0.06, up: 0.36, back: 0, bend: 1.3, tip: 0.1 }, sit: { lean: 0.16, up: 0.54, back: 0.02, bend: 1.42, tip: 0.05 } }[a.pose], breath = Math.sin(this.t * 1.8) * 0.012, seated = ['sit', 'bench', 'stool'].includes(a.pose);
+    const { lean, up, back, bend, tip } = { lounge: { lean: 0.92, up: 0.46, back: 0.2, bend: 1.5, tip: 0.3 }, lie: { lean: 1.5, up: 0.68, back: -0.12, bend: 1.52, tip: 0.1 }, bunk: { lean: 1.5, up: 1.32, back: -0.26, bend: 1.52, tip: 0.1 }, pod: { lean: 0.3, up: 0.66, back: 0.02, bend: 1.45, tip: 0.05 }, bench: { lean: 0.12, up: 0.42, back: -0.02, bend: 1.42, tip: 0.05 }, stool: { lean: -0.06, up: 0.36, back: 0, bend: 1.3, tip: 0.1 }, sit: { lean: 0.16, up: 0.54, back: 0.02, bend: 1.42, tip: 0.05 } }[a.pose], breath = Math.sin(this.t * 1.8) * 0.012, seated = ['sit', 'bench', 'stool', 'pod'].includes(a.pose);
     this.hand.visible = this.slung.visible = m.pack.visible = false; m.body.rotation.x = -lean + breath; m.body.position.set(0, up - Math.cos(lean) * 0.44, -back + Math.sin(lean) * 0.44); m.head.rotation.x = tip + breath; m.tail.rotation.x = 0; for (const [i, s] of [[0, -1], [1, 1]]) { m.legs[i].rotation.x = lean - bend; m.arms[i].rotation.set(seated ? -0.55 : -0.1, 0, s * (seated ? 0.1 : 0.3)); }
   }
   // While the loading words are up: make every shape and picture, so nothing has to be made in the middle of play.
   async warm(home) {
     if (this.warmed) return; this.warmed = true; let t = performance.now(); const pause = async () => { if (performance.now() - t > 40) { await new Promise((r) => setTimeout(r, 0)); t = performance.now(); } };
     for (const n of [...Object.keys(MONSTER), ...Object.keys(CREATURE), 'chestbox', 'chestlid', 'camp', 'glint', 'newgate', 'backgate', 'star', 'arrow', 'bounce', 'jumpring', 'snowball', 'sandball', 'lavaball', 'plasmaball', 'waterball', 'dustball', 'coffeeball', 'bolt', 'waterjet', 'swingseat0', 'swingseat1', 'seesawplank', 'roundtop', 'pooltoys', 'hearth', 'bounce_moonbase', 'bounce_skyscraper', 'bounce_city', 'bounce_suburb', 'bounce_desert', 'bounce_volcano', 'bounce_moon', 'bounce_alien', 'parcel', 'remote', 'piton', ...ENDSHAPES]) { beastShape(n); await pause(); } for (const n of [...Object.keys(NAMES), 'bag', 'portal', 'oldportal', 'remote', 'parcel', 'fist']) { this.icon(n); await pause(); }
-    const b = { name: 'wasp', bad: true, kind: {} }, o = new THREE.Group(); this.come(b); for (const m of [this.lit, this.glow, this.back, this.front, this.hoops, ...Object.values(this.halo), ...Object.values(this.end.mats), ...Object.values(this.gates)]) o.add(new THREE.Mesh(this.bar, m)); this.v.scene.add(o); this.v.r.compile(this.v.scene, this.v.cam); this.v.scene.remove(o); this.away(b);
+    const b = { name: 'wasp', bad: true, kind: {} }, o = new THREE.Group(); this.come(b); for (const m of [this.lit, this.glow, this.back, this.front, this.hoops, ...Object.values(this.halo), ...Object.values(this.end.mats), ...this.beams.mats, ...Object.values(this.gates)]) o.add(new THREE.Mesh(this.bar, m)); this.v.scene.add(o); this.v.r.compile(this.v.scene, this.v.cam); this.v.scene.remove(o); this.away(b);
     await home.build(pause); this.v.r.compile(home.scene, this.v.cam);
   }
   // a small picture of a thing, for the pack
