@@ -19,6 +19,7 @@ const FILES = [
   'guide/monsters-of-the-suburbs.webp',
   'guide/monsters-of-the-volcanic-lands.webp',
   'guide/the-fight.webp',
+  'guide/things-to-use-in-the-moon-base.webp',
   'guide/weapons.webp',
   'icon.svg',
   'js/audio.js',
