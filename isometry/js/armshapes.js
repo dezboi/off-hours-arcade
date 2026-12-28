@@ -1,6 +1,7 @@
 // Shapes for the seed scatterer, the flame sprayer and the comet cannon, what flies out of them, and the upgrades that go on weapons.
 import * as THREE from '../lib/three.module.min.js';
 import { ball, tube, cone, box } from './models.js';
+import { potion } from './wildlife.js';
 
 const PI = Math.PI, tor = (r, t, n = 16, arc = PI * 2) => new THREE.TorusGeometry(r, t, 6, n, arc), rod = (r, h, n = 12) => new THREE.CylinderGeometry(r, r, h, n), flat = [PI / 2, 0, 0], along = [0, 0, PI / 2], WHITE = 0xffffff, STEEL = 0xe0e8f2, STEEL2 = 0x8f9cb0, GOLD = 0xffd05a, GOLD2 = 0xc88a24;
 const grip = (m, c, low) => m.add(box(0.06, 0.09, 0.2), c, { low, at: [0, 0, 0.09], turn: [-0.3, 0, 0] });
@@ -26,6 +27,10 @@ export const armshapes = {
   seedshot(m) { m.add(ball(1), 0xf0c860, { low: 0xa86a2a, size: [0.045, 0.045, 0.085] }); m.add(box(0.014, 0.092, 0.12), 0x7c4c28, { size: [1, 0.5, 1] }); },
   flamepuff(m) { m.add(ball(1), 0xffe45a, { low: 0xff7a1c, size: [0.13, 0.13, 0.19], lump: 0.16, speck: 0.1 }); m.add(ball(1), 0xfff6b0, { at: [0, 0, 0.06], size: 0.075, speck: 0 }); m.add(ball(0), 0xff5a2a, { at: [0.05, 0.05, -0.17], size: 0.055 }); },
   comet(m) { m.add(ball(1), WHITE, { low: 0x7ac8f8, size: 0.19, lump: 0.12 }); for (const [x, y, z, r] of [[0.03, 0.05, -0.2, 0.13], [-0.05, -0.02, -0.35, 0.1], [0.05, 0.02, -0.48, 0.07], [-0.01, 0.05, -0.6, 0.045]]) m.add(ball(1), 0xc8f4ff, { low: 0x9a8af8, at: [x, y, z], size: r, lump: 0.1 }); for (let i = 0; i < 4; i++) m.add(ball(0), 0xfff6c0, { at: [Math.sin(i * 1.7) * 0.15, Math.cos(i * 1.7) * 0.13, -0.18 - i * 0.12], size: 0.03 }); },
+  // ---- the two potions, and the picture of being out of sight
+  dustbrew: potion(0xe4dcff, 0x9a8ae0, (m) => { for (const [x, y, r] of [[0, 0.18, 0.045], [0.07, 0.23, 0.02], [-0.07, 0.13, 0.022], [0.055, 0.11, 0.016]]) for (const t of [0, PI / 4]) m.add(box(r * 1.5, r * 1.5, 0.012), 0xfff6c0, { at: [x, y, 0.165 - Math.abs(x) * 0.25], turn: [0, 0, t], speck: 0 }); }),
+  icebrew: potion(0xc8f8ff, 0x5ab0f0, (m) => { for (let i = 0; i < 3; i++) m.add(box(0.15, 0.02, 0.012), WHITE, { at: [0, 0.175, 0.17], turn: [0, 0, (i * PI) / 3], speck: 0 }); }),
+  hidden(m) { m.add(ball(2), 0xf4f0ff, { low: 0xa89ae8, at: [0, 0.26, 0], size: [0.27, 0.16, 0.12], speck: 0.01 }); m.add(ball(1), 0x6a5ad8, { at: [0, 0.26, 0.11], size: [0.09, 0.09, 0.03], speck: 0 }); m.add(box(0.62, 0.06, 0.06), 0xff5a6a, { low: 0xc83a4a, at: [0, 0.26, 0.15], turn: [0, 0, 0.75] }); },
   // ---- the upgrades
   // a brass spyglass with a big eye of a lens
   scope(m) { m.add(rod(0.12, 0.3, 14), GOLD, { low: GOLD2, at: [0, 0.24, -0.04], turn: flat }); m.add(rod(0.17, 0.12, 14), GOLD, { low: GOLD2, at: [0, 0.24, 0.15], turn: flat }); m.add(ball(2), 0x8af0ff, { low: 0x4a7af0, at: [0, 0.24, 0.2], size: [0.135, 0.135, 0.05], speck: 0 }); m.add(ball(1), 0x2a2f5c, { at: [0, 0.24, 0.242], size: [0.05, 0.05, 0.02], speck: 0 }); m.add(ball(0), WHITE, { at: [-0.05, 0.3, 0.24], size: 0.022 }); m.add(box(0.07, 0.1, 0.2), 0x6a7488, { low: 0x4a5266, at: [0, 0.07, -0.02] }); m.add(box(0.2, 0.05, 0.28), 0x6a7488, { low: 0x4a5266, at: [0, 0.03, -0.02] }); },
@@ -38,7 +43,7 @@ export const armshapes = {
   // a jar of glue, dripping
   sticky(m) { m.add(tube(0.17, 0.17, 0.3, 14), 0x9af07a, { low: 0x4ab86a, speck: 0.02 }); m.add(tor(0.17, 0.02, 16), 0xd8ffe8, { at: [0, 0.3, 0], turn: flat }); m.add(ball(1), 0xb8ff8a, { low: 0x6ad87a, at: [0, 0.31, 0], size: [0.165, 0.08, 0.165], lump: 0.06 }); for (const [a, l] of [[0.3, 0.17], [-0.7, 0.1], [1.4, 0.12]]) { m.add(new THREE.CapsuleGeometry(0.035, l, 3, 7), 0xb8ff8a, { low: 0x7ae87a, at: [Math.sin(a) * 0.17, 0.3 - l / 2, Math.cos(a) * 0.17] }); } m.add(tube(0.02, 0.02, 0.34, 6), 0xc89a5a, { at: [0.04, 0.3, 0], turn: [0, 0, -0.35] }); for (const x of [-0.05, 0.05]) m.add(ball(1), WHITE, { at: [x, 0.13, 0.165], size: [0.035, 0.045, 0.015] }); for (const x of [-0.05, 0.05]) m.add(ball(0), 0x2a2f5c, { at: [x, 0.125, 0.18], size: 0.016 }); },
   // a glowing coil between two caps
-  coil(m) { for (const y of [0.03, 0.47]) m.add(rod(0.15, 0.06, 14), GOLD, { low: GOLD2, at: [0, y, 0] }); m.add(tube(0.05, 0.05, 0.4, 10), 0xfff6c0, { low: 0xff8a3a, at: [0, 0.05, 0], speck: 0 }); for (let i = 0; i < 6; i++) m.add(tor(0.11, 0.024, 16), 0xff9a3a, { low: 0xe8502a, at: [0, 0.1 + i * 0.06, 0], turn: [PI / 2 + 0.12, 0, 0] }); m.add(ball(1), 0x8af4ff, { at: [0, 0.54, 0], size: 0.055, speck: 0 }); },
+  powercoil(m) { for (const y of [0.03, 0.47]) m.add(rod(0.15, 0.06, 14), GOLD, { low: GOLD2, at: [0, y, 0] }); m.add(tube(0.05, 0.05, 0.4, 10), 0xfff6c0, { low: 0xff8a3a, at: [0, 0.05, 0], speck: 0 }); for (let i = 0; i < 6; i++) m.add(tor(0.11, 0.024, 16), 0xff9a3a, { low: 0xe8502a, at: [0, 0.1 + i * 0.06, 0], turn: [PI / 2 + 0.12, 0, 0] }); m.add(ball(1), 0x8af4ff, { at: [0, 0.54, 0], size: 0.055, speck: 0 }); },
   // a thick wrapped handle with a big iron knob
   heavygrip(m) { m.add(tube(0.06, 0.065, 0.36, 10), 0x9a4a34, { low: 0x6e3024, at: [0, 0.14, 0] }); for (let i = 0; i < 4; i++) m.add(tor(0.066, 0.017, 12), 0xe8b060, { low: 0xb87a34, at: [0, 0.2 + i * 0.075, 0], turn: [PI / 2 + 0.25, 0, 0] }); m.add(ball(1), 0x7a84a0, { low: 0x4a5068, at: [0, 0.09, 0], size: 0.13, lump: 0.05 }); m.add(box(0.36, 0.07, 0.1), 0x7a84a0, { low: 0x4a5068, at: [0, 0.52, 0] }); for (const s of [-1, 1]) m.add(ball(1), 0xff8a3a, { low: 0xd8502a, at: [s * 0.19, 0.52, 0], size: 0.06 }); },
   // a spool of pale silk with its end loose
