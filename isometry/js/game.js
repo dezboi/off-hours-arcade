@@ -79,7 +79,7 @@ export class Game {
     world.arrived = (c) => this.arrive(c); world.gone = (c) => this.leave(c); world.felled = (id) => id in this.s.felled; world.broken = (id) => this.rubble.has(id); world.spent = (id) => this.done.has(id); world.picked = (id) => this.s.time - (this.s.picked[id] ?? -1e9) < GROW; }
   // a new or loaded game, or another world; `s` is the saved part, `at` the world: its seed, kind, and whether another world is kept (`back`)
   begin(s, start, at = {}) {
-    Object.assign(this, { seed: at.seed || 0, theme: at.theme || 'plain', T: themeOf(at.theme || 'plain', at.seed || 0), shield: 0, toast: 0, back: at.back || null, hold: null, warp: null, chill: 0, shots: [], s, beasts: [], drops: [], spots: new Map(), act: null, power: {}, safeT: 0, down: 0, next: 22, calm: 0, t: 0, rooms: isIndoor(at.theme), town: isTown(at.theme), held: 0, edge: 0, kicked: false, dugSet: new Set(s.dug), done: new Set(s.opened), rubble: new Set(s.broken), wild: isWild(at.theme || 'plain') }); this.combo = 0; this.heat = 0; Object.assign(this, { charging: 0, sent: null, midT: null, pet: null, find: null, boss: null, waves: [], marks: [], fled: 0, thing: null, cliff: null, tree: null, rock: null, water: null, fed: 0, hot: null, brink: 0, told: 0 });
+    Object.assign(this, { seed: at.seed || 0, theme: at.theme || 'plain', T: themeOf(at.theme || 'plain', at.seed || 0), shield: 0, toast: 0, back: at.back || null, hold: null, warp: null, chill: 0, shots: [], s, beasts: [], drops: [], spots: new Map(), act: null, power: {}, safeT: 0, down: 0, next: 22, calm: 0, t: 0, rooms: isIndoor(at.theme), town: isTown(at.theme), held: 0, edge: 0, kicked: false, dugSet: new Set(s.dug), done: new Set(s.opened), rubble: new Set(s.broken), wild: isWild(at.theme || 'plain') }); this.combo = 0; this.heat = 0; this.before = {}; Object.assign(this, { charging: 0, sent: null, midT: null, pet: null, find: null, boss: null, waves: [], marks: [], fled: 0, thing: null, cliff: null, tree: null, rock: null, water: null, fed: 0, hot: null, brink: 0, told: 0 });
     if (start) s.safe ??= { x: start.x, z: start.z, y: start.y }; Object.assign(this.p, { quick: 1, slow: 1, lock: false });
   }
   // ---- places on the map
@@ -122,8 +122,12 @@ export class Game {
   snack(id) { const o = SNACKS.find((q) => q.id === id); if (!o || (this.s.treasure.coin || 0) < o.cost) return false; if (this.give(id)) { this.say('full'); return false; } this.pays(o.cost); this.say('vended', id); return true; }
   owns(id) { return !CLOTHES[id].cost || this.s.clothes.includes(id); }
   // new clothes are put on at once
-  clothe(id) { if (!CLOTHES[id] || this.owns(id) || !this.pays(CLOTHES[id].cost)) return false; this.s.clothes.push(id); this.say('bought', id); this.wear(id); return true; }
+  clothe(id) { if (!CLOTHES[id] || this.owns(id) || !this.pays(CLOTHES[id].cost)) return false; const k = CLOTHES[id].part; this.before[k] = this.s.look[k]; this.s.clothes.push(id); this.say('bought', id); this.wear(id); return true; }
   wear(id) { if (!CLOTHES[id] || !this.owns(id)) return false; this.s.look[CLOTHES[id].part] = id; this.say('dressed', id); return true; }
+  // taking a thing off puts back what was worn there before it was bought, or else the first outfit
+  takeOff(id) { const k = CLOTHES[id]?.part, was = this.before[k]; if (!k || this.s.look[k] !== id || id === LOOK[k]) return false; return this.wear(was && was !== id && this.owns(was) ? was : LOOK[k]); }
+  // a store takes back clothes that were bought, for the full price
+  giveBack(id) { const s = this.s, i = s.clothes.indexOf(id); if (i < 0) return false; this.takeOff(id); s.clothes.splice(i, 1); this.give('coin', CLOTHES[id].cost); this.say('returned', id); return true; }
   get crowd() { const h = this.s.home; return h.set.length + Object.values(h.goods).reduce((a, n) => a + n, 0); }
   furnish(id) { const h = this.s.home; if (!HOMEWARE[id] || this.crowd >= ROOMFUL || !this.pays(HOMEWARE[id].cost)) return false; h.goods[id] = (h.goods[id] || 0) + 1; this.say('bought', id); return true; }
   // at home: put a thing down in front of the explorer, turn it, or take it up again
