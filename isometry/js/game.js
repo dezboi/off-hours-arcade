@@ -1,13 +1,13 @@
 // The rules: what is carried, digging, fighting, monsters, creatures, treasure, campfires and coming back.
 // Nothing here draws. It tells the rest of the game what happened through `say`.
 import { DEEP, LAVA, BUILT } from './land.js';
-import { FIRE, CHEST, GLINT, PORTAL, BOUNCE, JUMP, LIFT, STAIR, BOOK, LADDER, COUNTER, SPOT } from './spots.js';
+import { onward, FIRE, CHEST, GLINT, PORTAL, BOUNCE, JUMP, LIFT, STAIR, BOOK, LADDER, COUNTER, SPOT } from './spots.js';
 import { themeOf } from './themes.js';
 import { hash } from './noise.js';
 import { cliffAhead, dropAhead } from './cliffs.js';
-import { isIndoor, floorOf, inStore } from './rooms.js';
+import { isIndoor, inStore } from './rooms.js';
 import { arena, duel, echo, awake, KAIWAN } from './kaiwan.js';
-import { STACK, SLOTS, RES, TREASURE, WEAPON, DIGGER, WORN, POWER, FOOD, RECIPES, RARE, NAMES, pick } from './items.js';
+import { GIFT, STACK, SLOTS, RES, TREASURE, WEAPON, DIGGER, WORN, POWER, FOOD, RECIPES, RARE, NAMES, pick } from './items.js';
 
 const wet = (t) => t && t.kind && t.kind !== BUILT; // water or lava, not a building
 const rnd = (a = 1, b) => (b === undefined ? Math.random() * a : a + Math.random() * (b - a)), angle = (a) => Math.atan2(Math.sin(a), Math.cos(a)), TAU = Math.PI * 2;
@@ -54,7 +54,7 @@ const SAFE = 7;                                       // monsters keep this far 
 // What belongs to one world and stays there: what was dug and opened, the lit campfires, dropped bags, and `link`, the portal to the other kept world.
 export const blankPlace = () => ({ dug: [], opened: [], fires: [], safe: null, safeId: null, bags: [], link: null, picked: {}, felled: {} });
 // The life of the player: what is carried, together with the place they are in now.
-export const blank = () => ({ hp: 5, most: 5, items: {}, treasure: {}, gear: ['sword', 'shovel'], weapon: 'sword', digger: 'shovel', kills: 0, time: 0, known: [], won: 0, been: ['plain'], home: { store: {}, orders: {}, parcel: {} }, ...blankPlace() });
+export const blank = () => ({ hp: 5, most: 5, items: {}, treasure: {}, gear: ['sword', 'shovel'], weapon: 'sword', digger: 'shovel', kills: 0, time: 0, known: [], won: 0, unhurt: false, been: ['plain'], home: { store: {}, orders: {}, parcel: {} }, ...blankPlace() });
 export const placeOf = (s) => Object.fromEntries(Object.keys(blankPlace()).map((k) => [k, s[k]]));
 
 export class Game {
@@ -66,8 +66,8 @@ export class Game {
   }
   // ---- places on the map
   arrive(c) { for (let i = 0; i < c.spots.length; i += SPOT) { const [type, x, z, y, tx, tz, ty] = c.spots.slice(i, i + SPOT), id = x + ',' + z; if (type === GLINT && this.done.has(id)) continue; const o = { id, type, x: x + 0.5, z: z + 0.5, y, on: type === FIRE ? this.s.fires.includes(id) : this.done.has(id), to: { x: tx + 0.5, z: tz + 0.5, y: ty } }; if (type === PORTAL) o.leads = this.leads(id, x, z); this.spots.set(id, o); this.say('spot', o); } }
-  // a portal goes to the other world that is kept, or to a completely new one
-  leads(id, x, z) { return this.back && (this.T.boss || id === this.s.link || hash(this.seed, x, z, 420) < 0.25) ? 'back' : 'new'; }
+  // a portal goes to the other world that is kept, or to a completely new one. The one near every start is always new, so there is always a way on.
+  leads(id, x, z) { return this.back && (this.T.boss || id === this.s.link || (hash(this.seed, x, z, 420) < 0.25 && !onward(this.seed, this.theme, x, z))) ? 'back' : 'new'; }
   leave(c) { for (const [id, o] of this.spots) if (Math.floor(o.x / 16) === c.cx && Math.floor(o.z / 16) === c.cz) { this.spots.delete(id); this.say('unspot', o); } }
   nearFire(x, z, r = SAFE) { for (const o of this.spots.values()) if (o.type === FIRE && o.on && Math.hypot(o.x - x, o.z - z) < r) return o; return null; }
 
@@ -93,6 +93,8 @@ export class Game {
   }
   // a recipe can stay out of sight until something has been bought
   knows(r) { return (!r.world || this.s.been.includes(r.world)) && (!r.after || !!this.s.items[r.after] || this.owned(r)); }
+  // the secret menu behind the bookshelf upstairs at home: coins, a switch for being invincible, and Durendal
+  secret(what) { const s = this.s; if (what === 'coins') this.give('coin', GIFT); else if (what === 'unhurt') s.unhurt = !s.unhurt; else if (what === 'durendal') { this.give('durendal'); this.wield('durendal'); } }
   // the secret store
   sold(id) { return id === 'charm' ? this.s.most >= 10 : id === 'candle' && !!(this.s.items.candle || this.s.items.litcandle); }
   buy(id) { const s = this.s, o = RARE.find((q) => q.id === id); if (!o || this.sold(id) || (s.treasure.coin || 0) < o.cost) return false; if (id === 'charm') { s.most++; s.hp = s.most; } else if (this.give(id)) { this.say('full'); return false; } this.less(s.treasure, 'coin', o.cost); this.say('bought', id); return true; }
@@ -196,9 +198,9 @@ export class Game {
   }
   // Kaiwan falls, and the game is won
   win(b) { const s = this.s; b.dead = 0.001; b.mood = 'fallen'; s.kills++; s.won++; s.opened.push(KAIWAN); this.done.add(KAIWAN); this.waves = []; this.marks = []; this.shots = []; this.safeT = 6; s.hp = s.most; this.say('won', b); }
-  slay(b) { if (b.kind.boss) return this.win(b); b.dead = 0.001; this.s.kills++; this.say('slain', b); for (const [id, n] of Object.entries(b.kind.drop)) if (n > 1 ? rnd() < n / (n + 1) : rnd() < 0.9 || id !== 'root') this.spill(id, 1 + (rnd() < 0.2 + b.tier * 0.2 ? 1 : 0), b.x, b.z, b.y); if (rnd() < 0.2) this.spill('heart', 1, b.x, b.z, b.y); else if (rnd() < 0.05) this.spill(pick({ swift: 1, might: 1, guard: 1 }), 1, b.x, b.z, b.y); if (rnd() < 0.08 + b.tier * 0.04) this.spill('coin', 1, b.x, b.z, b.y); }
+  slay(b) { if (b.kind.boss) return this.win(b); b.dead = 0.001; this.s.kills++; this.say('slain', b); for (const [id, n] of Object.entries(b.kind.drop)) if (n > 1 ? rnd() < n / (n + 1) : rnd() < 0.9 || id !== 'root') this.spill(id, 1 + (rnd() < 0.2 ? 1 : 0), b.x, b.z, b.y); if (rnd() < 0.2) this.spill('heart', 1, b.x, b.z, b.y); else if (rnd() < 0.05) this.spill(pick({ swift: 1, might: 1, guard: 1 }), 1, b.x, b.z, b.y); if (rnd() < 0.08) this.spill('coin', 1, b.x, b.z, b.y); }
   hurt(n, x, z, fire = false) {
-    const p = this.p, s = this.s; if (this.safeT > 0 || this.down || this.warp || p.leap?.line || this.power.guard || (fire && this.has('ward'))) return false; if (this.has('belt') && !this.shield) { this.shield = 10; this.safeT = 0.8; this.say('shield', p); return false; } n *= this.has('armour') ? 1 / 3 : this.has('vest') ? 0.5 : 1; s.hp = Math.max(0, Math.round((s.hp - n) * 4) / 4); this.safeT = 1; const d = Math.hypot(p.x - x, p.z - z) || 1; p.kx = ((p.x - x) / d) * 6; p.kz = ((p.z - z) / d) * 6; this.act = null; this.say('ouch', n); if (s.hp <= 0) this.fall(); return true;
+    const p = this.p, s = this.s; if (s.unhurt || this.safeT > 0 || this.down || this.warp || p.leap?.line || this.power.guard || (fire && this.has('ward'))) return false; if (this.has('belt') && !this.shield) { this.shield = 10; this.safeT = 0.8; this.say('shield', p); return false; } n *= this.has('armour') ? 1 / 3 : this.has('vest') ? 0.5 : 1; s.hp = Math.max(0, Math.round((s.hp - n) * 4) / 4); this.safeT = 1; const d = Math.hypot(p.x - x, p.z - z) || 1; p.kx = ((p.x - x) / d) * 6; p.kz = ((p.z - z) / d) * 6; this.act = null; this.say('ouch', n); if (s.hp <= 0) this.fall(); return true;
   }
   // down: loose resources stay here in a bag; everything else is kept
   fall() { const p = this.p, s = this.s, lost = {}; for (const k in s.items) if (RES[k]) { lost[k] = s.items[k]; delete s.items[k]; } if (Object.keys(lost).length) s.bags.push({ x: +p.x.toFixed(2), z: +p.z.toFixed(2), y: +p.y.toFixed(2), items: lost }); this.down = 0.001; this.act = null; this.power = {}; this.say('fall', lost); }
@@ -227,15 +229,15 @@ export class Game {
   }
 
   // ---- monsters and creatures
-  tierAt(x, z) { if (this.theme === 'skyscraper') return Math.min(3, Math.floor((floorOf(z) - 1) / 10)); return Math.min(3, Math.floor(Math.hypot(x - 32, z - 32) / 110)); }
-  add(name, x, z, bad) { const kind = bad ? MONSTER[name] : CREATURE[name], y = this.world.floor(x, z); if (y === null) return null; const tier = bad ? this.tierAt(x, z) : 0, b = { n: this.id++, name, kind, bad, tier, x, z, y, r: kind.r * (1 + tier * 0.12), face: rnd(TAU), hp: bad ? kind.hp * (1 + tier * 0.6) : 1, mood: like({ name, kind }) === 'bramble' ? 'hide' : 'roam', mt: rnd(1, 3), dir: rnd(TAU), kx: 0, kz: 0, vx: 0, vz: 0, up: 0, squash: 0, age: 0, flash: 0, dead: 0 }; this.beasts.push(b); this.say('come', b); return b; }
+  // the same strength everywhere, however far the player goes: this is a cozy game (the user's decision, 2026-12-28)
+  add(name, x, z, bad) { const kind = bad ? MONSTER[name] : CREATURE[name], y = this.world.floor(x, z); if (y === null) return null; const b = { n: this.id++, name, kind, bad, x, z, y, r: kind.r, face: rnd(TAU), hp: bad ? kind.hp : 1, mood: like({ name, kind }) === 'bramble' ? 'hide' : 'roam', mt: rnd(1, 3), dir: rnd(TAU), kx: 0, kz: 0, vx: 0, vz: 0, up: 0, squash: 0, age: 0, flash: 0, dead: 0 }; this.beasts.push(b); this.say('come', b); return b; }
   // an open place out of sight, `near` to `far` tiles away
   place(near, far, ok, hidden = true) { for (let k = 0; k < 14; k++) { const a = rnd(TAU), d = rnd(near, far), x = this.p.x + Math.sin(a) * d, z = this.p.z + Math.cos(a) * d, t = this.world.tile(x, z); if (!t || t.shape || t.kind === BUILT || t.kind >= DEEP && ok !== 'swim' || (hidden && this.seen(x, z)) || this.world.soil(x, z) === 3) continue; if (ok === 'swim' ? t.kind < 2 : t.kind) continue; if (ok === 'damp') { let w = 0; for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) if (wet(this.world.tile(x + i, z + j))) w = 1; if (!w) continue; } return [x, z]; } return null; }
   fits(name, x, z) { return !this.T.yards || !!this.world.tile(x, z)?.surf === (name !== 'moonrabbit') || (name !== 'moonrabbit' && this.T.outside.includes(name)); } // what needs air stays inside the moon-base
   spawn(dt) {
     if (this.rooms && inStore(this.theme, this.p.z)) return; // nothing gets into the secret store
     let bad = 0, good = 0; for (const b of this.beasts) if (!b.dead) b.bad ? bad++ : good++; const p = this.p;
-    if ((this.next -= dt) <= 0) { const tier = this.tierAt(p.x, p.z); this.next = rnd(6, 13) - tier; if (bad < 3 + tier && !this.nearFire(p.x, p.z, SAFE + 3)) { const at = this.place(9, 21, ''); if (at && !this.nearFire(...at, SAFE + 2)) { const table = { ...this.T.monsters }; for (const n in table) if (MONSTER[n].big) table[n] += tier; const name = pick(table); if (!this.fits(name, ...at)) { this.next = 0.5; return; } this.add(name, ...at, true); if (like({ name, kind: MONSTER[name] }) === 'slime' && rnd() < 0.4) { const u = at[0] + 1, v = at[1] + 0.6; if (!this.world.shut(u, v) && !this.world.tile(u, v).kind) this.add(name, u, v, true); } } } }
+    if ((this.next -= dt) <= 0) { this.next = rnd(6, 13); if (bad < 3 && !this.nearFire(p.x, p.z, SAFE + 3)) { const at = this.place(9, 21, ''); if (at && !this.nearFire(...at, SAFE + 2)) { const name = pick(this.T.monsters); if (!this.fits(name, ...at)) { this.next = 0.5; return; } this.add(name, ...at, true); if (like({ name, kind: MONSTER[name] }) === 'slime' && rnd() < 0.4) { const u = at[0] + 1, v = at[1] + 0.6; if (!this.world.shut(u, v) && !this.world.tile(u, v).kind) this.add(name, u, v, true); } } } }
     if ((this.calm -= dt) <= 0) { const first = this.t < 1.5; this.calm = good < 5 ? 0.25 : 2; if (good < 9) { const name = pick(this.T.creatures), k = CREATURE[name], at = this.place(first ? 4 : 9, 20, k.swim ? 'swim' : k.damp ? 'damp' : '', !first); if (at && this.fits(name, ...at) && Math.hypot(at[0] - p.x, at[1] - p.z) < 24) this.add(name, ...at, false); } }
   }
   open(b, x, z) { const w = this.world, t = w.tile(x, z); if (!t || t.kind === BUILT) return false; if (this.rooms) { const d = w.door(x, z); if (d && !w.door(b.x, b.z) && Math.hypot(d.x - this.p.x, d.z - this.p.z) > 2.6) return false; } if (b.kind.fly || b.kind.air) return true; if (b.kind.swim) return t.kind > 0 && Math.abs(w.floor(x, z) - b.y) < 0.2; if (t.kind >= DEEP || (!b.bad && t.kind && !b.kind.damp)) return false; const h = w.floor(x, z); const c = b.kind.climb; return h - b.y <= (c || 0.5) && b.y - h < (c || (b.bad ? 2.2 : 1.2)); }
@@ -259,7 +261,7 @@ export class Game {
   }
   menace(b, x, z, d, dt) {
     if (b.kind.boss) { duel(this, b, x, z, d, dt); echo(this, b, dt); return; }
-    const k = b.kind, dir = Math.atan2(x, z), fire = this.nearFire(b.x, b.z), near = this.down === 0 && d < (b.angry ? 13 : this.has('slippers') ? 5 : 8.5) && Math.abs(b.y - this.p.y) < 3.2 && !this.nearFire(this.p.x, this.p.z, SAFE - 1.5), bite = (r) => d < r + b.r && Math.abs(b.y - this.p.y) < 1 && this.hurt(k.hurt * (1 + 0.25 * b.tier), b.x, b.z, !!k.fire) && (k.chill && (this.chill = k.chill), true), name = like(b); let v = 0; b.pace = 0; b.tell = 0;
+    const k = b.kind, dir = Math.atan2(x, z), fire = this.nearFire(b.x, b.z), near = this.down === 0 && d < (b.angry ? 13 : this.has('slippers') ? 5 : 8.5) && Math.abs(b.y - this.p.y) < 3.2 && !this.nearFire(this.p.x, this.p.z, SAFE - 1.5), bite = (r) => d < r + b.r && Math.abs(b.y - this.p.y) < 1 && this.hurt(k.hurt, b.x, b.z, !!k.fire) && (k.chill && (this.chill = k.chill), true), name = like(b); let v = 0; b.pace = 0; b.tell = 0;
     if (b.mood === 'reel') { this.go(b, 0, 0, dt); if (b.mt < 0) { b.mood = 'roam'; b.mt = 0.2; } return; }
     if (fire) { const a = Math.atan2(b.x - fire.x, b.z - fire.z); b.mood = 'roam'; this.go(b, Math.sin(a) * 2.4, Math.cos(a) * 2.4, dt); b.pace = 2; return; }
     const roam = (s) => { if (b.mt < 0) { b.mt = rnd(1, 3); b.dir += rnd(-1.6, 1.6); b.idle = rnd() < 0.4; } v = b.idle ? 0 : s; if (!this.go(b, Math.sin(b.dir) * v, Math.cos(b.dir) * v, dt)) b.dir += 1.7; b.pace = v; };
@@ -284,7 +286,7 @@ export class Game {
     }
   }
   // snowballs: thrown at where the player is standing, so moving aside is enough
-  throwAt(b, d) { const T = 0.35 + d * 0.085, y = b.y + 1.1; this.shots.push({ n: this.id++, x: b.x + Math.sin(b.face) * 0.5, z: b.z + Math.cos(b.face) * 0.5, y, vx: (this.p.x - b.x) / T, vz: (this.p.z - b.z) / T, vy: (this.p.y + 0.4 - y) / T + 7 * T, hurt: 0.75 * (1 + 0.25 * b.tier), look: b.kind.shot || 'snowball', fire: !!b.kind.fire, age: 0 }); this.say('throw', b); }
+  throwAt(b, d) { const T = 0.35 + d * 0.085, y = b.y + 1.1; this.shots.push({ n: this.id++, x: b.x + Math.sin(b.face) * 0.5, z: b.z + Math.cos(b.face) * 0.5, y, vx: (this.p.x - b.x) / T, vz: (this.p.z - b.z) / T, vy: (this.p.y + 0.4 - y) / T + 7 * T, hurt: 0.75, look: b.kind.shot || 'snowball', fire: !!b.kind.fire, age: 0 }); this.say('throw', b); }
   fling(dt) { const p = this.p; for (let i = this.shots.length - 1; i >= 0; i--) { const q = this.shots[i]; q.age += dt; q.x += q.vx * dt; q.z += q.vz * dt; q.y += q.vy * dt; if (!q.flat) q.vy -= 14 * dt; const h = this.world.floor(q.x, q.z), hit = Math.hypot(q.x - p.x, q.z - p.z) < 0.5 && q.y > p.y - 0.2 && q.y < p.y + 1.3; if (hit) { if (this.has('umbrella') && !this.down) this.say('shield', p); else this.hurt(q.hurt, q.x - q.vx, q.z - q.vz, q.fire); } if (hit || h === null || (this.world.tile(q.x, q.z)?.kind === BUILT && q.y < h + 2.4) || q.y < h || q.age > 3) { this.shots.splice(i, 1); this.say('splat', q); } } }
   // the nearest portal, for the pointer and the sign over it
   portalNear(r = 32) { let best = null; for (const o of this.spots.values()) if (o.type === PORTAL) { const d = Math.hypot(o.x - this.p.x, o.z - this.p.z); if (d < r) { r = d; best = o; } } return best; }

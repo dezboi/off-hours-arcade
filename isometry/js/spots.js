@@ -8,6 +8,9 @@ import { isIndoor } from './rooms.js';
 export const SPOT = 7; // numbers sent for each: type, x, z, height, and where it leads (x, z, height)
 export const FIRE = 1, CHEST = 2, GLINT = 3, PORTAL = 4, BOUNCE = 5, JUMP = 6, LIFT = 7, STAIR = 8, BOOK = 9, LADDER = 10, COUNTER = 11; // the last three: the odd book, the ladder down, and the secret store's counter
 export const doorAt = (start) => [Math.floor(start.x) - 1, Math.floor(start.z) - 1];
+// the square beside the first that always has a portal
+const sureOf = (seed, theme) => (theme === 'skyscraper' ? [0, 2] : [[1, 0], [0, 1], [-1, 0], [0, -1]][Math.floor(hash(seed, 5, 5, 400) * 4)]);
+export const onward = (seed, theme, x, z) => { const [rx, rz] = sureOf(seed, theme); return Math.floor(x / R) === rx && Math.floor(z / R) === rz; };
 const cache = new WeakMap();
 export function spotsIn(land, rx, rz) {
   let all = cache.get(land); if (!all) cache.set(land, (all = new Map())); const id = rx + ',' + rz; if (all.has(id)) return all.get(id);
@@ -19,7 +22,7 @@ export function spotsIn(land, rx, rz) {
   if (s.bare) { all.set(id, out); return out; } // the secret store and the prison planet: nothing else turns up there
   place(CHEST, 3, tower ? 2500 : 500, tower ? 9 : 14); place(GLINT, 9, 700, 6);
   // portals turn up here and there; one of the four squares beside the first always has one
-  const sure = tower ? [0, 2] : [[1, 0], [0, 1], [-1, 0], [0, -1]][Math.floor(hash(land.seed, 5, 5, 400) * 4)]; if ((rx || rz) && ((rx === sure[0] && rz === sure[1]) || hash(land.seed, rx, rz, 401) < 0.42)) place(PORTAL, 1, 410, 7);
+  const sure = sureOf(land.seed, land.theme); if ((rx || rz) && ((rx === sure[0] && rz === sure[1]) || hash(land.seed, rx, rz, 401) < 0.42)) place(PORTAL, 1, 410, 7);
   for (const c of s.perches) { out.set(c.z * R + c.x, CHEST); const i = c.pad[1] * R + c.pad[0]; out.set(i, BOUNCE); aim.set(i, [rx * R + c.top[0], rz * R + c.top[1], c.lo + PERCH]); }
   for (const l of s.lifts || []) for (const a of [0, 1]) for (const b of [0, 1]) { const i = (l.z + b) * R + l.x + a; out.set(i, l.type === 'lift' ? LIFT : STAIR); aim.set(i, [l.to[0] + a, l.to[1] + b, l.to[2]]); }
   if (land.theme !== 'plain' && !tower) { // a pair of rings, one low and one as high above it as can be

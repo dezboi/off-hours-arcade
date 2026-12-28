@@ -116,7 +116,7 @@ async function reach(o) {
 }
 async function cross(o) {
   g.live = false; game.gather(); const p2 = { x: +p.x.toFixed(3), y: +p.y.toFixed(3), z: +p.z.toFixed(3), face: +(p.face + Math.PI).toFixed(3) }, life = g.life, from = { seed: g.seed, world: g.theme, door: g.door, player: p2, place: placeOf(life) }; let to = null;
-  if (o.leads === 'back') { to = g.back; Object.assign(life, blankPlace(), to.place); } else { const kinds = others(g.theme, life.been), world = kinds[Math.floor(Math.random() * kinds.length)]; from.place.link = o.id; to = { seed: newSeed(), world, door: true }; Object.assign(life, blankPlace()); if (!life.been.includes(world)) life.been.push(world); }
+  if (o.leads === 'back') { to = g.back; Object.assign(life, blankPlace(), to.place); } else { const kinds = others(g.theme), world = kinds[Math.floor(Math.random() * kinds.length)]; from.place.link = o.id; to = { seed: newSeed(), world, door: true }; Object.assign(life, blankPlace()); if (!life.been.includes(world)) life.been.push(world); }
   g.back = from; g.seed = to.seed; g.theme = to.world; g.door = to.door; await pass('portal', o.leads === 'back' ? `Back to ${here().mine}…` : here().load, to.player || null); toast(o.leads === 'back' ? `Back in ${here().mine}` : `${here().title}. The stone doorway leads back.`);
 }
 // behind a veil, open the world that `g` now names
