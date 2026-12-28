@@ -23,6 +23,7 @@
     <div id="stick" aria-hidden="true"><i id="knob"></i></div>
     <div id="top"><div id="hearts" role="img"></div><div id="powers"></div><div id="feed" aria-live="polite"></div></div>
     <div id="tobag" class="point hidden" aria-hidden="true"></div><div id="tofind" class="point hidden" aria-hidden="true"></div><div id="toportal" class="point hidden" aria-hidden="true"></div><p id="sign" class="hidden"></p>
+    <div id="boss" class="hidden"><b>Kaiwan</b><i><u id="bossbar"></u></i></div>
     <button id="tonic" class="hidden" type="button" aria-label="Drink a root tonic"><b id="tonicn"></b></button>
     <button id="use" class="hidden" type="button" aria-label="Use this"></button>
     <button id="jump" type="button" aria-label="Jump"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M6.500 9.500 12 4l5.500 5.500M5 20h14"/></svg></button>
@@ -49,6 +50,7 @@
   <div id="veil"><p id="veiltext"></p></div>
   <section id="ask" class="screen dim hidden" role="alertdialog" aria-labelledby="askhead"><div class="card"><h2 id="askhead"></h2><p id="asktext"></p><div class="pair"><button id="no" class="go alt" type="button">Cancel</button><button id="yes" class="go" type="button"></button></div></div></section>
   <section id="floors" class="screen dim hidden" role="dialog" aria-labelledby="floorhead"><div class="card tall"><h2 id="floorhead">Which floor?</h2><p id="floornow"></p><div id="floorlist"></div><button id="nofloor" class="go alt" type="button">Stay on this floor</button></div></section>
+  <section id="won" class="screen hidden" role="dialog" aria-labelledby="wonhead"><div class="col"><h2 id="wonhead">You defeated Kaiwan!</h2><p>You have won the game.</p><p id="wonstats"></p><button id="onward" class="go" type="button">Keep playing</button></div></section>
   <p id="toast" role="status"></p>
   <input id="file" type="file" accept=".json,application/json" hidden>
   <p id="nogl" class="screen hidden">This device could not start the game. It needs WebGL 2 and a recent browser.</p>

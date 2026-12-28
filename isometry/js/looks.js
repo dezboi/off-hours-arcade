@@ -84,7 +84,9 @@ const skyscraper = indoors(city, {
   // the outside, one storey after another: bands of glass, with a light on here and there
   face: (n, x, z, seed) => (n % 3 === 2 ? rgb(0xf4e4c8) : hash(seed, x, z, 60 + n) < 0.16 ? LIT : GLASSY[(x + z + n) % 3]),
 });
-export const lookOf = (land) => ({ city, suburb, moonbase, skyscraper, desert, volcano, moon, alien: aliens[sortOf(land.theme, land.seed)] })[land.theme] || null;
+const CLIFF = C(0xf0cf90, 0xd8a868, 0xb87f5c, 0x8f5f62, 0x6a4a6a);
+const saturn = indoors(moon, { stone: rgb(0xe8cc98), coping: rgb(0xffe2a0), frame: rgb(0xb07a4a), band: rgb(0xd8a868), wall: () => rgb(0xb88a70), tone: (land, t, x, z) => tiled(t, x, z), face: (n, x, z, seed) => mix(CLIFF[Math.min(4, Math.floor(n / 2.6 + hash(seed, x, z, 61) * 0.9))], CLIFF[2], hash(seed, x, z, 70 + n) * 0.3) });
+export const lookOf = (land) => ({ saturn, city, suburb, moonbase, skyscraper, desert, volcano, moon, alien: aliens[sortOf(land.theme, land.seed)] })[land.theme] || null;
 
 // Plants and rocks on one tile of the newer worlds.
 export function scatter(L, land, o) {

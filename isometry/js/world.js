@@ -1,7 +1,7 @@
 // Keeps the land around the player loaded, and answers "how high is the ground here?" and "is something in the way?"
 import { C, DEEP, BUILT, DUG, floorAt } from './land.js';
 import { KINDS, K } from './kinds.js';
-import { FIRE, CHEST, SPOT } from './spots.js';
+import { FIRE, CHEST, BOOK, LADDER, COUNTER, SPOT } from './spots.js';
 
 const key = (a, b) => a + ',' + b;
 export class World {
@@ -31,6 +31,7 @@ export class World {
     this.view.add(c);
     for (let i = 0; i < c.inst.length; i += 7) { const k = KINDS[c.inst[i]]; if (k.door) doors.push({ x: c.inst[i + 1], z: c.inst[i + 3], y: c.inst[i + 2], along: Math.abs(Math.sin(c.inst[i + 4])) < 0.5, lift: k.name === 'liftdoor', open: false }); if (!k.r) continue; const x = c.inst[i + 1], z = c.inst[i + 3], s = c.inst[i + 5], t = c.inst[i + 4], top = k.top ? c.inst[i + 2] + k.top * s : 999; if (k.half) for (const e of [-1, 0, 1]) solid.push(x + Math.cos(t) * k.half * e * s, z - Math.sin(t) * k.half * e * s, k.r * s, top); else solid.push(x, z, k.r * s, top); }
     for (let i = 0; i < c.spots.length; i += SPOT) if (c.spots[i] === FIRE || c.spots[i] === CHEST) solid.push(c.spots[i + 1] + 0.5, c.spots[i + 2] + 0.5, 0.41, c.spots[i + 3] + (c.spots[i] === FIRE ? 0.45 : 0.6));
+    const wide = { [BOOK]: [0, 1], [LADDER]: [0.5], [COUNTER]: [-0.45, 0.5, 1.45] }; for (let i = 0; i < c.spots.length; i += SPOT) for (const a of wide[c.spots[i]] || []) solid.push(c.spots[i + 1] + 0.5 + a, c.spots[i + 2] + 0.5, 0.45, 999);
     this.map.set(id, { cx: c.cx, cz: c.cz, h: c.h, shape: c.shape, kind: c.kind, surf: c.surf, solid, fruit, firm: c.firm, spots: c.spots, doors });
     if (!again) this.arrived?.(this.map.get(id));
   }
