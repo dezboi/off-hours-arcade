@@ -5,7 +5,7 @@ export const DROP = 3.2;                              // the furthest the explor
 const LEAP = 7.2, PULL = 22;                          // how hard a jump pushes off, and how fast things fall: just enough for a ledge one step high
 export class Player {
   constructor() { Object.assign(this, { x: 0, y: 0, z: 0, vx: 0, vz: 0, vy: 0, face: 0, pace: 0, stride: 0, air: false, wet: false, jump: true, walked: 0, kx: 0, kz: 0, quick: 1, slow: 1, pull: 1 }); }
-  put(x, z, y, face = 0) { Object.assign(this, { x, y, z, vx: 0, vy: 0, vz: 0, face, pace: 0, air: false, jump: true, kx: 0, kz: 0, leap: null }); }
+  put(x, z, y, face = 0) { Object.assign(this, { x, y, z, vx: 0, vy: 0, vz: 0, face, pace: 0, air: false, jump: true, kx: 0, kz: 0, leap: null, seat: null }); }
   // the furthest drop that can be stepped off
   get reach() { return this.floats ? 99 : this.pull < 1 ? DROP * 2 : DROP; }
   // can the edge of the body move to here from the height it is at?

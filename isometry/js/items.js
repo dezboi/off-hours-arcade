@@ -55,11 +55,13 @@ export const WORN = { rope: { name: 'Rope', does: 'Climb down any cliff, however
 export const OTHER = { tonic: { name: 'Root tonic', does: 'Heals three hearts' }, charm: { name: 'Heart charm', does: 'One more heart, for good' },
   candle: { name: 'Strange candle', does: 'It will not light by itself. Look under Make' }, litcandle: { name: 'Lit candle', does: 'Takes you to the prison planet of Saturn. It never burns down' } };
 // food: heals: hearts it gives back
+const VENDED = 'From a vending machine in the skyscraper';
 export const FOOD = {
   apple: { name: 'Apple', heals: 1, from: 'Picked from apple trees' }, berries: { name: 'Red berries', heals: 0.5, from: 'Picked from berry bushes' }, rowanberries: { name: 'Rowan berries', heals: 0.5, from: 'Picked from rowan trees in the mountains' }, juniperberries: { name: 'Juniper berries', heals: 0.5, from: 'Picked from juniper bushes in the mountains' },
   dates: { name: 'Dates', heals: 1, from: 'Picked from date palms in the desert' }, pears: { name: 'Prickly pears', heals: 0.5, from: 'Picked from cactus in the desert' }, firepeppers: { name: 'Fire peppers', heals: 1, from: 'Picked from ember bushes in the volcanic lands' }, moonmelon: { name: 'Moon melon', heals: 2, from: 'Picked from vines on the moon' }, bubblefruit: { name: 'Bubble fruit', heals: 1, from: 'Picked from bushes in alien worlds' },
   tomatoes: { name: 'Tomatoes', heals: 0.5, from: 'Picked from pots in the city' }, peaches: { name: 'Peach', heals: 1, from: 'Picked from peach trees in the suburbs' }, strawberries: { name: 'Strawberries', heals: 0.5, from: 'Picked from kitchen gardens in the suburbs' },
   spacebeans: { name: 'Space beans', heals: 1, from: 'Picked from racks in the moon-base' }, lemons: { name: 'Lemons', heals: 0.5, from: 'Picked from potted trees in the skyscraper' },
+  candybar: { name: 'Candy bar', heals: 1, from: VENDED }, chips: { name: 'Bag of chips', heals: 1, from: VENDED }, soda: { name: 'Can of soda', heals: 0.5, drink: 1, from: VENDED }, peanuts: { name: 'Salted peanuts', heals: 0.5, from: VENDED }, cupcake: { name: 'Cupcake', heals: 1.5, from: VENDED },
   bread: { name: 'Fresh loaf', heals: 1.5, from: 'Delivered to your home' }, cheese: { name: 'Wheel of cheese', heals: 2, from: 'Delivered to your home' }, stew: { name: 'Hearty stew', heals: 4, from: 'Delivered to your home' }, pie: { name: 'Fruit pie', heals: 5, from: 'Delivered to your home' },
 };
 for (const f of Object.values(FOOD)) f.does = `Gives back ${f.heals === 0.5 ? 'half a heart' : f.heals === 1 ? 'one heart' : f.heals + ' hearts'}. ${f.from}`;
@@ -71,8 +73,27 @@ export const ORDERS = [
 ];
 // what the secret store at the top of the skyscraper sells, in old coins
 export const RARE = [{ id: 'candle', cost: 500 }, { id: 'charm', cost: 80 }, ...['crystal', 'turquoise', 'firegem', 'ruby', 'marble', 'opal', 'topaz', 'starstone', 'voidgem'].map((id) => ({ id, cost: 25 }))];
+// a vending machine in the skyscraper, in old coins
+export const SNACKS = [{ id: 'candybar', cost: 1 }, { id: 'chips', cost: 1 }, { id: 'soda', cost: 1 }, { id: 'peanuts', cost: 1 }, { id: 'cupcake', cost: 2 }];
+// Clothes from the skyscraper's stores. They change how the explorer looks and nothing else. `part` is where a thing is worn, one for each part; explorer.js draws them. The ones that cost nothing are the player's from the start.
+export const PARTS = { hat: 'Hats', face: 'Glasses', neck: 'Scarves and ties', top: 'Tops', legs: 'Trousers and skirts', feet: 'Shoes' };
+export const CLOTHES = {
+  strawhat: { name: 'Straw hat', part: 'hat', cost: 0 }, nohat: { name: 'No hat', part: 'hat', cost: 0 }, ballcap: { name: 'Red cap', part: 'hat', cost: 4 }, bobblehat: { name: 'Bobble hat', part: 'hat', cost: 5 }, beret: { name: 'Purple beret', part: 'hat', cost: 5 }, flowercrown: { name: 'Crown of flowers', part: 'hat', cost: 7 }, cowboyhat: { name: 'Cowboy hat', part: 'hat', cost: 8 }, tophat: { name: 'Top hat', part: 'hat', cost: 12 },
+  noglasses: { name: 'No glasses', part: 'face', cost: 0 }, roundglasses: { name: 'Round glasses', part: 'face', cost: 4 }, sunglasses: { name: 'Sunglasses', part: 'face', cost: 6 },
+  orangescarf: { name: 'Orange scarf', part: 'neck', cost: 0 }, noscarf: { name: 'No scarf', part: 'neck', cost: 0 }, bluescarf: { name: 'Blue scarf', part: 'neck', cost: 3 }, stripyscarf: { name: 'Stripy scarf', part: 'neck', cost: 4 }, bowtie: { name: 'Red bow tie', part: 'neck', cost: 4 },
+  bluecoat: { name: 'Blue coat', part: 'top', cost: 0 }, stripytop: { name: 'Stripy jumper', part: 'top', cost: 5 }, flowershirt: { name: 'Flowery shirt', part: 'top', cost: 6 }, raincoat: { name: 'Yellow raincoat', part: 'top', cost: 8 }, starjacket: { name: 'Star jacket', part: 'top', cost: 12 }, suitjacket: { name: 'Smart jacket', part: 'top', cost: 14 },
+  brownpants: { name: 'Plum trousers', part: 'legs', cost: 0 }, jeans: { name: 'Blue jeans', part: 'legs', cost: 5 }, shorts: { name: 'Green shorts', part: 'legs', cost: 4 }, pinkskirt: { name: 'Pink skirt', part: 'legs', cost: 6 }, suitpants: { name: 'Smart trousers', part: 'legs', cost: 7 },
+  brownboots: { name: 'Brown boots', part: 'feet', cost: 0 }, sneakers: { name: 'Red sneakers', part: 'feet', cost: 5 }, sandals: { name: 'Sandals', part: 'feet', cost: 4 }, smartshoes: { name: 'Smart shoes', part: 'feet', cost: 6 },
+};
+export const LOOK = { hat: 'strawhat', face: 'noglasses', neck: 'orangescarf', top: 'bluecoat', legs: 'brownpants', feet: 'brownboots' };
+// Things for the home from the same stores. half: half their room along x and z, tall: how high they stand
+export const HOMEWARE = {
+  aquarium: { name: 'Home aquarium', does: 'Fish of your own to watch', cost: 40, half: [0.78, 0.32], tall: 1.6 }, palmpot: { name: 'Potted palm', does: 'A little green for any room', cost: 6, half: [0.27, 0.27], tall: 1.45 }, talllamp: { name: 'Tall lamp', does: 'A warm pool of light', cost: 8, half: [0.2, 0.2], tall: 1.8 },
+  beanbag: { name: 'Beanbag', does: 'Soft, round and red', cost: 10, half: [0.38, 0.38], tall: 0.6 }, knotstatue: { name: 'Golden knot', does: 'A piece of modern art', cost: 20, half: [0.32, 0.32], tall: 1.2 }, arcadegame: { name: 'Arcade game', does: 'Straight from the arcade floor', cost: 30, half: [0.42, 0.42], tall: 1.85 },
+};
+export const ROOMFUL = 24;                              // how many bought things the home holds
 export const POWER = { swift: { name: 'Swift feather', does: 'Faster for a while', time: 20 }, might: { name: 'Mighty berry', does: 'Hits twice as hard for a while', time: 20 }, guard: { name: 'Guard stone', does: 'Nothing can hurt you for a while', time: 12 }, heart: { name: 'Heart' } };
-export const NAMES = Object.assign({}, RES, TREASURE, WEAPON, DIGGER, WORN, OTHER, FOOD, POWER);
+export const NAMES = Object.assign({}, RES, TREASURE, WEAPON, DIGGER, WORN, OTHER, FOOD, POWER, CLOTHES, HOMEWARE);
 
 const hearts = (n) => `${n} ${n === 1 ? 'heart' : 'hearts'} a hit`;
 const axe = (id) => hearts(WEAPON[id].hurt) + `, and fells a tree in ${WEAPON[id].chops === 1 ? 'one chop' : WEAPON[id].chops + ' chops'}`;

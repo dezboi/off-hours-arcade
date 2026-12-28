@@ -3,6 +3,11 @@ import { C, DEEP, BUILT, DUG, floorAt } from './land.js';
 import { KINDS, K } from './kinds.js';
 import { FIRE, CHEST, BOOK, LADDER, COUNTER, SPOT } from './spots.js';
 
+// furniture that can be used: what it is for, the words over it, and how high up they go. `lie` and `sit`: how someone rests on it (see `Game.rest`)
+export const USE = {
+  till: { what: 'mall', label: 'Shop', y: 1.3 }, clothesrack: { what: 'mall', label: 'Clothes', y: 1.5 }, mannequin: { what: 'mall', label: 'Clothes', y: 1.7 }, shopshelf: { what: 'mall', home: 1, label: 'Things for your home', y: 1.7 }, vending: { what: 'vending', label: 'Vending machine', y: 1.9 },
+  lounger: { what: 'rest', pose: 'lounge', label: 'Lie down', y: 1 }, hotelbed: { what: 'rest', pose: 'lie', wide: 0.42, label: 'Lie down', y: 1.2 }, sofa: { what: 'rest', pose: 'sit', wide: 0.365, label: 'Sit down', y: 1.2 },
+};
 const key = (a, b) => a + ',' + b;
 export class World {
   constructor(view, makeWorker) { this.view = view; this.makeWorker = makeWorker; this.map = new Map(); this.asked = new Map(); this.inbox = []; this.seed = null; }
@@ -26,7 +31,8 @@ export class World {
     return want.length + this.asked.size + this.inbox.length;
   }
   take(c) {
-    const id = key(c.cx, c.cz), again = this.map.has(id); this.asked.delete(id); if (again) this.view.drop(id); const solid = [], fruit = [], doors = [], trees = [];
+    const id = key(c.cx, c.cz), again = this.map.has(id); this.asked.delete(id); if (again) this.view.drop(id); const solid = [], fruit = [], doors = [], trees = [], uses = [];
+    for (let i = 0; i < c.inst.length; i += 7) { const k = KINDS[c.inst[i]], u = USE[k.name]; if (u) uses.push({ ...u, name: k.name, x: c.inst[i + 1], y0: c.inst[i + 2], z: c.inst[i + 3], turn: c.inst[i + 4], r: k.r, half: k.half || 0 }); }
     for (let i = 0; i < c.inst.length; i += 7) { const k = KINDS[c.inst[i]]; if (!k.fruit) continue; const x = c.inst[i + 1], z = c.inst[i + 3], at = Math.floor(x) + ',' + Math.floor(z), bare = !!this.picked?.(at); fruit.push({ id: at, chunk: id, i, x, z, y: c.inst[i + 2], r: k.r * c.inst[i + 5], gives: k.fruit, tall: !k.top, full: c.inst[i], bare }); if (bare) c.inst[i] = K[k.name + 'Bare']; }
     // trees, some of them already felled
     for (let i = 0; i < c.inst.length; i += 7) { const k = KINDS[c.inst[i]]; if (!k.wood) continue; const x = c.inst[i + 1], z = c.inst[i + 3], s = c.inst[i + 5], at = Math.floor(x) + ',' + Math.floor(z), f = fruit.find((q) => q.i === i), t = { id: at, chunk: id, i, x, z, y: c.inst[i + 2], turn: c.inst[i + 4], size: s, r: k.r * s, full: f ? f.full : c.inst[i], fruit: f, cut: !!this.felled?.(at) }; trees.push(t); if (t.cut) { c.inst[i] = K.stump; if (f) f.gone = true; } }
@@ -34,7 +40,7 @@ export class World {
     for (let i = 0; i < c.inst.length; i += 7) { const k = KINDS[c.inst[i]], own = k.wood || c.inst[i] === K.stump ? trees.find((t) => t.i === i) : null; if (own) own.at = solid.length; if (k.door) doors.push({ x: c.inst[i + 1], z: c.inst[i + 3], y: c.inst[i + 2], along: Math.abs(Math.sin(c.inst[i + 4])) < 0.5, lift: k.name === 'liftdoor', open: false }); if (!k.r) continue; const x = c.inst[i + 1], z = c.inst[i + 3], s = c.inst[i + 5], t = c.inst[i + 4], top = k.top ? c.inst[i + 2] + k.top * s : 999; if (k.half) for (const e of [-1, 0, 1]) solid.push(x + Math.cos(t) * k.half * e * s, z - Math.sin(t) * k.half * e * s, k.r * s, top); else solid.push(x, z, k.r * s, top); }
     for (let i = 0; i < c.spots.length; i += SPOT) if (c.spots[i] === FIRE || c.spots[i] === CHEST) solid.push(c.spots[i + 1] + 0.5, c.spots[i + 2] + 0.5, 0.41, c.spots[i + 3] + (c.spots[i] === FIRE ? 0.45 : 0.6));
     const wide = { [BOOK]: [0, 1], [LADDER]: [0.5], [COUNTER]: [-0.45, 0.5, 1.45] }; for (let i = 0; i < c.spots.length; i += SPOT) for (const a of wide[c.spots[i]] || []) solid.push(c.spots[i + 1] + 0.5 + a, c.spots[i + 2] + 0.5, 0.45, 999);
-    this.map.set(id, { cx: c.cx, cz: c.cz, h: c.h, shape: c.shape, kind: c.kind, surf: c.surf, solid, fruit, trees, firm: c.firm, spots: c.spots, doors });
+    this.map.set(id, { cx: c.cx, cz: c.cz, h: c.h, shape: c.shape, kind: c.kind, surf: c.surf, solid, fruit, trees, firm: c.firm, spots: c.spots, doors, uses });
     if (!again) this.arrived?.(this.map.get(id));
   }
   // the fruit on one plant is picked, or has grown back

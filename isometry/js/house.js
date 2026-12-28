@@ -1,5 +1,6 @@
 // Home: a wooden house on a tiny island in a bubble of its own. This file is the plan of it: floors, stairs, walls, what gets in the way and what can be used.
 // It answers the same questions as world.js, so the explorer walks about in it the same way. homestage.js draws it.
+import { HOMEWARE } from './items.js';
 export const HIGH = 3, WIDE = 12, LONG = 9, MID = [6, 4.5], ISLE = 11.4;           // height of a storey, the size of the house, its middle, the island's radius
 const T = 0.09;                                                                      // half the thickness of a wall
 // walls: storey (0 basement, 1 ground, 2 upstairs), along x or z, where, from, to, which way is outside (0 for an inner wall), and the gaps in it
@@ -29,15 +30,19 @@ export const THINGS = [
 export const PLANTS = [['blossom', -2.2, 8.4, 1.05, 0.3], ['appletree', -2.4, 1.2, 1, 0.3], ['maple', 11.6, -3.2, 1, 0.3], ['birch', 14.6, 9.6, 0.95, 0.25], ['pine', 0.4, -3.6, 0.9, 0.3], ['flowerbush', 0.6, 9.75, 0.8, 0.28], ['bush', 11.2, 9.9, 0.9, 0.3], ['roundbush', -1.4, 4.6, 0.8, 0.28], ['berrybush', 13, -0.4, 0.9, 0.3], ['flowerbush', 7.1, -0.9, 0.75, 0.26], ['fern', -0.9, 6.2, 1, 0], ['redcap', -2.9, 3.4, 1, 0], ['sunflower', 2.4, -1, 1, 0], ['sunflower', 1.8, -0.85, 1.1, 0], ['sunflower', 5.9, -1, 0.95, 0], ['tulip', 2.2, 9.7, 1.1, 0], ['tulip', 2.8, 9.8, 1, 0], ['daisy', 3.2, 10.9, 1, 0], ['daisy', 7.9, 12.6, 1.1, 0], ['lavender', 7.6, 9.7, 1.1, 0], ['lavender', 8.3, 9.75, 1, 0], ['bluebell', 9.1, 9.7, 1.1, 0], ['poppy', 5.9, 13.4, 1, 0], ['tulip', 9.7, 9.8, 1.1, 0], ['bluebell', -1, 10.8, 1, 0], ['daisy', 12.9, 7.9, 1, 0], ['daisy', -3, 6, 1.1, 0], ['grass', 4, 14.2, 1, 0], ['grass', 0, 12.6, 1, 0], ['grass', 14, 3.4, 1.1, 0], ['grass', -3.6, 5, 1, 0], ['tallgrass', 9, -4.4, 1, 0], ['tallgrass', 2.2, -5, 1, 0], ['clover', 11, 12.4, 1.2, 0], ['clover', -1.6, 2.8, 1.1, 0], ['boulder', 15.2, 6, 0.8, 0.45], ['pebbles', 6.3, 12, 1, 0]];
 // what can be used, and the words shown over it
 export const USES = [
-  { id: 'bench', level: 0, x: 2.3, z: 1.2, y: 1.5, label: 'Workbench' }, { id: 'store', level: 0, x: 3.3, z: 6.9, y: 1.2, label: 'Storage chest' }, { id: 'pantry', level: 1, x: 4.75, z: 0.9, y: 2.2, label: 'Pantry' }, { id: 'bed', level: 2, x: 1.6, z: 6.3, y: 1.2, r: 1.8, label: 'Go to bed' }, { id: 'secret', level: 2, x: 8.6, z: 8.2, y: 2.3, r: 0.95, label: 'Bookshelf' },
+  { id: 'bench', level: 0, x: 2.3, z: 1.2, y: 1.5, label: 'Workbench' }, { id: 'store', level: 0, x: 3.3, z: 6.9, y: 1.2, label: 'Storage chest' }, { id: 'pantry', level: 1, x: 4.75, z: 0.9, y: 2.2, label: 'Pantry' }, { id: 'bed', level: 2, x: 1.6, z: 6.3, y: 1.2, r: 1.8, label: 'Go to bed' }, { id: 'secret', level: 2, x: 8.6, z: 8.2, y: 2.3, r: 0.95, label: 'Bookshelf' }, { id: 'wardrobe', level: 2, x: 3, z: 4.4, y: 2.2, label: 'Wardrobe' },
   { id: 'mail', level: 1, x: 6.9, z: 10.6, y: 1.5, label: 'Send for a delivery' }, { id: 'parcel', level: 1, x: 3.6, z: 9.75, y: 0.9, label: 'Open the parcel' },
 ];
 export const HEARTH = { level: 1, x: 1.2, z: 6.3 }, PARCEL = [3.6, 9.75];
 
+// the floor a bought thing takes up, as x0, z0, x1, z1
+const roomOf = (o, half = HOMEWARE[o.id].half) => { const [a, b] = o.turn % 2 ? [half[1], half[0]] : half; return [o.x - a, o.z - b, o.x + a, o.z + b]; };
+// kept clear of bought things: the stairwell, and in front of every door and way through
+const CLEAR = [0, 1, 2].map((l) => [[9, 3.3, 12, 8.9], ...WALLS.filter((w) => w.level === l).flatMap((w) => w.gaps.filter((g) => g.kind !== 'window').map((g) => (w.along === 'x' ? [g.a, w.at - 0.75, g.b, w.at + 0.75] : [w.at - 0.75, g.a, w.at + 0.75, g.b])))]);
 const inside = (x, z) => x > 0 && x < WIDE && z > 0 && z < LONG;
 export class House {
   constructor() {
-    this.level = 1; this.doors = WALLS.flatMap((w) => w.gaps.filter((g) => g.kind === 'door').map((g) => ({ wall: w, x: (g.a + g.b) / 2, z: w.at, open: false, k: 0 }))); this.solid = [[], [], []]; const add = (l, x0, z0, x1, z1) => this.solid[l].push([x0, z0, x1, z1]);
+    this.level = 1; this.goods = []; this.doors = WALLS.flatMap((w) => w.gaps.filter((g) => g.kind === 'door').map((g) => ({ wall: w, x: (g.a + g.b) / 2, z: w.at, open: false, k: 0 }))); this.solid = [[], [], []]; const add = (l, x0, z0, x1, z1) => this.solid[l].push([x0, z0, x1, z1]);
     for (const w of WALLS) { let a = w.from; const put = (b) => { if (b - a > 0.01) w.along === 'x' ? add(w.level, a, w.at - T, b, w.at + T) : add(w.level, w.at - T, a, w.at + T, b); }; for (const g of w.gaps) if (g.kind !== 'window') { put(g.a); a = g.b; } put(w.to); }
     for (const [l, x0, z0, x1, z1] of RAILS) add(l, x0 - 0.04, z0 - 0.04, x1 + 0.04, z1 + 0.04);
     for (const [l, , x, z, , hx, hz] of THINGS) if (hx) add(l, x - hx, z - hz, x + hx, z + hz);
@@ -52,7 +57,7 @@ export class House {
   shut(x, z) { return this.level === 1 ? Math.hypot(x - MID[0], z - MID[1]) > ISLE : !inside(x, z); }
   // push the explorer out of walls and furniture
   clear(p, r) {
-    let hit = false; for (const [x0, z0, x1, z1] of this.solid[this.level]) { const nx = Math.max(x0, Math.min(x1, p.x)), nz = Math.max(z0, Math.min(z1, p.z)), dx = p.x - nx, dz = p.z - nz, d = Math.hypot(dx, dz); if (d >= r) continue; hit = true; if (d > 1e-6) { p.x += (dx / d) * (r - d); p.z += (dz / d) * (r - d); } else { const s = [p.x - x0, x1 - p.x, p.z - z0, z1 - p.z], i = s.indexOf(Math.min(...s)); if (i < 2) p.x = i ? x1 + r : x0 - r; else p.z = i > 2 ? z1 + r : z0 - r; } }
+    let hit = false; const own = this.goods.filter((o) => o.level === this.level).map((o) => roomOf(o)); for (const [x0, z0, x1, z1] of own.length ? [...this.solid[this.level], ...own] : this.solid[this.level]) { const nx = Math.max(x0, Math.min(x1, p.x)), nz = Math.max(z0, Math.min(z1, p.z)), dx = p.x - nx, dz = p.z - nz, d = Math.hypot(dx, dz); if (d >= r) continue; hit = true; if (d > 1e-6) { p.x += (dx / d) * (r - d); p.z += (dz / d) * (r - d); } else { const s = [p.x - x0, x1 - p.x, p.z - z0, z1 - p.z], i = s.indexOf(Math.min(...s)); if (i < 2) p.x = i ? x1 + r : x0 - r; else p.z = i > 2 ? z1 + r : z0 - r; } }
     const dx = p.x - MID[0], dz = p.z - MID[1], d = Math.hypot(dx, dz), m = ISLE - r - 0.05; if (this.level === 1 && d > m) { p.x = MID[0] + (dx / d) * m; p.z = MID[1] + (dz / d) * m; } return hit;
   }
   // after each step: which storey is this? Only the stairs lead from one to another, so it is a matter of how far along them the explorer is.
@@ -70,6 +75,15 @@ export class House {
   }
   shutDoors() { for (const d of this.doors) { d.open = d.leaving = false; d.k = 0; d.far = undefined; } }
   // the nearest thing to use from here
-  near(p, parcel) { let best = null, r = 9; for (const u of USES) { if (u.level !== this.level || (u.id === 'parcel' && !parcel)) continue; const d = Math.hypot(u.x - p.x, u.z - p.z); if (d < (u.r || 1.35) && d < r) { r = d; best = u; } } return best; }
+  near(p, parcel, goods = []) { let best = null, r = 9; for (const u of USES) { if (u.level !== this.level || (u.id === 'parcel' && !parcel)) continue; const d = Math.hypot(u.x - p.x, u.z - p.z); if (d < (u.r || 1.35) && d < r) { r = d; best = u; } }
+    for (const o of goods) { if (o.level !== this.level) continue; const [x0, z0, x1, z1] = roomOf(o), d = Math.hypot(p.x - Math.max(x0, Math.min(x1, p.x)), p.z - Math.max(z0, Math.min(z1, p.z))); if (d < 0.55 && d + 0.35 < r) { r = d + 0.35; best = { id: 'own', o, level: o.level, x: o.x, z: o.z, y: HOMEWARE[o.id].tall, label: HOMEWARE[o.id].name }; } } return best;
+  }
+  // Is there room for a bought thing here? It may stand on a rug, but not in a doorway, on the stairs, or on the explorer's toes.
+  fits(half, o, p, goods) { const [a, b, c, d] = roomOf(o, half), hits = ([x0, z0, x1, z1]) => a < x1 - 0.001 && c > x0 + 0.001 && b < z1 - 0.001 && d > z0 + 0.001; return a > 0 && b > 0 && c < WIDE && d < LONG && !this.solid[o.level].some(hits) && !CLEAR[o.level].some(hits) && !goods.some((q) => q.level === o.level && hits(roomOf(q))) && Math.hypot(p.x - Math.max(a, Math.min(c, p.x)), p.z - Math.max(b, Math.min(d, p.z))) > 0.27; }
+  // Where a bought thing would go: in front of the explorer and facing them, pushed back against a wall if there is one close behind. Null if there is no room.
+  space(half, p, goods) {
+    if (!this.indoors) return null; const q = ((Math.round(p.face / (Math.PI / 2)) % 4) + 4) % 4, fx = [0, 1, 0, -1][q], fz = [1, 0, -1, 0][q], turn = (q + 2) % 4, level = this.level, at = (far, side) => ({ level, x: +(p.x + fx * far + fz * side).toFixed(2), z: +(p.z + fz * far - fx * side).toFixed(2), turn }), ok = (o) => this.fits(half, o, p, goods);
+    for (let far = half[1] + 0.35; far < half[1] + 1.2; far += 0.1) for (const side of [0, 0.2, -0.2, 0.4, -0.4, 0.6, -0.6, 0.8, -0.8]) { const o = at(far, side); if (!ok(o)) continue; for (let b = 0.05; b < 0.9; b += 0.05) if (!ok(at(far + b, side))) return at(far + b - 0.05, side); return o; } return null;
+  }
   byFire(p) { return this.level === HEARTH.level && Math.hypot(p.x - HEARTH.x, p.z - HEARTH.z) < 2.4; }
 }
