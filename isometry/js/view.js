@@ -12,7 +12,7 @@ export class View {
     this.scene = new THREE.Scene(); this.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, FAR * 2); this.look = new THREE.Vector3();
     this.sky = new THREE.HemisphereLight(0xdff3ff, 0x9a8f62, 1.55); this.scene.add(this.sky); this.sun = new THREE.DirectionalLight(0xfff0d0, 2.35); this.sun.castShadow = true; this.sun.shadow.bias = -0.0006; this.sun.shadow.normalBias = 0.035; this.sun.shadow.radius = 2.5; this.scene.add(this.sun, this.sun.target);
     this.u = { time: { value: 0 }, shallow: { value: new THREE.Vector3(0.16, 0.72, 0.78) }, deep: { value: new THREE.Vector3(0.03, 0.28, 0.55) }, foam: { value: new THREE.Vector3(0.93, 1, 1) } };
-    this.quality = 0; this.dpr = Math.min(devicePixelRatio || 1, 2); this.chunks = new Map(); this.busy = [];
+    this.quality = 0; this.zoom = 1; this.dpr = Math.min(devicePixelRatio || 1, 2); this.chunks = new Map(); this.busy = [];
     this.ground = this.paint(new THREE.MeshLambertMaterial({ vertexColors: true }), 'ground'); this.u.me = { value: new THREE.Vector3() }; this.u.front = { value: new THREE.Vector2(0, 1) }; this.leaf = this.paint(new THREE.MeshLambertMaterial({ vertexColors: true }), 'plant'); this.wall = this.paint(new THREE.MeshLambertMaterial({ vertexColors: true }), 'wall'); this.wallShade = this.paint(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), 'wall'); this.water = this.wet();
     this.kinds = KINDS.map((k, i) => { const cap = 128, m = new THREE.InstancedMesh(k.of ? shapeOf(k.of, K[k.of], true) : shapeOf(k.name, i), k.wall ? this.wall : this.leaf, cap); if (k.wall) m.customDepthMaterial = this.wallShade; m.count = 0; m.frustumCulled = false; m.castShadow = !!k.cast; m.receiveShadow = true; m.setColorAt(0, new THREE.Color(1, 1, 1)); this.scene.add(m); return { mesh: m, cap }; });
     // a speck of water out of sight, so the water is made ready before the first stream comes along
@@ -117,8 +117,13 @@ export class View {
     this.r.shadowMap.type = q > 1 ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap; if (this.w) this.resize(this.w, this.h);
   }
   resize(w, h) {
-    this.w = w; this.h = h; this.r.setPixelRatio(this.pr); this.r.setSize(w, h, false); const a = w / h, tall = clamp(12.5 / a, 13.5, 24), wide = tall * a, c = this.cam; c.left = -wide / 2; c.right = wide / 2; c.top = tall / 2; c.bottom = -tall / 2; c.updateProjectionMatrix(); this.tall = tall; this.wide = wide;
-    this.reach = Math.hypot(wide / 2, tall / 2 / Math.sin(TILT)) + 2; const s = this.sun.shadow.camera, d = this.reach + 2; s.left = s.bottom = -d; s.right = s.top = d; s.near = 1; s.far = 110; s.updateProjectionMatrix();
+    this.w = w; this.h = h; this.r.setPixelRatio(this.pr); this.r.setSize(w, h, false); this.frame(); }
+  // how much of the world fits on the screen: `zoom` is 1 as the game starts, more is closer
+  setZoom(z) { this.zoom = z; this.frame(); }
+  frame() {
+    const a = this.w / this.h, whole = clamp(12.5 / a, 13.5, 24), far = (t) => Math.hypot((t * a) / 2, t / 2 / Math.sin(TILT)) + 2, tall = whole / this.zoom, wide = tall * a, c = this.cam; c.left = -wide / 2; c.right = wide / 2; c.top = tall / 2; c.bottom = -tall / 2; c.updateProjectionMatrix(); this.tall = tall; this.wide = wide;
+    this.reach = far(tall); this.land = Math.max(this.reach, far(whole)); // zooming in keeps the land around loaded
+    const s = this.sun.shadow.camera, d = this.reach + 2; s.left = s.bottom = -d; s.right = s.top = d; s.near = 1; s.far = 110; s.updateProjectionMatrix();
   }
   // is this circle of ground anywhere on screen?
   sees(x, z, r) { const dx = x - this.look.x, dz = z - this.look.z, s = Math.sin(this.yaw), c = Math.cos(this.yaw), side = dx * c - dz * s, deep = dx * s + dz * c; return Math.abs(side) < this.wide / 2 + r + 2 && Math.abs(deep) < this.tall / 2 / Math.sin(TILT) + r + 6; }

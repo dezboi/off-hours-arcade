@@ -19,17 +19,18 @@ import { isIndoor, floorOf, floorZ, levelsOf, LEVELS, inStore } from './rooms.js
 const $ = (id) => document.getElementById(id), show = (id, on) => $(id).classList.toggle('hidden', !on), QUARTER = Math.PI / 2, args = new URLSearchParams(location.search);
 let view; try { view = new View($('game')); } catch (e) { console.error(e); show('nogl', true); throw e; }
 const world = new World(view, () => new Worker(new URL('./worker.js', import.meta.url), { type: 'module' })), p = new Player();
-const g = { p, seed: 0, theme: 'plain', door: false, back: null, kept: null, turn: 0, yaw: Math.PI / 4, seconds: 0, state: 'title' };
+const g = { p, seed: 0, theme: 'plain', door: false, back: null, kept: null, turn: 0, yaw: Math.PI / 4, zoom: 1, seconds: 0, state: 'title' };
+const FAR = 0.65, NEAR = 2; try { const z = +localStorage.getItem('isometry.zoom'); if (z >= FAR && z <= NEAR) g.zoom = view.zoom = z; } catch {} // how far out and in the view can zoom
 world.fail = (e) => { console.error(e.message || e); show('loading', false); show('nogl', true); };
 
 const turn = (d) => { if (g.state !== 'play') return; g.turn += d; };
-const controls = new Controls({ zone: $('zone'), base: $('stick'), knob: $('knob'), left: $('tl'), right: $('tr'), hit: $('hit'), dig: $('dig'), jump: $('jump'), use: $('use') }, turn, () => { if (g.state === 'play') menu(); else if (g.state === 'pack') shut(); else if (g.state === 'ask') $('no').click(); else if (g.state === 'floors') $('nofloor').click(); else if (g.state === 'won') $('onward').click(); else if (g.state === 'menu' && $('ask').classList.contains('hidden')) resume(); }, (k) => { if (k === 'tab' || k === 'i' || k === 'b') { if (g.state === 'play') openPack(); else if (g.state === 'pack') shut(); } else if (k === 'r' && g.state === 'play') game.drink(); else if (k === 'h' && g.state === 'play') game.remote(); });
+const controls = new Controls({ zone: $('zone'), base: $('stick'), knob: $('knob'), left: $('tl'), right: $('tr'), hit: $('hit'), dig: $('dig'), jump: $('jump'), use: $('use') }, turn, () => { if (g.state === 'play') menu(); else if (g.state === 'pack') shut(); else if (g.state === 'ask') $('no').click(); else if (g.state === 'floors') $('nofloor').click(); else if (g.state === 'won') $('onward').click(); else if (g.state === 'menu' && $('ask').classList.contains('hidden')) resume(); }, (k) => { if (k === 'tab' || k === 'i' || k === 'b') { if (g.state === 'play') openPack(); else if (g.state === 'pack') shut(); } else if (k === 'r' && g.state === 'play') game.drink(); else if (k === 'h' && g.state === 'play') game.remote(); }, (k) => { g.zoom = Math.max(FAR, Math.min(NEAR, g.zoom * k)); });
 
 let toastT = 0; const toast = (t) => { $('toast').textContent = t; $('toast').classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => $('toast').classList.remove('on'), 2600); };
 // a yes or no question on the page itself
 const ask = (head, text, yes) => new Promise((ok) => { $('askhead').textContent = head; $('asktext').textContent = text; $('yes').textContent = yes; show('ask', true); $('no').focus({ preventScroll: true }); const end = (v) => { show('ask', false); $('yes').onclick = $('no').onclick = null; ok(v); }; $('yes').onclick = () => end(true); $('no').onclick = () => end(false); });
 
-const keep = () => { if (!g.live) return false; g.dirty = 0; return save.store(save.pack(g)); };
+const keep = () => { if (!g.live) return false; g.dirty = 0; try { localStorage.setItem('isometry.zoom', g.zoom.toFixed(3)); } catch {} return save.store(save.pack(g)); };
 const here = () => themeOf(g.theme, g.seed), there = () => themeOf(g.back.world, g.back.seed); // the world the player is in, and the other one that is kept
 const newSeed = () => { try { return crypto.getRandomValues(new Int32Array(1))[0] & 0x7fffffff; } catch { return Math.floor(Math.random() * 2 ** 31); } };
 
@@ -166,14 +167,16 @@ const dust = (what, p) => { if (what === 'step') view.burst(p.x, p.y, p.z, here(
 
 // ---- smoothness: measure every frame, and trade detail for speed only if it helps
 const pace = {
-  t: [], hold: 3, from: null, fixed: false, reset() { this.t = []; this.hold = 2; },
+  t: [], hold: 3, from: null, fixed: false, low: 9, reset() { this.t = []; this.hold = 2; },
+  // the view has come to rest at another zoom: detail given up while zoomed out is tried again once closer in
+  zoomed() { this.reset(); if (this.low < 0.95 && g.zoom > this.low * 1.15) { this.low = 9; this.fixed = false; this.from = null; if (view.quality) view.setQuality(0); } },
   tick(ms) {
     if (this.hold > 0) { this.hold -= ms / 1000; return; } this.t.push(ms); if (this.t.length < 150) return;
     const s = [...this.t].sort((a, b) => a - b), mid = s[75], avg = s.reduce((a, b) => a + b) / 150, bad = s[147]; this.t = []; this.now = { fps: 1000 / avg, bad };
     if (smooth.on) $('fps').textContent = `${Math.round(1000 / avg)} fps · slowest 2% ${Math.round(bad)} ms · detail ${4 - view.quality}/4`;
     if (this.fixed) return;
     if (this.from !== null) { const helped = mid < this.from * 0.88; if (!helped) { view.setQuality(view.quality - 1); this.fixed = true; } this.from = null; this.hold = 1; return; }
-    if (mid > 19.5 && view.quality < 3) { this.from = mid; view.setQuality(view.quality + 1); this.hold = 1; }
+    if (mid > 19.5 && view.quality < 3) { this.from = mid; this.low = Math.min(this.low, g.zoom); view.setQuality(view.quality + 1); this.hold = 1; }
   },
 };
 
@@ -182,7 +185,9 @@ function frame(now) {
   requestAnimationFrame(frame); if (g.state === 'title' || g.state === 'loading') return; const raw = last ? now - last : 16.7; last = now; const dt = Math.min(0.05, raw / 1000);
   if (g.state === 'play') {
     pace.tick(raw); g.seconds += dt; const [sx, sy] = controls.read(), c = Math.cos(g.yaw), s = Math.sin(g.yaw); const hit = controls.want('hit'), dig = controls.want('dig'), use1 = controls.want('use'); if (controls.want('jump')) game.jump(); if (g.out) { if (use1 && !g.using) use(); game.indoors(dt, sx * c + sy * s, -sx * s + sy * c); } else { if (hit) game.attack(); if (dig && !game.act) game.dig(); if (!use1) g.sawing = false; if (use1 && !g.using) use(); else if (g.sawing && !game.act) game.chop(); game.update(dt, sx * c + sy * s, -sx * s + sy * c); } g.using = use1; ui.hud();
-    const want = Math.PI / 4 + g.turn * QUARTER; g.yaw += (want - g.yaw) * (1 - Math.exp(-dt * 11)); if (Math.abs(want - g.yaw) < 0.0005) g.yaw = want; if (g.state === 'play' && !g.out) world.update(p.x, p.z); g.dirty = (g.dirty || 0) + dt; if (g.dirty > 5) keep();
+    const want = Math.PI / 4 + g.turn * QUARTER; g.yaw += (want - g.yaw) * (1 - Math.exp(-dt * 11)); if (Math.abs(want - g.yaw) < 0.0005) g.yaw = want; ui.compass(g.yaw, p.face);
+    if (view.zoom !== g.zoom) { const z = view.zoom * (g.zoom / view.zoom) ** (1 - Math.exp(-dt * 14)), there = Math.abs(z / g.zoom - 1) < 0.002; view.setZoom(there ? g.zoom : z); if (there) pace.zoomed(); } game.wide = Math.max(1, 1 / view.zoom);
+    if (g.state === 'play' && !g.out) world.update(p.x, p.z); g.dirty = (g.dirty || 0) + dt; if (g.dirty > 5) keep();
   }
   view.draw(p, g.yaw, g.state === 'play' ? dt : 0, g.yaw !== Math.PI / 4 + g.turn * QUARTER);
 }

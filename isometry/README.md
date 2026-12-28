@@ -9,6 +9,7 @@ Plain JavaScript and [three.js](https://threejs.org) (r171, MIT licence, in `lib
 |---|---|---|
 | Left thumb, anywhere | W A S D or arrows | Walk |
 | The two round-arrow buttons | Q and E | Turn the view a quarter turn |
+| Two fingers, pinched or spread | Mouse wheel, or + and - | Zoom out or in |
 | Arrow button | Space | Jump: over bushes and rocks, and onto a ledge one step high |
 | Sword button (hold to keep swinging) | J or click | Attack |
 | Shovel button (hold to keep digging) | F, K or right-click | Dig the outlined tile |
@@ -42,7 +43,8 @@ Plain JavaScript and [three.js](https://threejs.org) (r171, MIT licence, in `lib
 - **Home**: `js/house.js` is the plan (walls, stairs, furniture, what can be used), works the two doors that open and shut by themselves, and answers the same questions as `world.js` so the explorer walks about in it the same way. `js/homestage.js` draws it in a scene of its own, with the furniture from `js/homeshapes.js`. The house opens up so the player is never hidden: storeys above are lifted off, near walls are cut low, and so is anything tall in the way. The world outside stays loaded and still while the player is at home, and is not one of the two worlds. Rules for storage, deliveries and food are in `js/game.js`; `ORDERS`, `FOOD` and what treasure is worth are in `js/items.js`.
 - **Moving things** (`js/stage.js`) are drawn from shapes in `js/beasts.js`, `js/wilds.js`, `js/streetlife.js` and `js/roomlife.js`, which also give the pack its pictures. They are all made while the loading words are up, so nothing is built mid-play.
 - **Screens and sound**: `js/ui.js` and `js/audio.js`. The sound stops whenever the page is hidden.
-- **View** (`js/view.js`): nothing goes see-through when it hides the player (the user's decision, 2026-12-27); turning the view does that job.
+- **View** (`js/view.js`): nothing goes see-through when it hides the player (the user's decision, 2026-12-27); turning the view does that job. `zoom` runs from 0.65 (far) to 2 (close) and is remembered in this browser, apart from the saved game. Zoomed out, more land is loaded and monsters start further off (`wide` in `js/game.js`), so they still arrive from out of sight.
+- **Compass** (`compass` in `js/ui.js`): north is the top of the screen as a new game starts (-x, -z in the code). The letters turn with the view and the arrow is the way the explorer faces.
 - **Detail** drops by itself (sharpness, then shadows) if the game runs below about 51 frames a second, and goes back if that didn't help. "Show smoothness" in the menu, or `?fps` in the address, shows the numbers.
 
 ## Saving
