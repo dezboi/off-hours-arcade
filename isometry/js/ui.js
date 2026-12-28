@@ -63,10 +63,10 @@ export class UI {
   // spare materials, five for a coin and gems one by one. The list stays shut until it is asked for
   spares(box) {
     const g = this.g, list = Object.keys(RES).map((id) => [id, g.spare(id), price(id)]).filter(([, n, o]) => o && n >= o.n); if (!list.length) return;
-    const pull = el('button', 'go small pull', 'Sell spare materials '); pull.type = 'button'; pull.append(el('i')); pull.setAttribute('aria-expanded', !!this.selling); pull.onclick = () => { this.selling = !this.selling; this.sfx('tap'); this.fill(); }; box.append(pull); if (!this.selling) return;
+    const pull = el('button', 'go small pull spares', 'Sell spare materials '); pull.type = 'button'; pull.append(el('i')); pull.setAttribute('aria-expanded', !!this.selling); pull.onclick = () => { this.selling = !this.selling; this.sfx('tap'); this.fill(); }; box.append(pull); if (!this.selling) return;
     for (const [id, n, o] of list) {
-      const row = el('div', 'recipe spare'), mid = el('div'), most = Math.floor(n / o.n), name = NAMES[id].name; mid.append(el('strong', '', name), el('p', '', `You have ${n}`)); row.append(this.pic(id), mid);
-      for (const k of most > 1 ? [1, most] : [1]) { const b = el('button', 'go small alt'); b.type = 'button'; b.append(`${k === 1 ? 'Sell' : 'All'} ${k * o.n} for `, this.pic('coin'), String(k * o.coins)); b.setAttribute('aria-label', `Sell ${k * o.n} ${name} for ${k * o.coins} ${k * o.coins === 1 ? 'coin' : 'coins'}`); b.onclick = () => { if (g.sell(id, k)) this.sfx('got'); this.fill(); }; row.append(b); } box.append(row);
+      const row = el('div', 'recipe spare'), mid = el('div'), most = Math.floor(n / o.n), name = NAMES[id].name; mid.append(el('strong', '', name), el('p', '', `You have ${n}`)); const keys = el('div', 'keys'); row.append(this.pic(id), mid, keys);
+      for (const k of most > 1 ? [1, most] : [1]) { const b = el('button', 'go small alt'); b.type = 'button'; b.append(`${k === 1 ? 'Sell' : 'All'} ${k * o.n} for `, this.pic('coin'), String(k * o.coins)); b.setAttribute('aria-label', `Sell ${k * o.n} ${name} for ${k * o.coins} ${k * o.coins === 1 ? 'coin' : 'coins'}`); b.onclick = () => { if (g.sell(id, k)) this.sfx('got'); this.fill(); }; keys.append(b); } box.append(row);
     }
   }
   trades(box) {
