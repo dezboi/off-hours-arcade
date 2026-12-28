@@ -43,5 +43,6 @@ const list = {
 };
 // the same plants once their fruit has been picked; kept at the end so the others keep their numbers
 for (const [name, o] of Object.entries(list)) if (o.fruit) list[name + 'Bare'] = { ...o, fruit: undefined, of: name };
+Object.assign(list, Object.fromEntries(['swall0', 'swin0', 'shalf0', 'spost0'].map((n) => [n, { r: 0, cast: 1, wall: 1 }])), { cot: { r: 0.4, top: 0.5, half: 0.5, cast: 1 }, shackles: { r: 0, cast: 1 }, chainpillar: { r: 0.5, cast: 1 }, starlamp: { r: 0.26, cast: 1 }, ringrock1: { r: 0 }, ringrock2: { r: 0 } }); // the prison planet
 export const KINDS = Object.entries(list).map(([name, o]) => ({ name, ...o }));
 export const K = Object.fromEntries(KINDS.map((k, i) => [k.name, i]));

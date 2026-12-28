@@ -4,6 +4,7 @@ import { Mould, ball, tube, cone, box, blade, ring, TAU, leafy, rock } from './m
 import { wilds } from './wilds.js';
 import { streetlife } from './streetlife.js';
 import { roomlife } from './roomlife.js';
+import { endlife } from './endshapes.js';
 
 export const eyes = (m, x, y, z, r = 0.05, c = 0x231a2c) => { for (const s of [-1, 1]) { m.add(ball(1), c, { at: [s * x, y, z], size: [r, r * 1.3, r * 0.7] }); m.add(ball(0), 0xffffff, { at: [s * x + r * 0.25, y + r * 0.5, z + r * 0.55], size: r * 0.3 }); } };
 export const tor = (r, t, n = 12) => new THREE.TorusGeometry(r, t, 5, n);
@@ -123,6 +124,6 @@ const make = {
   glint(m) { rock(m, 0.16, 0.1, 0.07); rock(m, -0.15, 0.14, 0.055); m.add(ball(1), 0xa87448, { low: 0x8a5a36, at: [0, 0.02, 0], size: [0.34, 0.09, 0.3], lump: 0.12 }); },
 };
 export const fruits = (m, top, low) => { [[-0.08, 0.1, 0.03], [0.08, 0.1, 0.02], [0, 0.09, -0.07], [0, 0.11, 0.1], [0, 0.21, 0.01]].forEach(([x, y, z]) => m.add(ball(1), top, { low, at: [x, y, z], size: 0.078 })); m.add(ball(0), 0x5fb84a, { at: [0.09, 0.27, 0], size: [0.09, 0.02, 0.045], turn: [0, 0, 0.5] }); m.add(ball(0), 0x4fa040, { at: [-0.06, 0.29, 0], size: [0.07, 0.02, 0.04], turn: [0, 0, -0.5] }); };
-const made = new Map(); export const beastShape = (name) => { if (!made.has(name)) { const m = new Mould(name.length * 13 + 3); (make[name] || wilds[name] || streetlife[name] || roomlife[name])(m); made.set(name, m.done()); } return made.get(name); };
+const made = new Map(); export const beastShape = (name) => { if (!made.has(name)) { const m = new Mould(name.length * 13 + 3); (make[name] || wilds[name] || streetlife[name] || roomlife[name] || endlife[name])(m); made.set(name, m.done()); } return made.get(name); };
 export const flame = (c1, c2, r, h) => { const m = new Mould(9); m.add(new THREE.ConeGeometry(r, h, 6).translate(0, h / 2, 0), c1, { low: c2, lump: 0.05 }); return m.done(); };
 export const wing = (c, w, l) => { const m = new Mould(2), g = new THREE.CircleGeometry(1, 7); m.add(g, c, { at: [w * 0.95, 0, 0], size: [w, l, 1], turn: [-Math.PI / 2, 0, 0] }); return m.done(); };

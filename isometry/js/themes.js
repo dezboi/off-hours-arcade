@@ -28,7 +28,7 @@ export const THEMES = {
   moon: {
     title: 'The moon', pull: 0.42, load: 'Stamping out the craters…', mine: 'your moon', to: 'the moon', sky: 0x2a2a58, light: [0xe4e6ff, 0x6a62a0, 1.45, 0xffffff, 2.5], dust: 0xdcdcf4, air: { c: [0.8, 0.9, 1], rise: 0.12, much: 0.5, size: 0.07, wind: 0.1 },
     monsters: { dustling: 4, mooncrab: 3, craterworm: 3, starmite: 3 }, creatures: { moonrabbit: 4, mooncalf: 2, stardrifter: 3, dustmouse: 4, glowmoth: 3 },
-    treasure: { coin: 20, moonlantern: 16, littleflag: 14, meteor: 12, starchart: 8, moonpearl: 5, tiara: 2 }, ore: 'moonsilver', gem: 'starstone', extra: { moonice: 2, moonsilver: 2, flint: 1, starstone: 1 },
+    treasure: { coin: 20, moonlantern: 16, littleflag: 14, meteor: 12, starchart: 8, moonpearl: 5, tiara: 2 }, ore: 'moonsilver', gem: 'starstone', rare: ['ringshard', 0.06], extra: { moonice: 2, moonsilver: 2, flint: 1, starstone: 1 },
     dig: (o) => ({ moonsilver: 26, moonice: 26, flint: 10, starstone: 2.5 + o.luck * 8 }),
   },
   city: {
@@ -55,6 +55,11 @@ export const THEMES = {
     treasure: { coin: 22, paperweight: 16, fountainpen: 14, chessknight: 12, perfume: 8, goldmug: 5, penthousekey: 2 }, ore: 'chrome', gem: 'topaz', extra: { paperclip: 2, chrome: 2, copper: 1, topaz: 1 },
     dig: (o) => ({ chrome: 24, paperclip: 24, root: 8 + Math.min(o.wood, 6) * 3, clay: o.damp ? 26 : 4, topaz: 2.5 + o.luck * 8 }),
   },
+  // Not one of the worlds that portals lead to: only the lit candle goes there
+  saturn: {
+    title: 'The prison planet of Saturn', secret: true, boss: true, load: 'The candle burns…', mine: 'the prison planet', to: 'the prison planet', sky: 0x2a1f52, light: [0xffe8c8, 0x5a4a90, 1.6, 0xffe2b0, 2.4], dust: 0xe8cc98, air: { c: [1, 0.9, 0.7], rise: 0.08, much: 0.8, size: 0.07, wind: 0.5 },
+    monsters: {}, creatures: {}, treasure: { coin: 1 }, ore: 'flint', gem: 'amber', extra: { flint: 1 }, dig: () => ({ flint: 1 }),
+  },
   alien: {
     title: 'The alien world', load: 'Finding an alien world…', mine: 'your alien world', to: 'the alien world',
     monsters: { blob: 4, snapper: 3, drone: 3, stalker: 2 }, creatures: { puffer: 3, hopper: 4, grazer: 2, scuttler: 4, glider: 3, eel: 3 },
@@ -73,4 +78,5 @@ export const sortOf = (theme, seed) => (THEMES[theme].sorts ? (seed >>> 0) % THE
 const known = new Map();
 export function themeOf(theme, seed = 0) { const T = THEMES[theme]; if (!T.sorts) return T; const k = theme + sortOf(theme, seed); if (!known.has(k)) known.set(k, { ...T, ...T.sorts[sortOf(theme, seed)] }); return known.get(k); }
 // Which kinds of world a new portal can open onto from here. Kinds never seen before come first.
-export const others = (theme, been = []) => { const all = Object.keys(THEMES).filter((t) => t !== theme), fresh = all.filter((t) => !been.includes(t)); return fresh.length ? fresh : all; };
+export const WORLDS = Object.keys(THEMES).filter((t) => !THEMES[t].secret);
+export const others = (theme, been = []) => { const all = WORLDS.filter((t) => t !== theme), fresh = all.filter((t) => !been.includes(t)); return fresh.length ? fresh : all; };

@@ -3,13 +3,15 @@
 // This file is the plan: where walls and doors are, what each room is, and what stands in it. Shapes are in moonshapes.js and towershapes.js.
 import { hash, noise, clamp } from './noise.js';
 const R = 64, SHALLOW = 2, DEEP = 3, PERCH = 3, PI = Math.PI;      // the same as in land.js
-export const isIndoor = (theme) => theme === 'moonbase' || theme === 'skyscraper';
+export const isIndoor = (theme) => theme === 'moonbase' || theme === 'skyscraper' || theme === 'saturn';
 
 // ---- floors: the number kept for each tile, and its colours for looks.js. 0 to 2 are soft ground: outside or park, lawn, planting beds.
 export const VOID = 255, FACADE = 14;                               // nothing at all, and how far the skyscraper's outside is drawn below its floor
 export const FLOORING = {
   corridor: [0xdfe4f0, 0xd2d9e8], hazard: [0xffc83a, 0x4a4a5c, 'stripe'], lab: [0xeafaf6, 0xcdeee8], control: [0x6a78a8, 0x5c6a9a], bunks: [0xf2c79a, 0xe8b888, 'plank'], mess: [0xffe6b0, 0xffb98a], hangar: [0xb4bccc, 0xa8b0c2], engine: [0x7d86a8, 0x6f789a], store: [0xc9c2b4, 0xbdb6a8], lounge: [0xc7a0e8, 0xb990dc], green: [0xcfe8c8, 0xbfdcb8], deck: [0xf6d27a, 0xecc262],
   hall: [0xf6eede, 0xe9dcc6], office: [0x8fc4d8, 0x84b8ce], meeting: [0xd8a878, 0xcc9a6a, 'plank'], library: [0xb87850, 0xac6c46, 'plank'], hotel: [0xe89aa8, 0xde8c9c], kitchen: [0xffffff, 0x8ad0c0], food: [0xe05a50, 0xfff0e0], pool: [0xdff6fb, 0xc4ebf4], arcade: [0x5a4a9a, 0x7a54b8], gallery: [0xf2ead8, 0xe8dfca, 'plank'], aquarium: [0x4a7ab8, 0x3f6cac], servers: [0x5c6888, 0x505c7c], gym: [0xf0b060, 0xe6a452, 'plank'], shop: [0xffe0ee, 0xffc4dc], studio: [0x6a5a8a, 0x5e4e7e], lobby: [0xfff6e6, 0xd8b88a], roof: [0xd8d2c8, 0xccc6bc], street: [0x767b92, 0x767b92], pave: [0xe6dfcf, 0xdcd4c2], lift: [0xffd98a, 0xf4c86a], marble: [0xffffff, 0xf0d8a8],
+  // the prison planet
+  slate: [0x8a78b0, 0x7e6ca6], cell: [0x5e5488, 0x564c80], arena: [0xd8b480, 0xcfa974], gild: [0xffd878, 0xf8c860], dusk: [0xa8809c, 0x9e7694],
 };
 export const SURF = Object.fromEntries(Object.keys(FLOORING).map((k, i) => [k, i + 10]));
 const DUST = 0, LAWN = 1, BED = 2;
@@ -186,8 +188,44 @@ function outside(seed, rx, rz) { // the street round the foot of the skyscraper
   return S;
 }
 function emptiness(floor, seed) { const S = new Sheet(BASE - FACADE); S.map.fill(6); S.built.fill(1); S.surf.fill(VOID); return S; }
+// The very top: a little library built on the roof. One book on its back shelf is not a book, and behind it a ladder goes up to the secret store.
+const NOOK = [O + 18, O + 1, 12, 8];
+function study(S) { // its walls and door, before the walls are raised
+  const [x, z, w, d] = NOOK; S.carve(O + 15, O + 1, 18, 11, BASE, SURF.roof, 1); for (let u = x - 1; u <= x + w; u++) for (let v = z - 1; v <= z + d; v++) if (u < x || v < z || u === x + w || v === z + d) { const i = at(u, v); S.map[i] = v >= z && (u + v) % 3 === 0 && v < z + d ? 2 : 1; S.h[i] = BASE; S.col[i] = 3; }
+  S.carve(x, z, w, d, BASE, SURF.library, 1); S.door({ side: 1, x: O + 23, z: z + d, along: [1, 0] });
+}
+function shelves(S, roll) {
+  const [x, z, w, d] = NOOK, r = new Room(S, x, z, w, d, BASE, 'study', roll); for (const a of [5, 6]) S.busy[at(x + a, z)] = 1; for (const a of [1, 3, 7, 9]) r.set('bookcase', a, 0); r.set('floorlamp', 0, 0); r.set('floorlamp', 11, 0);
+  for (const s of [2, 3]) for (const b of [2, 4]) r.set('bookcase', s === 2 ? 0 : w - 1, b, s); r.set('readingtable', 2, 4); r.set('readingtable', 8, 4); r.set('pottedpalm', 1, d - 1); r.set('pottedpalm', w - 2, d - 1);
+  S.marks = [{ x: x + 5, z, type: 'book', to: [28, 33 + floorZ(FLOORS + 1), BASE] }];
+}
+export const inStore = (theme, z) => theme === 'skyscraper' && z > FLOORS * APART * R;
+function store(seed) {
+  const S = emptiness(), x = 25, z = 25, w = 14, d = 11; let n = 0; const roll = () => hash(seed, n++, 41, 99); S.bare = true;
+  for (let k = 0; k < 16; k++) { const a = Math.floor(roll() * 62) + 1, b = Math.floor(roll() * 62) + 1; if (a < x - 5 || b < z - 5 || a > x + w + 4 || b > z + d + 4) S.put('cloud', a, b, Math.floor(roll() * 4) * (PI / 2), 0.8 + roll() * 0.7); }
+  for (let v = z - 1; v <= z + d; v++) for (let u = x - 1; u <= x + w; u++) { const i = at(u, v); S.map[i] = (u + v) % 4 ? 1 : 2; S.h[i] = BASE; S.built[i] = 0; S.col[i] = 3; }
+  const r = new Room(S, x, z, w, d, BASE, 'store', roll); r.floor('library', 1); S.rooms.push(r); r.patch(3, 3, 8, 6, 'gild', 1); r.patch(4, 4, 6, 4, 'hotel', 1);
+  for (let a = 4; a < 10; a++) S.busy[at(x + a, z + 2)] = 1; for (const a of [1, 2]) S.busy[at(x + a, z + 8)] = 1;
+  for (const [t, a, b, s] of [['bookcase', 1, 0, 0], ['shopshelf', 4, 0, 0], ['shopshelf', 6, 0, 0], ['shopshelf', 8, 0, 0], ['bookcase', 11, 0, 0], ['vaseplinth', 0, 2, 0], ['sculpture', 0, 4, 2], ['aquaglobe', 0, 6, 0], ['vaseplinth', 13, 2, 0], ['sculpture', 13, 4, 3], ['fishtank', 13, 6, 3], ['floorlamp', 3, 1, 0], ['floorlamp', 10, 1, 0], ['pottedpalm', 13, 10, 0], ['pottedpalm', 5, 10, 0], ['sofa', 8, 10, 1]]) r.set(t, a, b, s);
+  S.marks = [{ x: 31, z: 27, type: 'counter' }, { x: 26, z: 33, type: 'ladder', to: [O + 24, O + 3 + floorZ(FLOORS), BASE] }]; S.raise('t'); return S.done();
+}
+// ---- the prison planet of Saturn: a crag among the rings, with a landing, a hall of empty cells, and the round arena where Kaiwan is held
+function prison(seed, rx, rz) {
+  const S = emptiness(); let n = 0; const roll = () => hash(seed, rx * 57 + n++, rz, 101); S.bare = true;
+  if (Math.abs(rx) < 3 && Math.abs(rz) < 3) for (let k = 0; k < 26; k++) { const x = Math.floor(roll() * 62) + 1, z = Math.floor(roll() * 62) + 1; if (rx || rz || Math.hypot(x - 32, z - 16) > 19 && (Math.abs(x - 32) > 16 || z < 30)) S.put(roll() < 0.5 ? 'ringrock1' : 'ringrock2', x, z, roll() * 6, 0.5 + roll() * 1.1); }
+  if (rx || rz) return S;
+  const lay = (x, z, surf) => { const i = at(x, z); S.map[i] = 5; S.h[i] = BASE; S.surf[i] = SURF[surf]; S.built[i] = 0; S.keep[i] = 1; }, wall = (x, z, bars) => { const i = at(x, z); S.map[i] = bars ? 2 : 1; S.h[i] = BASE; S.built[i] = 0; };
+  for (let z = 0; z < R; z++) for (let x = 0; x < R; x++) { const a = Math.hypot(x - 32, z - 16), b = Math.hypot(x - 31.5, z - 54); if (a < 13.4) lay(x, z, a < 1.6 || (a > 5 && a < 6) || a > 12.4 ? 'gild' : a > 9.4 && a < 10.4 ? 'dusk' : 'arena'); else if (b < 7) lay(x, z, b > 5.8 ? 'gild' : 'slate'); }
+  for (let z = 31; z <= 47; z++) for (let x = 21; x <= 42; x++) wall(x, z); for (let z = 32; z <= 46; z++) for (let x = 28; x <= 35; x++) lay(x, z, x > 30 && x < 33 ? 'dusk' : 'slate');
+  for (let x = 30; x <= 33; x++) for (const z of [28, 29, 30, 31, 47]) lay(x, z, 'gild');
+  for (const [k, z] of [32, 37, 42].entries()) for (const s of [0, 1]) { for (let v = z; v < z + 4 + (k === 2); v++) { for (let u = 22; u < 27; u++) lay(s ? 63 - u : u, v, 'cell'); wall(s ? 36 : 27, v, true); } const gap = z + 1 + ((k + s) % 2); for (const v of [gap, gap + 1]) lay(s ? 36 : 27, v, 'cell'); // the bars are broken here
+    const u = s ? 41 : 22; S.put('cot', u + 0.5, z + 1.5, s ? -PI / 2 : PI / 2); S.put('shackles', s ? 39.5 : 24.5, z + 0.32, 0); }
+  for (let k = 0; k < 12; k++) if (k !== 0) { const a = (k * PI) / 6; S.put('chainpillar', 32.5 + Math.sin(a) * 12.1, 16.5 + Math.cos(a) * 12.1, a + PI); }
+  for (const [x, z] of [[28.5, 32.6], [35.5, 32.6], [28.5, 46.4], [35.5, 46.4], [27, 51], [37, 51], [28.5, 58.5], [35.5, 58.5], [28.6, 29.9], [35.4, 29.9]]) if (S.open(Math.floor(x), Math.floor(z))) S.put('starlamp', x, z, 0);
+  S.begin = [32, 54]; S.raise('s'); return S.done();
+}
 function skyscraper(seed, rx, rz) {
-  const f = rz / APART + 1, real = rx === 0 && Number.isInteger(f) && f >= 1 && f <= FLOORS; if (!real) return Math.abs(rx) < 2 && Math.abs(rz) < 2 ? outside(seed, rx, rz).done() : emptiness().done();
+  if (rx === 0 && rz === FLOORS * APART) return store(seed); const f = rz / APART + 1, real = rx === 0 && Number.isInteger(f) && f >= 1 && f <= FLOORS; if (!real) return Math.abs(rx) < 2 && Math.abs(rz) < 2 ? outside(seed, rx, rz).done() : emptiness().done();
   const S = f === 1 ? outside(seed, 0, 0) : emptiness(), all = levelsOf(seed), type = all[f - 1], T = LEVELS[type]; let n = 0; const roll = () => hash(seed, f * 131 + n++, 5, 98);
   const box = (x, z, w, d, L, surf, keep) => S.carve(O + x, O + z, w, d, L, surf, keep), room = (x, z, w, d, t) => { const r = new Room(S, O + x, O + z, w, d, BASE, t, roll); r.S.carve(r.x, r.z, w, d, BASE, 0); S.rooms.push(r); return r; };
   if (f > 1) { // the sky outside: clouds, and lower down the roofs of other buildings
@@ -196,7 +234,7 @@ function skyscraper(seed, rx, rz) {
   for (let z = 0; z < PLATE; z++) for (let x = 0; x < PLATE; x++) { const i = at(O + x, O + z), e = !x || !z || x === PLATE - 1 || z === PLATE - 1; S.map[i] = e && (x + z) % 6 ? 2 : 1; S.h[i] = BASE; S.surf[i] = SURF.hall; S.col[i] = T.col; S.built[i] = 0; }
   const roof = type === 'roof', W = 10 + Math.floor(roll() * 3), E = 34 + Math.floor(roll() * 3); // the two long corridors begin here, four tiles wide
   if (roof) { // no rooms up here: one great garden under the sky
-    for (const [x, z, w, d, t] of [[1, 1, 14, 46, 'garden'], [33, 1, 14, 46, 'garden'], [15, 30, 18, 17, 'pad'], [15, 1, 18, 11, 'garden']]) { const r = new Room(S, O + x, O + z, w, d, BASE, t, roll); S.carve(r.x, r.z, w, d, BASE, 0); S.rooms.push(r); } box(15, 20, 18, 10, BASE, SURF.roof, 0);
+    for (const [x, z, w, d, t] of [[1, 1, 14, 46, 'garden'], [33, 1, 14, 46, 'garden'], [15, 30, 18, 17, 'pad'], [15, 1, 18, 11, 'study']]) { const r = new Room(S, O + x, O + z, w, d, BASE, t, roll); S.carve(r.x, r.z, w, d, BASE, 0); S.rooms.push(r); } box(15, 20, 18, 10, BASE, SURF.roof, 0);
   } else {
     box(W + 3, 20, E - W - 2, 8, BASE, SURF[type === 'lobby' ? 'marble' : 'hall'], 0);
     const corner = [roll() < 0.35, roll() < 0.35, roll() < 0.5, roll() < 0.5]; // where a corridor stops short, a big corner room takes its place
@@ -216,11 +254,12 @@ function skyscraper(seed, rx, rz) {
   for (let z = 14; z < 17; z++) for (let x = 20; x < 28; x++) S.map[at(O + x, O + z)] = 7; for (let z = 17; z < 19; z++) for (const x of [23, 24]) S.map[at(O + x, O + z)] = 7;
   const thick = []; for (let z = 12; z < 20; z++) for (let x = 14; x < 35; x++) for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) if ([[0, 0], [a, 0], [0, b], [a, b]].every(([u, v]) => [1, 2].includes(S.map[at(O + x + u, O + z + v)]) && z + v > 11 && z + v < 20)) { thick.push(at(O + x, O + z)); break; } for (const i of thick) S.map[i] = 7; // where walls would stand several deep, solid masonry
   for (const [i] of [...S.map.entries()].filter((e) => e[1] === 7)) { S.built[i] = 1; S.h[i] = BASE + 1.9; S.surf[i] = SURF.roof; }
+  if (roof) study(S);
   if (!roof) { S.link(roll); for (const r of S.rooms) for (let u = r.x - 1; u <= r.x + r.w; u++) for (let v = r.z - 1; v <= r.z + r.d; v++) if (S.map[at(u, v)] === 1 && !((u + v) % 3) && ['garden', 'nook', 'pool', 'aquarium', 'office', 'meeting'].includes(r.type)) S.map[at(u, v)] = 2; }
-  for (const r of S.rooms) { if (r.type === 'pad') { r.floor('roof'); r.mark('helipad', r.w / 2, r.d / 2 + 1); r.set('helicopter', (r.w >> 1) - 2, (r.d >> 1) - 1); r.line(1, ['watertank', 'lemonpot'], 0.5, 2); } else FILL[r.type](r); }
+  for (const r of S.rooms) { if (r.type === 'pad') { r.floor('roof'); r.mark('helipad', r.w / 2, r.d / 2 + 1); r.set('helicopter', (r.w >> 1) - 2, (r.d >> 1) - 1); r.line(1, ['watertank', 'lemonpot'], 0.5, 2); } else if (r.type === 'study') shelves(S, roll); else FILL[r.type](r); }
   // the hall, and things along the corridors
   const hall = new Room(S, O + (roof ? 15 : W + 4), O + 20, roof ? 18 : E - W - 4, 8, BASE, 'hall', roll); hall.any = (l) => l[Math.floor(roll() * l.length)]; hall.line(1, type === 'lobby' ? ['reception', 'pottedpalm', 'lemonpot'] : ['pottedpalm', 'sofa', 'vending', 'lemonpot'], 0.4, 1);
   if (!roof) for (const x of [W, E]) for (const s of [0, 3]) for (let z = 2 + Math.floor(roll() * 3); z < 46; z += 3 + Math.floor(roll() * 4)) { const u = O + x + s, v = O + z, i = at(u, v); if (S.map[i] !== 5 || S.busy[i] || S.surf[i] !== SURF.hall || S.map[at(u + (s ? 1 : -1), v)] > 2) continue; S.busy[i] = 1; S.put(hall.any(['pottedpalm', 'pottedpalm', 'watercooler', 'vending', 'floorlamp', 'vaseplinth', 'lemonpot', 'filing']), u + 0.5, v + 0.5, s ? -PI / 2 : PI / 2); }
   S.raise('t'); for (const [x] of CABINS) S.put('liftsign', x + 1, O + 19.5, 0); if (f < FLOORS) S.put('signup', O + 18, O + 20.02, 0); if (f > 1) S.put('signdown', O + 30, O + 20.02, 0); const digits = String(f); [...digits].forEach((c, k) => S.put('num' + c, O + 24 + (k - (digits.length - 1) / 2) * 0.72, O + 19.5, 0)); return S.done();
 }
-export const makeIndoors = (seed, rx, rz, theme) => (theme === 'moonbase' ? moonbase : skyscraper)(seed, rx, rz);
+export const makeIndoors = (seed, rx, rz, theme) => (theme === 'moonbase' ? moonbase : theme === 'saturn' ? prison : skyscraper)(seed, rx, rz);

@@ -81,7 +81,7 @@ export class Land {
   }
   // a dry, flat, open tile near the middle of the first square
   start() {
-    const t = {};
+    const t = {}, q = this.square(0, 0).begin; if (q) return { x: q[0] + 0.5, z: q[1] + 0.5, y: this.tile(...q, t).h };
     for (let r = 0; r < 30; r++) for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) {
       if (Math.max(Math.abs(a), Math.abs(b)) !== r) continue; const x = 32 + a, z = 32 + b; let ok = true, h = this.tile(x, z, t).h;
       for (let i = -1; i <= 1 && ok; i++) for (let j = -1; j <= 1 && ok; j++) { this.tile(x + i, z + j, t); ok = t.h === h && !t.shape && t.kind === LAND && !(t.keep && (isTown(this.theme) || isIndoor(this.theme))); }
