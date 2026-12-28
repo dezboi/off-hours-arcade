@@ -1,10 +1,11 @@
 // Builds one chunk of land: the shape and colour of the ground and water, and where every plant and rock goes.
 // Runs in a worker, so none of this work holds up the picture.
-import { C, DIRS, LAND, STREAM, DEEP, LAVA, NONE, BED, WATER, DUG, corner } from './land.js';
+import { R, C, DIRS, LAND, STREAM, DEEP, LAVA, BUILT, NONE, BED, WATER, DUG, corner } from './land.js';
 import { hash, noise, fbm, clamp, smooth } from './noise.js';
 import { K } from './kinds.js';
 import { spotAt, aimAt } from './spots.js';
 import { lookOf, scatter } from './looks.js';
+import { KERB, soft } from './town.js';
 
 const P = C + 4;                                    // the chunk's tiles plus two around it
 const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
@@ -17,7 +18,7 @@ const snowline = (seed, x, z) => 7.6 + 1.7 * noise(seed + 21, x * 0.05, z * 0.05
 const CX = [0, 1, 1, 0], CZ = [0, 0, 1, 1];
 
 export function buildChunk(land, cx, cz) {
-  const high = land.theme === 'mountain', L = lookOf(land), seed = land.seed, X0 = cx * C, Z0 = cz * C, T = new Array(P * P);
+  const high = land.theme === 'mountain', L = lookOf(land), town = !!L?.tone, seed = land.seed, X0 = cx * C, Z0 = cz * C, T = new Array(P * P);
   for (let z = 0; z < P; z++) for (let x = 0; x < P; x++) { const t = (T[z * P + x] = land.tile(X0 + x - 2, Z0 + z - 2, {})); t.spot = spotAt(land, X0 + x - 2, Z0 + z - 2); }
   const tile = (x, z) => T[(z + 2) * P + x + 2];     // x, z counted from the chunk's own corner
   const pos = [], nor = [], col = [], idx = [], wp = [], wi = [], wd = [];
@@ -58,11 +59,12 @@ export function buildChunk(land, cx, cz) {
       const i = x + CX[c], j = z + CZ[c], [nx, nz] = nudge(i, j), y = corner(t.h, t.shape, c) - drop; pts.push([nx, y, nz]);
       let k = t.kind >= DEEP ? (L ? L.deep : DEEPC) : t.kind ? (L ? L.bed : BEDC) : t.dug ? (L ? L.soil : SOIL) : grassAt(X0 + i, Z0 + j, t.h), dark = 1; if (c === 0) t.hot = L?.crust && wetNear && lavaBy(x, z);
       if (t.under !== NONE) k = L.path;
-      if (!t.kind && !t.dug) {
+      if (town && !t.kind && !t.dug) { k = L.tone(land, t, gx, gz) || k; if (wetNear && soft(t.surf)) k = mix(k, L.bank, 0.4); }
+      else if (!t.kind && !t.dug) {
         const path = t.shape ? 0.85 : [tile(i - 1, j - 1), tile(i, j - 1), tile(i, j), tile(i - 1, j)].some((q) => q.shape) ? 0.7 : 0;
         if (path) k = mix(k, L ? L.path : high ? GRAVEL : DIRT, high || L ? path * 0.8 : path); else if (wetNear) { const near = [tile(i - 1, j - 1), tile(i, j - 1), tile(i, j), tile(i - 1, j)].some((q) => q.kind); if (near) k = mix(k, L ? (t.hot ? L.crust : L.bank) : high ? GRAVEL : SAND, 0.75); }
       }
-      for (const [a, b] of [[-1, -1], [0, -1], [0, 0], [-1, 0]]) { const q = tile(i + a, j + b); if (q.h > y + 0.6) dark -= 0.13; }
+      for (const [a, b] of [[-1, -1], [0, -1], [0, 0], [-1, 0]]) { const q = tile(i + a, j + b); if (q.h > y + 0.6 || (q.built && !t.built)) dark -= 0.13; }
       cols.push(k.map((v) => v * speck * chk * Math.max(0.6, dark)));
     }
     if (t.shape > 4) stairs(t, pts); else face([pts[0], pts[3], pts[2], pts[1]], [cols[0], cols[3], cols[2], cols[1]], !t.shape);
@@ -93,6 +95,7 @@ export function buildChunk(land, cx, cz) {
   }
   function lavaBy(x, z) { for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (tile(x + a, z + b).kind === LAVA) return true; return false; }
   function wall(a, b, la, lb, t, gx, gz, d) {
+    if (town && !t.kind && !t.dug && !(soft(t.surf) && Math.max(a[1] - la, b[1] - lb) < 0.45)) return townWall(a, b, la, lb, t, gx, gz, d);
     // a grassy lip on top, then bands of earth and rock
     const tone = (L ? L.rock : high ? CRAG : ROCK)[Math.floor(hash(seed, gx, gz, 5 + d) * 3)], lip = t.kind || t.shape || t.under !== NONE ? 0 : Math.max(a[1] - la, b[1] - lb) < DUG + 0.05 ? 0.07 : 0.2, top = [a[1], b[1]], span = [a[1] - la, b[1] - lb], out = DIRS[d];
     const at = (p, y, push = 0) => [p[0] + out[0] * push, y, p[2] + out[1] * push];
@@ -106,6 +109,13 @@ export function buildChunk(land, cx, cz) {
       const p = k / n, q = (k + 1) / n, band = 0.8 + (L ? L.bands : 0.28) * hash(seed, Math.floor((t.h - full * p) * 2), 3, 4) + 0.1 * hash(seed, gx * 5 + k, gz * 5 + d, 6), foot = k === n - 1 ? 0.72 : 1, c = tone.map((v) => v * band), e = c.map((v) => v * foot);
       face([at(a, ta + (la - ta) * p), at(b, tb + (lb - tb) * p), at(b, tb + (lb - tb) * q), at(a, ta + (la - ta) * q)], [c, c, e, e]);
     }
+  }
+  // in town: a pale kerb, or a wall of brick or stone with a coping along the top
+  function townWall(a, b, la, lb, t, gx, gz, d) {
+    const out = DIRS[d], up = Math.max(a[1] - la, b[1] - lb), at = (p, y, push) => [p[0] + out[0] * push, y, p[2] + out[1] * push], flat = (y0, y1, z0, z1, push, c, e) => face([at(a, y0, push), at(b, y1, push), at(b, z1, push), at(a, z0, push)], [c, c, e, e]);
+    if (up <= KERB + 0.02) { flat(a[1], b[1], la, lb, 0, L.kerb, L.kerb.map((v) => v * 0.8)); return; }
+    const cap = Math.min(0.14, up * 0.5), ea = Math.max(la, a[1] - cap), eb = Math.max(lb, b[1] - cap), tone = L.wall(t); flat(a[1], b[1], ea, eb, 0, L.coping, L.coping.map((v) => v * 0.82)); const full = Math.max(ea - la, eb - lb), n = Math.max(1, Math.round(full / 0.25));
+    for (let k = 0; k < n; k++) { const p = k / n, q = (k + 1) / n, v = (k & 1 ? 0.92 : 1.04) * (0.94 + 0.12 * hash(seed, gx * 5 + k, gz * 5 + d, 6)) * (k === n - 1 ? 0.8 : 1), c = tone.map((m) => m * v); flat(ea + (la - ea) * p, eb + (lb - eb) * p, ea + (la - ea) * q, eb + (lb - eb) * q, 0, c, c); }
   }
   function stairs(t, pts) {
     // two steps to a tile, as natural stone
@@ -137,11 +147,11 @@ export function buildChunk(land, cx, cz) {
       else if (t.kind !== DEEP && near.some((q) => !q.kind)) { if (h(1) < 0.14) put(edge ? edge[Math.floor(h(2) * edge.length)] : h(2) < 0.5 ? K.reeds : K.cattail, x + 0.3 + h(3) * 0.4, z + 0.3 + h(4) * 0.4, t.h - BED, 0.8 + h(5) * 0.4); else if (h(1) < 0.24) put(L ? L.pebble : K.pebbles, x + 0.5, z + 0.5, t.h - BED, 0.9 + h(5) * 0.5); }
       continue;
     }
-    const spot = spotAt(land, gx, gz); if (spot) spots.push(spot, gx, gz, t.h, ...aimAt(land, gx, gz)); if (spot || t.dug) continue;
+    const spot = spotAt(land, gx, gz); if (spot) spots.push(spot, gx, gz, t.h, ...aimAt(land, gx, gz)); if (spot || t.dug || (town && (t.keep || !soft(t.surf)))) continue;
     if (t.keep) { if (!t.shape && h(1) < 0.15) put(L ? L.pebble : high ? K.scree : K.pebbles, x + 0.2 + h(3) * 0.6, z + 0.2 + h(4) * 0.6, t.h, 0.6 + h(5) * 0.3); continue; }
     const by = near.some((q) => q.spot), flat = !by && near.every((q) => q.h + (q.dug ? DUG : 0) === t.h && !q.kind && !q.shape), bank = near.some((q) => q.kind), r = roll(x, z);
     const wood = fbm(seed + 13, gx * 0.045, gz * 0.045, 2) - 0.55 * smooth(13, 4, Math.hypot(gx - 32, gz - 32)), sort = noise(seed + 14, gx * 0.028, gz * 0.028), bloom = noise(seed + 15, gx * 0.06, gz * 0.06);
-    let big = flat; if (big) for (let a = -1; a <= 1 && big; a++) for (let b = -1; b <= 1; b++) if ((a || b) && roll(x + a, z + b) > r) { big = false; break; }
+    let big = flat && !(town && near.some((q) => q.built)); if (big) for (let a = -1; a <= 1 && big; a++) for (let b = -1; b <= 1; b++) if ((a || b) && roll(x + a, z + b) > r) { big = false; break; }
     const px = x + 0.35 + h(3) * 0.3, pz = z + 0.35 + h(4) * 0.3, size = 0.82 + h(5) * 0.42, tint = 0.9 + h(6) * 0.2;
     if (high) { heights(x, z, t, { h, px, pz, size, tint, big, flat, bank, wood, sort, bloom, near, snow: t.h > snowline(seed, gx, gz) }); continue; }
     if (L) { scatter(L, land, { h, put, x, z, gx, gz, t, near, big, flat, px, pz, size, tint, wood, sort, bloom }); continue; }
@@ -169,6 +179,9 @@ export function buildChunk(land, cx, cz) {
     for (let k = 0; k < n; k++) put(bank && same && h(30 + k) < 0.3 ? K.reeds : h(30 + k) < 0.68 ? K.grass : h(30 + k) < 0.9 ? K.tallgrass : K.clover, x + 0.12 + h(33 + k) * 0.76, z + 0.12 + h(36 + k) * 0.76, t.h, 0.75 + h(39 + k) * 0.6, 0.88 + h(42 + k) * 0.24);
   }
 
+  // in town: buildings, cars, lamps and the rest, just as they were laid out
+  if (town) { const rx = Math.floor(cx * C / R), rz = Math.floor(cz * C / R); for (const [name, x, z, turn, size, tint] of land.square(rx, rz).things) { const u = x + rx * R - X0, v = z + rz * R - Z0; if (u < 0 || v < 0 || u >= C || v >= C) continue; const t = tile(Math.floor(u), Math.floor(v)); inst.push(K[name], X0 + u, t.dug ? t.h + DUG : t.h, Z0 + v, turn, size, tint); } }
+
   function heights(x, z, t, o) {
     const { h, px, pz, size, tint, snow } = o, sx = x + 0.2 + h(12) * 0.6, sz = z + 0.2 + h(13) * 0.6, any = (a, k) => a[Math.floor(h(k) * a.length)];
     if (o.big && h(1) < clamp(0.3 + o.wood * 1.05, 0.08, 0.88)) {
@@ -187,7 +200,7 @@ export function buildChunk(land, cx, cz) {
 
   // what the player needs to know to walk on it
   const h = new Float32Array(C * C), shape = new Uint8Array(C * C), kind = new Uint8Array(C * C), firm = new Uint8Array(C * C);
-  for (let z = 0; z < C; z++) for (let x = 0; x < C; x++) { const t = tile(x, z), i = z * C + x; h[i] = t.h; shape[i] = t.shape; kind[i] = t.kind; firm[i] = t.shape || t.keep || t.under !== NONE || t.kind || (t.spot && t.spot !== 3) ? 1 : t.dug ? 2 : 0; }
+  for (let z = 0; z < C; z++) for (let x = 0; x < C; x++) { const t = tile(x, z), i = z * C + x; h[i] = t.h; shape[i] = t.shape; kind[i] = t.built ? BUILT : t.kind; firm[i] = t.built || (town && !soft(t.surf)) || t.shape || t.keep || t.under !== NONE || t.kind || (t.spot && t.spot !== 3) ? 1 : t.dug ? 2 : 0; }
   return { cx, cz, pos: new Float32Array(pos), nor: new Float32Array(nor), col: new Float32Array(col), idx: new Uint32Array(idx), wp: new Float32Array(wp), wd: new Float32Array(wd), wi: new Uint32Array(wi), inst: new Float32Array(inst), h, shape, kind, firm, spots };
 }
 export const buffers = (c) => [c.pos, c.nor, c.col, c.idx, c.wp, c.wd, c.wi, c.inst, c.h, c.shape, c.kind, c.firm].map((a) => a.buffer);

@@ -26,10 +26,22 @@ export const THEMES = {
     dig: (o) => ({ obsidian: 26, sulphur: 24, iron: 8, flint: 8, firegem: (o.y >= 7 ? 5 : 2) + o.luck * 8 }),
   },
   moon: {
-    title: 'The moon', load: 'Stamping out the craters…', mine: 'your moon', to: 'the moon', sky: 0x2a2a58, light: [0xe4e6ff, 0x6a62a0, 1.45, 0xffffff, 2.5], dust: 0xdcdcf4, air: { c: [0.8, 0.9, 1], rise: 0.12, much: 0.5, size: 0.07, wind: 0.1 },
+    title: 'The moon', pull: 0.42, load: 'Stamping out the craters…', mine: 'your moon', to: 'the moon', sky: 0x2a2a58, light: [0xe4e6ff, 0x6a62a0, 1.45, 0xffffff, 2.5], dust: 0xdcdcf4, air: { c: [0.8, 0.9, 1], rise: 0.12, much: 0.5, size: 0.07, wind: 0.1 },
     monsters: { dustling: 4, mooncrab: 3, craterworm: 3, starmite: 3 }, creatures: { moonrabbit: 4, mooncalf: 2, stardrifter: 3, dustmouse: 4, glowmoth: 3 },
     treasure: { coin: 20, moonlantern: 16, littleflag: 14, meteor: 12, starchart: 8, moonpearl: 5, tiara: 2 }, ore: 'moonsilver', gem: 'starstone', extra: { moonice: 2, moonsilver: 2, flint: 1, starstone: 1 },
     dig: (o) => ({ moonsilver: 26, moonice: 26, flint: 10, starstone: 2.5 + o.luck * 8 }),
+  },
+  city: {
+    title: 'The city', load: 'Laying out the streets…', mine: 'your city', to: 'the city', sky: 0xa8d8f0, light: [0xe8f4ff, 0x9a90a0, 1.55, 0xfff0d8, 2.35], dust: 0xe0dcd4,
+    monsters: { sludge: 4, conehead: 3, snapbin: 2.5, bulbug: 3, hydrant: 2 }, creatures: { pigeon: 5, alleycat: 3, dog: 2.5, squirrel: 3, raccoon: 2, duck: 3, butterfly2: 1.5 },
+    treasure: { coin: 22, tramtoken: 16, pocketwatch: 14, operaglasses: 12, goldrecord: 8, trophy: 5, citykey: 2 }, ore: 'steel', gem: 'ruby', extra: { bolts: 2, steel: 2, copper: 1, ruby: 1 },
+    dig: (o) => ({ steel: 26, bolts: 24, root: 8 + Math.min(o.wood, 6) * 3, clay: o.damp ? 30 : 4, ruby: 2.5 + o.luck * 8 }),
+  },
+  suburb: {
+    title: 'The suburbs', load: 'Mowing the lawns…', mine: 'your suburbs', to: 'the suburbs', sky: 0xa4e0f4, light: [0xe4f6ff, 0x94a070, 1.6, 0xfff2d4, 2.35],
+    monsters: { soapling: 4, gnome: 3.5, mower: 2.5, paperbat: 3, hosesnake: 2 }, creatures: { corgi: 3, housecat: 3, robin: 4, squirrel: 3, rabbit: 3, hedgehog: 2, duck: 3, butterfly: 3, butterfly2: 3 },
+    treasure: { coin: 22, rubberduck: 16, toyrobot: 14, musicbox: 12, modeltrain: 8, piggybank: 5, goldflamingo: 2 }, ore: 'brass', gem: 'marble', extra: { seeds: 2, brass: 2, copper: 1, marble: 1 },
+    dig: (o) => ({ brass: 24, seeds: 26, root: 10 + Math.min(o.wood, 6) * 4, clay: o.damp ? 30 : 4, marble: 2.5 + o.luck * 8 }),
   },
   alien: {
     title: 'The alien world', load: 'Finding an alien world…', mine: 'your alien world', to: 'the alien world',

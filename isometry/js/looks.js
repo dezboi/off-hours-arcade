@@ -3,6 +3,7 @@ import { noise, fbm, smooth, clamp } from './noise.js';
 import { K } from './kinds.js';
 import { LAVA } from './land.js';
 import { sortOf } from './themes.js';
+import { YARD, BED, ROAD, WALK, PAVE, PATH, DRIVE, FLOOR, ROOF } from './town.js';
 const rgb = (n) => [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255].map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
 const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 const C = (...l) => l.map(rgb), k = (words) => words.split(' ').map((w) => { if (!(w in K)) throw new Error('no plant called ' + w); return K[w]; });
@@ -50,11 +51,25 @@ const aliens = [
     ground(land, x, z) { const s = land.seed, a = noise(s + 11, x * 0.05, z * 0.05), g = smooth(0.12, 0.42, fbm(s + 13, x * 0.045, z * 0.045, 2)), u = Math.floor(x), v = Math.floor(z), line = u % 9 === 0 || v % 8 === 0 ? 0.3 : 0; return mix(mix(mix(PLATE[0], PLATE[1], smooth(-0.3, 0.5, a)), a > 0 ? PLATE[3] : PLATE[2], 0.4), g > 0.2 ? SPIRE[0] : LINE, g > 0.2 ? g * 0.85 : line); }, sort: () => 'all',
     all: { crowd: [0.42, 0.98], big: [k('pylon wiretree dome wiretree'), k('wiretree jellytree pylon wiretree'), k('wiretree coraltree wiretree tendril'), k('dome antenna wiretree pylon')], odd: [0.34, k('cubestack pipes antenna dome coil cubestack')], open: [0.84, k('cubestack pipes coil antenna dome lightpost lightpost')], low: [[0.05, k('coil bubblebush')], [0.1, k('coralbush bubblebush')], [0.15, k('scrap')], [0.17, k('lightpost')]], bloom: k('tubeflower spiralbloom'), tuft: [0.22, k('glassgrass glowgrass')] }, wet: [k('glowpad'), k('tubereed')], pebble: K.scrap },
 ];
-export const lookOf = (land) => ({ desert, volcano, moon, alien: aliens[sortOf(land.theme, land.seed)] })[land.theme] || null;
+// The city and the suburbs. `tone` is the colour of one whole tile of road, paving or lawn; plants grow only on the soft ground between.
+const PARK = C(0x62c04a, 0x8ed24e, 0x46b060, 0xb2d65a), LAWN = C(0x7ed052, 0x6cc24a), ASPHALT = C(0x767b92, 0x8a90a4), FLAG = C(0xe6dfcf, 0xdcd4c2), TILES = C(0xf0cfa4, 0xe4b98c), GRAVEL = rgb(0xf0dca8), DRIVES = C(0xd2cbc0, 0xc8c0b4), EARTH = C(0x9a6644, 0x855538), BRICK = rgb(0xc8644a), TERRACE = C(0xd08c62, 0xcdbb9c);
+const town = (city) => ({
+  path: GRAVEL, bank: rgb(0xe0d49a), soil: rgb(0x9a6a42), bed: rgb(0x5f9a86), deep: rgb(0x1f6d86), rock: C(0xa8744c, 0x9a6844, 0xb58254), bands: 0.25, lip: rgb(0x4a9a48), stone: rgb(0xe6dfcf), square: true, kerb: rgb(0xf6f0e0), coping: rgb(0xf4ead4),
+  ground(land, x, z) { const s = land.seed, a = noise(s + 11, x * 0.05, z * 0.05), b = noise(s + 12, x * 0.07, z * 0.07); return mix(mix(PARK[0], PARK[1], smooth(-0.2, 0.6, a)), b > 0 ? PARK[2] : PARK[3], smooth(0.12, 0.7, Math.abs(b)) * 0.8); },
+  tone(land, t, x, z) { const odd = (x + z) & 1; switch (t.surf) { case ROAD: return ASPHALT[city ? 0 : 1]; case WALK: return t.shape ? FLAG[1] : FLAG[odd]; case PAVE: case FLOOR: return city ? TILES[odd] : FLAG[odd]; case ROOF: return TILES[odd]; case PATH: return GRAVEL; case DRIVE: return DRIVES[z & 1]; case YARD: return LAWN[(x + 1000) & 1]; case BED: return EARTH[x & 1]; } return null; },
+  wall: (t) => (t.surf === ROOF ? BRICK : TERRACE[city ? 0 : 1]),
+  sort: (land, x, z, y, near, t) => (t.surf === YARD ? 'yard' : t.surf === BED ? 'patch' : 'park'),
+  park: { crowd: [0.34, 0.85], big: city ? [k('planetree oak poplar birch'), k('blossom planetree maple topiary'), k('goldtree birch planetree oak2'), k('appletree maple blossom topiary')] : [k('oak planetree birch willow'), k('maple oak2 goldtree birch'), k('peachtree appletree blossom oak'), k('poplar planetree maple peachtree')], odd: [0.08, k('boulder mossrock stump log')], open: [0.9, k('topiary rocks topiary log boulder')], low: [[0.07, k('hydrangea rosebush bush berrybush')], [0.11, k('fern roundbush flowerbush')], [0.13, k('pebbles')]], bloom: k('daisy tulip pansy marigold bluebell'), tuft: [0.5, k('grass grass clover')] },
+  yard: { crowd: [0.1, 0.42], big: [k('peachtree blossom maple birch'), k('appletree peachtree goldtree topiary')], odd: [0.03, k('rocks')], open: [0.95, k('topiary rosebush')], low: [[0.08, k('hydrangea rosebush berrybush hydrangea')], [0.12, k('roundbush flowerbush')]], bloom: k('tulip pansy marigold sunflower pansy'), tuft: [0.16, k('clover grass')] },
+  patch: { crowd: [0, 0], big: [k('peachtree')], odd: [1, k('rocks')], open: [2, k('rocks')], low: [[0.24, k('strawberrypatch')], [0.55, k('cabbage carrots')], [0.72, k('pumpkin')], [0.8, k('sunflower')]], bloom: k('marigold'), tuft: [0, k('grass')] },
+  wet: [k('lily lilyflower'), k('reeds cattail')], pebble: K.pebbles,
+});
+const city = town(true), suburb = town(false);
+export const lookOf = (land) => ({ city, suburb, desert, volcano, moon, alien: aliens[sortOf(land.theme, land.seed)] })[land.theme] || null;
 
 // Plants and rocks on one tile of the newer worlds.
 export function scatter(L, land, o) {
-  const { h, put, x, z, gx, gz, t, near, big, flat, px, pz, size, tint, wood, sort } = o, seed = land.seed, S = L[L.sort(land, gx + 0.5, gz + 0.5, t.h, near)], any = (a, n) => a[Math.floor(h(n) * a.length)], r = h(1);
+  const { h, put, x, z, gx, gz, t, near, big, flat, px, pz, size, tint, wood, sort } = o, seed = land.seed, S = L[L.sort(land, gx + 0.5, gz + 0.5, t.h, near, t)], any = (a, n) => a[Math.floor(h(n) * a.length)], r = h(1);
   if (big && r < clamp(S.crowd[0] + wood * 1.05, S.crowd[0] * 0.3, S.crowd[1])) {
     if (h(9) < S.odd[0]) put(any(S.odd[1], 10), px, pz, t.h, size, tint); else { const m = S.big[clamp(Math.floor((sort + 0.7) / (1.4 / S.big.length) + (h(7) - 0.5) * 0.9), 0, S.big.length - 1)], q = h(8); put(q < 0.42 ? m[0] : q < 0.68 ? m[1] : q < 0.88 ? m[2] : m[3], px, pz, t.h, size, tint); } return;
   }

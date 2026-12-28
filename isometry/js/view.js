@@ -62,7 +62,7 @@ export class View {
   }
   // the light and sky of a kind of world
   setTheme(name, seed = 0) { const T = themeOf(name, seed), [a, b, i, c, j] = T.light; this.theme = name; this.r.setClearColor(T.sky); this.sky.color.set(a); this.sky.groundColor.set(b); this.sky.intensity = i; this.sun.color.set(c); this.sun.intensity = j; this.cold = 0; const w = T.water || [0, 0, 0], c1 = new THREE.Color(); [[this.u.shallow, w[0], [0.16, 0.72, 0.78]], [this.u.deep, w[1], [0.03, 0.28, 0.55]], [this.u.foam, w[2], [0.93, 1, 1]]].forEach(([u, hex, plain]) => (hex ? (c1.set(hex), u.value.set(c1.r, c1.g, c1.b)) : u.value.set(...plain)));
-    this.air = T.air || null; const f = this.fu, A = this.air; f.tint.value.set(...(A ? A.c : [1, 1, 1])); f.rise.value = A ? A.rise : -1; f.wind.value = A ? A.wind : 1; }
+    this.pull = T.pull || 1; this.air = T.air || null; const f = this.fu, A = this.air; f.tint.value.set(...(A ? A.c : [1, 1, 1])); f.rise.value = A ? A.rise : -1; f.wind.value = A ? A.wind : 1; }
   // snow that drifts down on high ground, moved entirely by the graphics chip
   flakes() {
     const N = 260, g = new THREE.BufferGeometry(), a = new Float32Array(N * 3); for (let i = 0; i < N * 3; i++) a[i] = Math.random(); g.setAttribute('position', new THREE.BufferAttribute(a, 3)); const u = (this.fu = { t: this.u.time, at: { value: new THREE.Vector3() }, wide: { value: 30 }, size: { value: 5 }, show: { value: 0 }, tint: { value: new THREE.Vector3(1, 1, 1) }, rise: { value: -1 }, wind: { value: 1 } });
@@ -129,7 +129,7 @@ export class View {
   walkAnim(p, dt) {
     const m = this.me, s = p.pace, a = Math.sin(p.stride), air = p.air ? 1 : 0; m.root.position.set(p.x, p.y, p.z); m.root.rotation.y = p.face; this.lean = (this.lean || 0) + (s * 0.13 - (this.lean || 0)) * Math.min(1, dt * 9); m.body.rotation.x = this.lean;
     m.legs[0].rotation.x = a * 0.85 * s - air * 0.5; m.legs[1].rotation.x = -a * 0.85 * s + air * 0.4; m.arms[0].rotation.x = -a * 0.75 * s - air * 1.8; m.arms[1].rotation.x = a * 0.75 * s - air * 1.8; m.arms[0].rotation.z = -0.12 - air * 0.7; m.arms[1].rotation.z = 0.12 + air * 0.7;
-    m.body.position.y = Math.abs(Math.cos(p.stride)) * 0.055 * s + Math.sin(this.u.time.value * 2.2) * 0.008 * (1 - s); m.head.rotation.x = -this.lean * 0.6; m.tail.rotation.x = -0.25 - s * 0.7 + Math.sin(this.u.time.value * 7) * 0.12 * (0.3 + s);
+    m.body.position.y = Math.abs(Math.cos(p.stride)) * (p.pull < 1 ? 0.13 : 0.055) * s + Math.sin(this.u.time.value * 2.2) * 0.008 * (1 - s); m.head.rotation.x = -this.lean * 0.6; m.tail.rotation.x = -0.25 - s * 0.7 + Math.sin(this.u.time.value * 7) * 0.12 * (0.3 + s);
   }
-  fly(dt) { const M = new THREE.Matrix4(); this.pp.forEach((p, i) => { p.t += dt; const k = p.t / p.life, s = k < 1 ? p.s * (1 - k * k) : 0; p.x += p.vx * dt; p.z += p.vz * dt; p.y += p.vy * dt; p.vy -= 5 * dt; this.puff.setMatrixAt(i, M.makeScale(s, s, s).setPosition(p.x, p.y, p.z)); }); this.puff.instanceMatrix.needsUpdate = true; }
+  fly(dt) { const M = new THREE.Matrix4(); this.pp.forEach((p, i) => { p.t += dt; const k = p.t / p.life, s = k < 1 ? p.s * (1 - k * k) : 0; p.x += p.vx * dt; p.z += p.vz * dt; p.y += p.vy * dt; p.vy -= 5 * (this.home ? 1 : this.pull || 1) * dt; this.puff.setMatrixAt(i, M.makeScale(s, s, s).setPosition(p.x, p.y, p.z)); }); this.puff.instanceMatrix.needsUpdate = true; }
 }

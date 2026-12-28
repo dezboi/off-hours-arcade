@@ -32,9 +32,9 @@ const here = () => themeOf(g.theme, g.seed), there = () => themeOf(g.back.world,
 const newSeed = () => { try { return crypto.getRandomValues(new Int32Array(1))[0] & 0x7fffffff; } catch { return Math.floor(Math.random() * 2 ** 31); } };
 
 // ---- what happens in the game, seen and heard
-const POP = { slime: 0x5fe0a0, bramble: 0x7a9a4a, beetle: 0x6a7af0, wasp: 0xffc928, frostslime: 0x9fe0ff, rockling: 0xa9a3b2, icebat: 0x7f96f5, yeti: 0xffffff,
+const POP = { sludge: 0xb0d84a, conehead: 0xff8a3a, snapbin: 0x4ab08a, bulbug: 0xfff08a, hydrant: 0xff5a4a, soapling: 0xd8f4ff, gnome: 0xff5a4a, mower: 0xff6a4a, paperbat: 0xf8f4e8, hosesnake: 0x5ad06a, slime: 0x5fe0a0, bramble: 0x7a9a4a, beetle: 0x6a7af0, wasp: 0xffc928, frostslime: 0x9fe0ff, rockling: 0xa9a3b2, icebat: 0x7f96f5, yeti: 0xffffff,
   scorpion: 0xf0a040, cactling: 0x7ad06a, vulture: 0x7a5468, sandspitter: 0xeab868, magmaslime: 0xffa03a, cinderback: 0xff8a3a, emberling: 0xffd84a, lavagolem: 0xff7a2a, dustling: 0xe0e0ff, mooncrab: 0x9ac0f0, craterworm: 0xffa8d8, starmite: 0xfff2a0, blob: 0xb0ff6a, snapper: 0xff5aa8, drone: 0xc8d4ec, stalker: 0x8a9aff };
-const SHOT = { snowball: 0xffffff, sandball: 0xf4cc88, lavaball: 0xff8a2a, plasmaball: 0x8afff0 };
+const SHOT = { waterball: 0x9ae4ff, snowball: 0xffffff, sandball: 0xf4cc88, lavaball: 0xff8a2a, plasmaball: 0x8afff0 };
 const on = {
   come: (b) => stage.come(b), away: (b) => stage.away(b), spot: (o) => stage.spot(o), unspot: (o) => stage.unspot(o),
   step: (q) => dust('step', q), wade: (q) => { dust('wade', q); sfx('wade'); }, splash: (q) => { dust('splash', q); sfx('splash'); }, land: (q) => { dust('land', q); sfx('land'); },
