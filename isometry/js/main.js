@@ -5,7 +5,7 @@ import { Player } from './player.js';
 import { Controls } from './controls.js';
 import * as save from './save.js';
 import { Game, blank, blankPlace, placeOf } from './game.js';
-import { THEMES, themeOf, others } from './themes.js';
+import { THEMES, themeOf, others, seedOf } from './themes.js';
 import { Stage } from './stage.js';
 import { doorAt } from './spots.js';
 import { UI } from './ui.js';
@@ -59,7 +59,7 @@ const on = {
   fall: (lost) => { sfx('fall'); $('veiltext').textContent = Object.keys(lost).length ? `You fell. Your loose resources are waiting where you dropped them${tower() ? `, on floor ${floorOf(p.z)}` : ''}.` : 'You fell.'; setTimeout(() => $('veil').classList.add('on'), 900); },
   wake: async () => { g.state = 'loading'; controls.on = false; controls.letGo(); let n = 0; while (world.update(p.x, p.z, true) > 0 && n++ < 1500) await new Promise((r) => setTimeout(r, 8)); p.y = world.floor(p.x, p.z) ?? p.y; world.clear(p, 0.27); await new Promise((r) => setTimeout(r, 900)); $('veil').classList.remove('on'); if (g.live) { play(); keep(); } },
 };
-const game = new Game(world, p, (what, a) => on[what]?.(a), (x, z) => view.sees(x, z, 0.5)), stage = new Stage(view, game), ui = new UI(game, stage, sfx, () => voyage()), house = new House(), home = new HomeStage(view, stage, house); view.stage = stage; Object.assign(g, { house, out: null });
+const game = new Game(world, p, (what, a) => on[what]?.(a), (x, z) => view.sees(x, z, 0.5)), stage = new Stage(view, game), ui = new UI(game, stage, sfx, () => voyage(), (to) => hop(to)), house = new House(), home = new HomeStage(view, stage, house); view.stage = stage; Object.assign(g, { house, out: null });
 function openPack(tab) { ui.open(tab); g.state = 'pack'; controls.on = false; controls.letGo(); ui.note = null; ui.fill(); show('pack', true); sfx('tap'); }
 function shut() { game.bench = false; show('pack', false); play(); keep(); }
 
@@ -90,14 +90,19 @@ function ride(o) {
   const aim = ui.floors((f) => { end(); travel(m.x, m.z + floorZ(f) - floorZ(floorOf(m.z)), p.y, 'lift', 420); }); $('nofloor').onclick = () => { end(); play(); }; show('floors', true); aim(); $('nofloor').focus({ preventScroll: true });
 }
 
+// this world as it is being left, with the player's place in it, even from home
+const left = () => { const o = g.out || p; return { seed: g.seed, world: g.theme, door: g.door, player: { x: +o.x.toFixed(3), y: +o.y.toFixed(3), z: +o.z.toFixed(3), face: +o.face.toFixed(3) }, place: placeOf(g.life) }; };
+
 // ---- the prison planet of Saturn. The lit candle goes there from anywhere. It is not one of the two worlds: `g.back` is the world the player left, and `g.kept` the older one.
 async function voyage() {
-  if (here().boss || g.state === 'loading') return; game.bench = false; show('pack', false); const life = g.life, o = g.out || p; g.live = false; game.gather(); g.kept = g.back; g.back = { seed: g.seed, world: g.theme, door: g.door, player: { x: +o.x.toFixed(3), y: +o.y.toFixed(3), z: +o.z.toFixed(3), face: +o.face.toFixed(3) }, place: placeOf(life) };
+  if (here().boss || g.state === 'loading') return; game.bench = false; show('pack', false); const life = g.life; g.live = false; game.gather(); g.kept = g.back; g.back = left();
   Object.assign(life, blankPlace()); Object.assign(g, { seed: 1, theme: 'saturn', door: true }); await pass('candle', THEMES.saturn.load, null, () => { if (g.out) { g.out = null; outdoors(); } }); toast('The prison planet of Saturn');
 }
+// what was dropped here comes along: into the pack, or to the front door at home if the pack is full
+const gleanings = (life) => { for (const b of life.bags) for (const [id, n] of Object.entries(b.items)) { const over = game.give(id, n); if (over) life.home.parcel[id] = (life.home.parcel[id] || 0) + over; } };
 // Back through the stone doorway. Whatever was dropped there comes along: into the pack, or to the front door at home if the pack is full.
 async function homeward() {
-  const life = g.life, to = g.back; g.live = false; game.gather(); for (const b of life.bags) for (const [id, n] of Object.entries(b.items)) { const left = game.give(id, n); if (left) life.home.parcel[id] = (life.home.parcel[id] || 0) + left; }
+  const life = g.life, to = g.back; g.live = false; game.gather(); gleanings(life);
   Object.assign(life, blankPlace(), to.place); Object.assign(g, { seed: to.seed, theme: to.world, door: to.door, back: g.kept, kept: null }); await pass('portal', `Back to ${here().mine}…`, to.player); toast(`Back in ${here().mine}`);
 }
 function ending() {
@@ -107,11 +112,11 @@ $('onward').onclick = () => { show('won', false); play(); keep(); toast(`The sto
 
 // ---- portals
 // Only two worlds are kept. Going back swaps them. Going somewhere new keeps this one and lets the other go, so ask first.
+const askNew = (staying, lost) => { const kind = themeOf(lost.world, lost.seed).mine, was = staying.startsWith(kind + ',') ? kind.replace('your', 'your other') : kind; return ask('Enter a completely new world?', `Only two worlds are kept: ${staying}, and the new one. ${was[0].toUpperCase() + was.slice(1)} will be lost for good${lost.place.bags?.length ? ', along with the resources you dropped there' : ''}. Everything you carry comes with you.`, 'Go through'); };
 async function reach(o) {
   if (g.state !== 'play') return; controls.on = false; controls.letGo(); if (here().boss && g.back) return homeward();
   if (o.leads === 'new' && g.back) {
-    g.state = 'ask'; const was = there().mine, bags = g.back.place.bags.length;
-    if (!(await ask('Enter a completely new world?', `Only two worlds are kept: ${here().mine}, where you are now, and the new one. ${was[0].toUpperCase() + was.slice(1)} will be lost for good${bags ? ', along with the resources you dropped there' : ''}. Everything you carry comes with you.`, 'Go through'))) { play(); return; }
+    g.state = 'ask'; if (!(await askNew(`${here().mine}, where you are now`, g.back))) { play(); return; }
   }
   await cross(o);
 }
@@ -119,6 +124,14 @@ async function cross(o) {
   g.live = false; game.gather(); const p2 = { x: +p.x.toFixed(3), y: +p.y.toFixed(3), z: +p.z.toFixed(3), face: +(p.face + Math.PI).toFixed(3) }, life = g.life, from = { seed: g.seed, world: g.theme, door: g.door, player: p2, place: placeOf(life) }; let to = null;
   if (o.leads === 'back') { to = g.back; Object.assign(life, blankPlace(), to.place); } else { const kinds = others(g.theme), world = kinds[Math.floor(Math.random() * kinds.length)]; from.place.link = o.id; to = { seed: newSeed(), world, door: true }; Object.assign(life, blankPlace()); if (!life.been.includes(world)) life.been.push(world); }
   g.back = from; g.seed = to.seed; g.theme = to.world; g.door = to.door; await pass('portal', o.leads === 'back' ? `Back to ${here().mine}…` : here().load, to.player || null); toast(o.leads === 'back' ? `Back in ${here().mine}` : `${here().title}. The stone doorway leads back.`);
+}
+// From the secret menu at home: a new world of the kind that was picked, or the prison planet. The same two worlds are kept as with a portal; from the prison planet, the one left for it stays.
+async function hop({ world, sort }) {
+  if (g.state !== 'pack') return; if (world === 'saturn') return voyage(); const off = here().boss, lost = off ? g.kept : g.back;
+  if (lost) { g.state = 'ask'; const yes = await askNew(off ? `${there().mine}, which you left for the prison planet` : `${here().mine}, where you are now`, lost); g.state = 'pack'; if (!yes) return; }
+  show('pack', false); const life = g.life; g.live = false; game.gather(); if (off) { gleanings(life); g.kept = null; } else g.back = left();
+  Object.assign(life, blankPlace()); if (!life.been.includes(world)) life.been.push(world); Object.assign(g, { seed: seedOf(world, sort, newSeed), theme: world, door: true });
+  await pass('portal', here().load, null, () => { if (g.out) { g.out = null; outdoors(); } }); toast(`${here().title}. The stone doorway leads back.`);
 }
 // behind a veil, open the world that `g` now names
 async function pass(sound, words, at, change) { g.state = 'loading'; controls.on = false; controls.letGo(); sfx(sound); $('veiltext').textContent = words; $('veil').classList.add('on', 'gate'); await new Promise((r) => setTimeout(r, 520)); change?.(); await settle(at); await new Promise((r) => setTimeout(r, 250)); $('veil').classList.remove('on'); setTimeout(() => $('veil').classList.remove('gate'), 500); g.told = performance.now() + 4000; begun(); }
