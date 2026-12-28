@@ -24,6 +24,7 @@ const FILES = [
   'js/audio.js',
   'js/beasts.js',
   'js/chunk.js',
+  'js/citylife.js',
   'js/cliffs.js',
   'js/controls.js',
   'js/endshapes.js',

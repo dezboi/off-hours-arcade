@@ -44,6 +44,8 @@ export const WEAPON = {
   laserlance: { name: 'Laser lance', hurt: 4.5, reach: 2.6, arc: 0.6, time: 0.34, shove: 8 }, scissors: { name: 'Golden scissors', hurt: 3.5, reach: 1.45, arc: 1.2, time: 0.2, shove: 4 },
   moonblade: { name: 'Moon blade', hurt: 4, reach: 2, arc: 1.6, time: 0.32, shove: 6 }, plasmasword: { name: 'Plasma sword', hurt: 5, reach: 1.65, arc: 1.55, time: 0.26, shove: 7 },
   flintaxe: { name: 'Flint axe', hurt: 2, reach: 1.25, arc: 1.5, time: 0.54, shove: 9, chops: 5 }, copperaxe: { name: 'Copper axe', hurt: 3, reach: 1.3, arc: 1.6, time: 0.54, shove: 10, chops: 4 }, ironaxe: { name: 'Iron axe', hurt: 4, reach: 1.4, arc: 1.65, time: 0.54, shove: 11, chops: 3 }, plasmaaxe: { name: 'Plasma axe', hurt: 7, reach: 1.6, arc: 1.8, time: 0.52, shove: 13, chops: 1 },
+  // shoots: what flies out of it, and `reach` is how far it is aimed
+  boltthrower: { name: 'Bolt thrower', hurt: 3, reach: 8.5, arc: 0.5, time: 0.5, shove: 4, shoots: 'bolt', fast: 15 },
   durendal: { name: 'Durendal the Super Sword', hurt: 100, reach: 1.7, arc: 1.6, time: 0.3, shove: 8 }, // only from the secret menu at home
 };
 export const DIGGER = { shovel: { name: 'Shovel-pick', digs: 3, luck: 0 }, copperspade: { name: 'Copper shovel-pick', digs: 2, luck: 0.12 }, amberspade: { name: 'Amber shovel-pick', digs: 1, luck: 0.25 }, ironpick: { name: 'Iron pick', digs: 1, luck: 0.38 }, stardrill: { name: 'Star drill', digs: 1, luck: 0.5 } };
@@ -55,13 +57,15 @@ export const WORN = { rope: { name: 'Rope', does: 'Climb down any cliff, however
 export const OTHER = { tonic: { name: 'Root tonic', does: 'Heals three hearts' }, charm: { name: 'Heart charm', does: 'One more heart, for good' },
   candle: { name: 'Strange candle', does: 'It will not light by itself. Look under Make' }, litcandle: { name: 'Lit candle', does: 'Takes you to the prison planet of Saturn. It never burns down' } };
 // food: heals: hearts it gives back
-const VENDED = 'From a vending machine in the skyscraper';
+const VENDED = 'From a vending machine in the skyscraper', SOLD = 'Sold in the city';
 export const FOOD = {
   apple: { name: 'Apple', heals: 1, from: 'Picked from apple trees' }, berries: { name: 'Red berries', heals: 0.5, from: 'Picked from berry bushes' }, rowanberries: { name: 'Rowan berries', heals: 0.5, from: 'Picked from rowan trees in the mountains' }, juniperberries: { name: 'Juniper berries', heals: 0.5, from: 'Picked from juniper bushes in the mountains' },
   dates: { name: 'Dates', heals: 1, from: 'Picked from date palms in the desert' }, pears: { name: 'Prickly pears', heals: 0.5, from: 'Picked from cactus in the desert' }, firepeppers: { name: 'Fire peppers', heals: 1, from: 'Picked from ember bushes in the volcanic lands' }, moonmelon: { name: 'Moon melon', heals: 2, from: 'Picked from vines on the moon' }, bubblefruit: { name: 'Bubble fruit', heals: 1, from: 'Picked from bushes in alien worlds' },
   tomatoes: { name: 'Tomatoes', heals: 0.5, from: 'Picked from pots in the city' }, peaches: { name: 'Peach', heals: 1, from: 'Picked from peach trees in the suburbs' }, strawberries: { name: 'Strawberries', heals: 0.5, from: 'Picked from kitchen gardens in the suburbs' },
   spacebeans: { name: 'Space beans', heals: 1, from: 'Picked from racks in the moon-base' }, lemons: { name: 'Lemons', heals: 0.5, from: 'Picked from potted trees in the skyscraper' },
   candybar: { name: 'Candy bar', heals: 1, from: VENDED }, chips: { name: 'Bag of chips', heals: 1, from: VENDED }, soda: { name: 'Can of soda', heals: 0.5, drink: 1, from: VENDED }, peanuts: { name: 'Salted peanuts', heals: 0.5, from: VENDED }, cupcake: { name: 'Cupcake', heals: 1.5, from: VENDED },
+  pizzaslice: { name: 'Slice of pizza', heals: 2, from: SOLD }, hotdog: { name: 'Hot dog', heals: 1.5, from: SOLD }, pretzel: { name: 'Soft pretzel', heals: 1, from: SOLD }, croissant: { name: 'Croissant', heals: 1, from: SOLD }, sandwich: { name: 'Big sandwich', heals: 3, from: SOLD }, cocoa: { name: 'Cup of cocoa', heals: 1, drink: 1, from: SOLD },
+  lollipop: { name: 'Swirly lollipop', heals: 0.5, from: SOLD }, gumdrops: { name: 'Bag of gumdrops', heals: 1, from: SOLD }, icecone: { name: 'Ice cream cone', heals: 1, from: SOLD }, sundae: { name: 'Ice cream sundae', heals: 2.5, from: SOLD },
   bread: { name: 'Fresh loaf', heals: 1.5, from: 'Delivered to your home' }, cheese: { name: 'Wheel of cheese', heals: 2, from: 'Delivered to your home' }, stew: { name: 'Hearty stew', heals: 4, from: 'Delivered to your home' }, pie: { name: 'Fruit pie', heals: 5, from: 'Delivered to your home' },
 };
 for (const f of Object.values(FOOD)) f.does = `Gives back ${f.heals === 0.5 ? 'half a heart' : f.heals === 1 ? 'one heart' : f.heals + ' hearts'}. ${f.from}`;
@@ -75,7 +79,7 @@ export const ORDERS = [
 export const RARE = [{ id: 'candle', cost: 500 }, { id: 'charm', cost: 80 }, ...['crystal', 'turquoise', 'firegem', 'ruby', 'marble', 'opal', 'topaz', 'starstone', 'voidgem'].map((id) => ({ id, cost: 25 }))];
 // a vending machine in the skyscraper, in old coins
 export const SNACKS = [{ id: 'candybar', cost: 1 }, { id: 'chips', cost: 1 }, { id: 'soda', cost: 1 }, { id: 'peanuts', cost: 1 }, { id: 'cupcake', cost: 2 }];
-// Clothes from the skyscraper's stores. They change how the explorer looks and nothing else. `part` is where a thing is worn, one for each part; explorer.js draws them. The ones that cost nothing are the player's from the start.
+// Clothes from the stores in the skyscraper and the city. They change how the explorer looks and nothing else. `part` is where a thing is worn, one for each part; explorer.js draws them. The ones that cost nothing are the player's from the start.
 export const PARTS = { hat: 'Hats', face: 'Glasses', neck: 'Scarves and ties', top: 'Tops', legs: 'Trousers and skirts', feet: 'Shoes' };
 export const CLOTHES = {
   strawhat: { name: 'Straw hat', part: 'hat', cost: 0 }, nohat: { name: 'No hat', part: 'hat', cost: 0 }, ballcap: { name: 'Red cap', part: 'hat', cost: 4 }, bobblehat: { name: 'Bobble hat', part: 'hat', cost: 5 }, beret: { name: 'Purple beret', part: 'hat', cost: 5 }, flowercrown: { name: 'Crown of flowers', part: 'hat', cost: 7 }, cowboyhat: { name: 'Cowboy hat', part: 'hat', cost: 8 }, tophat: { name: 'Top hat', part: 'hat', cost: 12 },
@@ -92,12 +96,34 @@ export const HOMEWARE = {
   beanbag: { name: 'Beanbag', does: 'Soft, round and red', cost: 10, half: [0.38, 0.38], tall: 0.6 }, knotstatue: { name: 'Golden knot', does: 'A piece of modern art', cost: 20, half: [0.32, 0.32], tall: 1.2 }, arcadegame: { name: 'Arcade game', does: 'Straight from the arcade floor', cost: 30, half: [0.42, 0.42], tall: 1.85 },
 };
 export const ROOMFUL = 24;                              // how many bought things the home holds
-export const POWER = { swift: { name: 'Swift feather', does: 'Faster for a while', time: 20 }, might: { name: 'Mighty berry', does: 'Hits twice as hard for a while', time: 20 }, guard: { name: 'Guard stone', does: 'Nothing can hurt you for a while', time: 12 }, heart: { name: 'Heart' } };
-export const NAMES = Object.assign({}, RES, TREASURE, WEAPON, DIGGER, WORN, OTHER, FOOD, POWER, CLOTHES, HOMEWARE);
+export const POWER = { swift: { name: 'Swift feather', does: 'Faster for a while', time: 20 }, might: { name: 'Mighty berry', does: 'Hits twice as hard for a while', time: 20 }, guard: { name: 'Guard stone', does: 'Nothing can hurt you for a while', time: 12 }, lucky: { name: 'Lucky wish', does: 'Better finds for a while', time: 90 }, heart: { name: 'Heart' } };
+// Abilities, each learned from a book. Every one that has been learned is kept, but only one is in use at a time.
+export const MOVES = {
+  flyingkick: { name: 'Flying kick', does: 'Leap at a monster, feet first', how: 'Jump, then attack while you are in the air.' }, spinstrike: { name: 'Spin strike', does: 'Hit everything around you at once', how: 'Hold the attack button down.' }, openpalm: { name: 'Open palm', does: 'Throw monsters far back', how: 'Every hit up close does it.' },
+  ironfists: { name: 'Iron fists', does: 'Fight bare-handed, and very fast', how: 'It puts your weapon away, but a stronger weapon still makes stronger fists.' }, keenedge: { name: 'Keen edge', does: 'Every third hit with a weapon does double', how: 'It works by itself.' },
+};
+// plans for weapons, torn into scraps of paper: how many scraps make up each one, in the order they are found
+export const PLANS = { boltthrower: 3 }, PAPER = { scrap: { name: 'Scrap of paper', does: 'Part of a plan for a weapon' } };
+// The city's stores and carts, used from the street, with their prices in old coins. n: how many come for that price. parts: a clothes store, and what it sells
+const at = (id, cost, n = 1) => ({ id, cost, n });
+export const STALLS = {
+  pizza: { name: 'Pizza', goods: [at('pizzaslice', 2), at('soda', 1)] }, bakery: { name: 'Bakery', goods: [at('bread', 2), at('croissant', 1), at('cupcake', 2)] }, candy: { name: 'Candy store', goods: [at('lollipop', 1, 2), at('gumdrops', 1), at('candybar', 1)] }, cafe: { name: 'Café', goods: [at('cocoa', 1), at('sandwich', 3), at('croissant', 1)] },
+  icecream: { name: 'Ice cream', goods: [at('icecone', 1), at('sundae', 3)] }, grocer: { name: 'Grocer', goods: [at('apple', 1), at('peaches', 1), at('tomatoes', 1, 2), at('cheese', 2), at('bread', 2)] }, hotdogcart: { name: 'Hot dogs', goods: [at('hotdog', 2), at('pretzel', 1), at('soda', 1)] }, icecreamcart: { name: 'Ice cream cart', goods: [at('icecone', 1), at('lollipop', 1, 2)] },
+  books: { name: 'Bookstore', goods: [at('scrap', 10), at('openpalm', 15), at('flyingkick', 25), at('ironfists', 25), at('spinstrike', 30), at('keenedge', 35)] }, newsstand: { name: 'Newsstand', goods: [at('scrap', 10), at('openpalm', 15), at('flyingkick', 25), at('candybar', 1)] }, tools: { name: 'Tool store', goods: [at('scrap', 10), at('wood', 2, 4), at('flint', 2, 4), at('copper', 4, 4), at('bolts', 4, 2), at('steel', 5, 2)] },
+  hats: { name: 'Hat store', parts: ['hat', 'face', 'neck'] }, shoes: { name: 'Shoe store', parts: ['feet', 'legs', 'top'] },
+};
+// the arcade: what one coin can win, and how often
+export const PRIZES = { none: 52, coin2: 18, lollipop: 9, bolts: 8, candybar: 5, coin5: 4, tramtoken: 3, steel: 2.5, coin20: 0.5 };
+// what turns up when a bin, a dumpster or some crates are searched. finds: how many things, lurk: how often a monster is hiding there, and which
+export const SEARCH = {
+  litterbin: { finds: 1, lurk: 0.12, who: 'snapbin' }, dumpster: { finds: 3, lurk: 0.25, who: 'sludge' }, crates: { finds: 2, lurk: 0.18, who: 'conehead' },
+};
+export const LOOT = { coin: 6, bolts: 4, steel: 2, copper: 2, wood: 2, scrap: 3.4, book: 0.5, tramtoken: 1, pocketwatch: 0.4 };
+export const NAMES = Object.assign({}, RES, TREASURE, WEAPON, DIGGER, WORN, OTHER, FOOD, POWER, CLOTHES, HOMEWARE, MOVES, PAPER);
 
 const hearts = (n) => `${n} ${n === 1 ? 'heart' : 'hearts'} a hit`;
 const axe = (id) => hearts(WEAPON[id].hurt) + `, and fells a tree in ${WEAPON[id].chops === 1 ? 'one chop' : WEAPON[id].chops + ' chops'}`;
-// after: only shown once that thing has been bought. bench: can only be made at the workbench at home
+// after: only shown once that thing has been bought. A weapon in PLANS is only shown once all its scraps are found. bench: can only be made at the workbench at home
 export const RECIPES = [
   { make: 'litcandle', after: 'candle', need: { candle: 1, ringshard: 1 }, does: 'Takes you to the prison planet of Saturn' },
   { make: 'tonic', need: { root: 2, gel: 1 }, does: OTHER.tonic.does }, { make: 'charm', need: { amber: 1, gel: 4, flint: 3 }, does: OTHER.charm.does },
@@ -112,6 +138,7 @@ export const RECIPES = [
   { make: 'obsidianaxe', world: 'volcano', need: { obsidian: 8, plate: 3, root: 3 }, does: axe('obsidianaxe') }, { make: 'flameblade', world: 'volcano', need: { firegem: 3, obsidian: 6, ember: 4 }, does: hearts(3.5) + ', and sets monsters alight' }, { make: 'ward', world: 'volcano', need: { moltencore: 1, magmagel: 4, sulphur: 5 }, does: WORN.ward.does },
   { make: 'moonblade', world: 'moon', need: { moonsilver: 8, starstone: 2, claw: 2, glimmer: 3 }, does: hearts(4) + ', long reach' }, { make: 'moonboots', world: 'moon', need: { silk: 3, stardust: 5, moonice: 4 }, does: WORN.moonboots.does },
   { make: 'stopsign', world: 'city', need: { steel: 8, bolts: 4, hinge: 2, ruby: 1 }, does: hearts(5.5) + ' and a wide swing, but slow' }, { make: 'skates', world: 'city', need: { steel: 4, sludgegel: 3, bolts: 3 }, does: WORN.skates.does }, { make: 'umbrella', world: 'city', need: { conetip: 3, filament: 3, valve: 1 }, does: WORN.umbrella.does },
+  { make: 'boltthrower', world: 'city', need: { steel: 6, bolts: 5, wood: 3, hinge: 1 }, does: hearts(3) + ', from far away' },
   { make: 'rake', world: 'suburb', need: { brass: 8, blade: 2, marble: 1, root: 3 }, does: hearts(3.5) + ', from the furthest away' }, { make: 'wellies', world: 'suburb', need: { suds: 4, hosecoil: 1, brass: 3 }, does: WORN.wellies.does }, { make: 'gloves', world: 'suburb', need: { gnomehat: 2, newsprint: 3, seeds: 4 }, does: WORN.gloves.does },
   { make: 'laserlance', world: 'moonbase', need: { titanium: 8, sparkjar: 3, fuse: 3, opal: 1 }, does: hearts(4.5) + ', from much further away' }, { make: 'magnet', world: 'moonbase', need: { titanium: 4, servo: 2, vine: 2 }, does: WORN.magnet.does }, { make: 'medipack', world: 'moonbase', need: { labgel: 4, airfilter: 1, fuse: 3, opal: 1 }, does: WORN.medipack.does },
   { make: 'scissors', world: 'skyscraper', need: { chrome: 8, staples: 3, topaz: 1 }, does: hearts(3.5) + ', and the quickest of all' }, { make: 'goldbadge', world: 'skyscraper', need: { paperclip: 4, inkpot: 3, crispfold: 2, topaz: 1 }, does: WORN.goldbadge.does }, { make: 'slippers', world: 'skyscraper', need: { caster: 2, coffeebeans: 1, chrome: 3, inkpot: 2 }, does: WORN.slippers.does },

@@ -1,9 +1,9 @@
 // The saved game: kept in this browser, and written to or read from a file to move it to another machine.
-const KEY = 'isometry.save'; export const VERSION = 6;
+const KEY = 'isometry.save'; export const VERSION = 7;
 import { blank, blankPlace } from './game.js';
 import { THEMES } from './themes.js';
 import { WIDE, LONG } from './house.js';
-import { RES, OTHER, FOOD, TREASURE, WEAPON, DIGGER, WORN, STACK, SLOTS, PURSE, CLOTHES, HOMEWARE, ROOMFUL } from './items.js';
+import { RES, OTHER, FOOD, TREASURE, WEAPON, DIGGER, WORN, STACK, SLOTS, PURSE, CLOTHES, HOMEWARE, ROOMFUL, MOVES, PLANS } from './items.js';
 const num = (v) => typeof v === 'number' && Number.isFinite(v);
 const counts = (o, ...lists) => tally(o, STACK * SLOTS, lists), tally = (o, most, lists) => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).filter(([k, n]) => lists.some((l) => Object.hasOwn(l, k)) && Number.isInteger(n) && n > 0).map(([k, n]) => [k, Math.min(n, most)]));
 const tiles = (a) => (Array.isArray(a) ? [...new Set(a.filter((t) => typeof t === 'string' && /^-?\d{1,7},-?\d{1,7}$/.test(t)))] : []);
@@ -14,6 +14,7 @@ function carried(q) {
   if (Array.isArray(q.gear)) s.gear = [...new Set([...s.gear, ...q.gear.filter((g) => typeof g === 'string' && [WEAPON, DIGGER, WORN].some((l) => Object.hasOwn(l, g)))])]; if (WEAPON[q.weapon] && s.gear.includes(q.weapon)) s.weapon = q.weapon; if (DIGGER[q.digger] && s.gear.includes(q.digger)) s.digger = q.digger;
   s.known = [...new Set([...(Array.isArray(q.known) ? q.known.filter((k) => typeof k === 'string' && Object.hasOwn(TREASURE, k)) : []), ...Object.keys(s.treasure)])]; s.time = num(q.time) ? Math.max(0, q.time) : 0; for (const k of ['store', 'orders', 'parcel']) { s.home[k] = counts(q.home?.[k], RES, OTHER, FOOD); delete s.home[k].charm; }
   if (Array.isArray(q.clothes)) s.clothes = [...new Set(q.clothes.filter((k) => typeof k === 'string' && Object.hasOwn(CLOTHES, k) && CLOTHES[k].cost))]; for (const k in s.look) { const c = q.look?.[k]; if (typeof c === 'string' && Object.hasOwn(CLOTHES, c) && CLOTHES[c].part === k && (!CLOTHES[c].cost || s.clothes.includes(c))) s.look[k] = c; }
+  if (Array.isArray(q.moves)) s.moves = [...new Set(q.moves.filter((k) => typeof k === 'string' && Object.hasOwn(MOVES, k)))]; if (s.moves.includes(q.move)) s.move = q.move; for (const [k, most] of Object.entries(PLANS)) { const n = q.scraps?.[k]; if (Number.isInteger(n) && n > 0) s.scraps[k] = Math.min(n, most); }
   s.home.set = (Array.isArray(q.home?.set) ? q.home.set : []).filter((o) => o && typeof o.id === 'string' && Object.hasOwn(HOMEWARE, o.id) && [0, 1, 2].includes(o.level) && [0, 1, 2, 3].includes(o.turn) && num(o.x) && num(o.z) && o.x > 0 && o.x < WIDE && o.z > 0 && o.z < LONG).slice(0, ROOMFUL).map((o) => ({ id: o.id, level: o.level, x: o.x, z: o.z, turn: o.turn }));
   let room = ROOMFUL - s.home.set.length; for (const [k, n] of Object.entries(tally(q.home?.goods, ROOMFUL, [HOMEWARE]))) { const m = Math.min(n, room); if (m) s.home.goods[k] = m; room -= m; }
   s.unhurt = q.unhurt === true; s.won = num(q.won) ? Math.max(0, Math.round(q.won)) : 0; s.kills = num(q.kills) ? Math.max(0, Math.round(q.kills)) : 0; if (Array.isArray(q.been)) s.been = [...new Set(['plain', ...q.been.filter(theme)])]; return Object.assign(s, placed(q));

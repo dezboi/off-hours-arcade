@@ -6,6 +6,11 @@ import { FIRE, CHEST, BOOK, LADDER, COUNTER, SPOT } from './spots.js';
 // furniture that can be used: what it is for, the words over it, and how high up they go. `lie` and `sit`: how someone rests on it (see `Game.rest`)
 export const USE = {
   till: { what: 'mall', label: 'Shop', y: 1.3 }, clothesrack: { what: 'mall', label: 'Clothes', y: 1.5 }, mannequin: { what: 'mall', label: 'Clothes', y: 1.7 }, shopshelf: { what: 'mall', home: 1, label: 'Things for your home', y: 1.7 }, vending: { what: 'vending', label: 'Vending machine', y: 1.9 },
+  // the city's stores and carts, used from the street (see STALLS in items.js), and what else can be used there. side, front: where the door is; there is another at the back. only: the one world it works in
+  ...Object.fromEntries(Object.entries({ books: 'Books', pizza: 'Pizza', candy: 'Candy', cafe: 'Café', hats: 'Hats', shoes: 'Shoes', tools: 'Tools', bakery: 'Bakery', icecream: 'Ice cream', grocer: 'Grocer', arcade: 'Arcade' }).map(([k, label], i) => [k, { what: k === 'arcade' ? 'arcade' : 'stall', shop: k, only: 'city', side: i < 7 ? 1.26 : 1.76, front: 2.05, r: 0.35, half: 0.25, label, y: 1.2 }])),
+  hotdogcart: { what: 'stall', shop: 'hotdogcart', only: 'city', label: 'Hot dogs', y: 1.9 }, icecreamcart: { what: 'stall', shop: 'icecreamcart', only: 'city', label: 'Ice cream', y: 1.9 }, newsstand: { what: 'stall', shop: 'newsstand', only: 'city', label: 'Newsstand', y: 1.9 },
+  dumpster: { what: 'search', only: 'city', label: 'Search the dumpster', y: 1.1 }, crates: { what: 'search', only: 'city', label: 'Search the crates', y: 1.1 }, litterbin: { what: 'search', only: 'city', label: 'Search the bin', y: 0.9 }, fountain: { what: 'wish', only: 'city', label: 'Make a wish, 1 coin', y: 1.9 },
+  bench: { what: 'rest', pose: 'bench', wide: 0.26, label: 'Sit down', y: 0.9 }, cafetable: { what: 'rest', pose: 'stool', wide: 0.45, inward: 1, label: 'Sit down', y: 0.9 },
   lounger: { what: 'rest', pose: 'lounge', label: 'Lie down', y: 1 }, hotelbed: { what: 'rest', pose: 'lie', wide: 0.42, label: 'Lie down', y: 1.2 }, sofa: { what: 'rest', pose: 'sit', wide: 0.365, label: 'Sit down', y: 1.2 },
 };
 const key = (a, b) => a + ',' + b;
@@ -32,7 +37,7 @@ export class World {
   }
   take(c) {
     const id = key(c.cx, c.cz), again = this.map.has(id); this.asked.delete(id); if (again) this.view.drop(id); const solid = [], fruit = [], doors = [], trees = [], uses = [];
-    for (let i = 0; i < c.inst.length; i += 7) { const k = KINDS[c.inst[i]], u = USE[k.name]; if (u) uses.push({ ...u, name: k.name, x: c.inst[i + 1], y0: c.inst[i + 2], z: c.inst[i + 3], turn: c.inst[i + 4], r: k.r, half: k.half || 0 }); }
+    for (let i = 0; i < c.inst.length; i += 7) { const k = KINDS[c.inst[i]], u = USE[k.name]; if (!u || (u.only && u.only !== this.theme)) continue; const x = c.inst[i + 1], z = c.inst[i + 3], t = c.inst[i + 4], s = Math.sin(t), q = Math.cos(t); for (const w of u.front ? [1, -1] : [1]) { const a = (u.side || 0) * w, b = (u.front || 0) * w; uses.push({ r: k.r, half: k.half || 0, ...u, name: k.name, id: Math.floor(x) + ',' + Math.floor(z), x: x + a * q + b * s, y0: c.inst[i + 2], z: z - a * s + b * q, turn: w > 0 ? t : t + Math.PI }); } }
     for (let i = 0; i < c.inst.length; i += 7) { const k = KINDS[c.inst[i]]; if (!k.fruit) continue; const x = c.inst[i + 1], z = c.inst[i + 3], at = Math.floor(x) + ',' + Math.floor(z), bare = !!this.picked?.(at); fruit.push({ id: at, chunk: id, i, x, z, y: c.inst[i + 2], r: k.r * c.inst[i + 5], gives: k.fruit, tall: !k.top, full: c.inst[i], bare }); if (bare) c.inst[i] = K[k.name + 'Bare']; }
     // trees, some of them already felled
     for (let i = 0; i < c.inst.length; i += 7) { const k = KINDS[c.inst[i]]; if (!k.wood) continue; const x = c.inst[i + 1], z = c.inst[i + 3], s = c.inst[i + 5], at = Math.floor(x) + ',' + Math.floor(z), f = fruit.find((q) => q.i === i), t = { id: at, chunk: id, i, x, z, y: c.inst[i + 2], turn: c.inst[i + 4], size: s, r: k.r * s, full: f ? f.full : c.inst[i], fruit: f, cut: !!this.felled?.(at) }; trees.push(t); if (t.cut) { c.inst[i] = K.stump; if (f) f.gone = true; } }
