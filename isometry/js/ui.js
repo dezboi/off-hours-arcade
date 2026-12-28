@@ -41,9 +41,16 @@ export class UI {
   }
   far(o) { return Math.hypot(o.x - this.g.p.x, o.z - this.g.p.z); }
   // an arrow at the edge of the screen for something out of sight
+  // North is the top of the screen as a new game starts. The letters turn with the view, and the arrow is the way the explorer faces.
+  compass(yaw, face) {
+    const north = yaw - Math.PI / 4, way = Math.PI - face + yaw, k = north.toFixed(3) + ',' + way.toFixed(2); if (k === this.points) return; this.points = k; const e = $('compass');
+    [...e.querySelectorAll('b')].forEach((b, i) => { const a = north + (i * Math.PI) / 2; b.style.transform = `translate(${Math.sin(a) * 23}px,${-Math.cos(a) * 23}px)`; }); e.querySelector('svg').style.transform = `rotate(${way}rad)`;
+    const said = 'Compass: facing ' + ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'][((Math.round((way - north) / (Math.PI / 4)) % 8) + 8) % 8]; if (said !== this.facing) e.setAttribute('aria-label', (this.facing = said));
+  }
   point(id, o, pic) {
     const e = $(id); if (!o) { e.classList.add('hidden'); return; } const [x, y] = this.stage.spotOn(o.x, o.y + 0.5, o.z), w = innerWidth, h = innerHeight, L = 34, T = 92, B = h - 200, seen = x > 10 && x < w - 10 && y > 50 && y < h - 30; e.classList.toggle('hidden', seen); if (seen) return;
-    if (e.dataset.pic !== pic) { e.dataset.pic = pic; e.replaceChildren(this.pic(pic), el('s')); } const cx = w / 2, cy = h / 2, dx = x - cx, dy = y - cy, k = Math.min((cx - L) / Math.abs(dx || 1e-6), (dy > 0 ? B - cy : cy - T) / Math.abs(dy || 1e-6)); e.style.transform = `translate(${cx + dx * k}px,${cy + dy * k}px)`; e.lastChild.style.transform = `rotate(${Math.atan2(dy, dx)}rad) translateX(27px)`;
+    if (e.dataset.pic !== pic) { e.dataset.pic = pic; e.replaceChildren(this.pic(pic), el('s')); } const cx = w / 2, cy = h / 2, dx = x - cx, dy = y - cy, k = Math.min((cx - L) / Math.abs(dx || 1e-6), (dy > 0 ? B - cy : cy - T) / Math.abs(dy || 1e-6)); let X = cx + dx * k, Y = cy + dy * k; if (X > w - 108 && Y < 168) { if (X > w - 60) Y = 168; else X = w - 108; } e.style.transform = `translate(${X}px,${Y}px)`; // keeps clear of the compass
+    e.lastChild.style.transform = `rotate(${Math.atan2(dy, dx)}rad) translateX(27px)`;
   }
   // one thing that can be paid for with coins
   offer(o, what, verb, coins, pay, sold = false) { const row = el('div', 'recipe' + (sold ? ' done' : '')), mid = el('div'), b = el('button', 'go small alt'); mid.append(el('strong', '', NAMES[o.id].name + (o.n > 1 ? ' ×' + o.n : '')), el('p', '', what)); b.type = 'button'; if (sold) b.textContent = 'Sold'; else { b.append(this.pic('coin'), String(o.cost)); b.setAttribute('aria-label', `${verb}, ${o.cost} coins`); } b.disabled = sold || coins < o.cost; b.onclick = pay; row.append(this.pic(o.id), mid, b); return row; }

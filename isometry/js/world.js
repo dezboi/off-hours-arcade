@@ -15,7 +15,7 @@ export class World {
   got(c) { const i = this.inbox.findIndex((o) => o.cx === c.cx && o.cz === c.cz); if (i >= 0) this.inbox[i] = c; else this.inbox[c.redo ? 'unshift' : 'push'](c); }
   // Ask for what is near, nearest first, a few at a time; take in at most one finished chunk a frame.
   update(x, z, all = false) {
-    const r = this.view.reach + 7, cx = Math.floor(x / C), cz = Math.floor(z / C), n = Math.ceil(r / C) + 1, want = [];
+    const r = (this.view.land || this.view.reach) + 7, cx = Math.floor(x / C), cz = Math.floor(z / C), n = Math.ceil(r / C) + 1, want = [];
     for (let a = -n; a <= n; a++) for (let b = -n; b <= n; b++) {
       const u = cx + a, v = cz + b, d = Math.hypot(Math.max(0, Math.abs((u + 0.5) * C - x) - C / 2), Math.max(0, Math.abs((v + 0.5) * C - z) - C / 2));
       if (d < r && !this.map.has(key(u, v)) && !this.asked.has(key(u, v))) want.push([d, u, v]);
