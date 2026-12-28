@@ -1,8 +1,9 @@
 // The saved game: kept in this browser, and written to or read from a file to move it to another machine.
-const KEY = 'isometry.save'; export const VERSION = 5;
+const KEY = 'isometry.save'; export const VERSION = 6;
 import { blank, blankPlace } from './game.js';
 import { THEMES } from './themes.js';
-import { RES, OTHER, FOOD, TREASURE, WEAPON, DIGGER, WORN, STACK, SLOTS, PURSE } from './items.js';
+import { WIDE, LONG } from './house.js';
+import { RES, OTHER, FOOD, TREASURE, WEAPON, DIGGER, WORN, STACK, SLOTS, PURSE, CLOTHES, HOMEWARE, ROOMFUL } from './items.js';
 const num = (v) => typeof v === 'number' && Number.isFinite(v);
 const counts = (o, ...lists) => tally(o, STACK * SLOTS, lists), tally = (o, most, lists) => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).filter(([k, n]) => lists.some((l) => Object.hasOwn(l, k)) && Number.isInteger(n) && n > 0).map(([k, n]) => [k, Math.min(n, most)]));
 const tiles = (a) => (Array.isArray(a) ? [...new Set(a.filter((t) => typeof t === 'string' && /^-?\d{1,7},-?\d{1,7}$/.test(t)))] : []);
@@ -12,6 +13,9 @@ function carried(q) {
   const s = blank(); if (!q || typeof q !== 'object') return s; s.most = num(q.most) ? Math.max(5, Math.min(10, Math.round(q.most))) : 5; s.hp = num(q.hp) && q.hp > 0 ? Math.min(s.most, q.hp) : s.most; s.items = counts(q.items, RES, OTHER, FOOD); delete s.items.charm; s.treasure = tally(q.treasure, PURSE, [TREASURE]);
   if (Array.isArray(q.gear)) s.gear = [...new Set([...s.gear, ...q.gear.filter((g) => typeof g === 'string' && [WEAPON, DIGGER, WORN].some((l) => Object.hasOwn(l, g)))])]; if (WEAPON[q.weapon] && s.gear.includes(q.weapon)) s.weapon = q.weapon; if (DIGGER[q.digger] && s.gear.includes(q.digger)) s.digger = q.digger;
   s.known = [...new Set([...(Array.isArray(q.known) ? q.known.filter((k) => typeof k === 'string' && Object.hasOwn(TREASURE, k)) : []), ...Object.keys(s.treasure)])]; s.time = num(q.time) ? Math.max(0, q.time) : 0; for (const k of ['store', 'orders', 'parcel']) { s.home[k] = counts(q.home?.[k], RES, OTHER, FOOD); delete s.home[k].charm; }
+  if (Array.isArray(q.clothes)) s.clothes = [...new Set(q.clothes.filter((k) => typeof k === 'string' && Object.hasOwn(CLOTHES, k) && CLOTHES[k].cost))]; for (const k in s.look) { const c = q.look?.[k]; if (typeof c === 'string' && Object.hasOwn(CLOTHES, c) && CLOTHES[c].part === k && (!CLOTHES[c].cost || s.clothes.includes(c))) s.look[k] = c; }
+  s.home.set = (Array.isArray(q.home?.set) ? q.home.set : []).filter((o) => o && typeof o.id === 'string' && Object.hasOwn(HOMEWARE, o.id) && [0, 1, 2].includes(o.level) && [0, 1, 2, 3].includes(o.turn) && num(o.x) && num(o.z) && o.x > 0 && o.x < WIDE && o.z > 0 && o.z < LONG).slice(0, ROOMFUL).map((o) => ({ id: o.id, level: o.level, x: o.x, z: o.z, turn: o.turn }));
+  let room = ROOMFUL - s.home.set.length; for (const [k, n] of Object.entries(tally(q.home?.goods, ROOMFUL, [HOMEWARE]))) { const m = Math.min(n, room); if (m) s.home.goods[k] = m; room -= m; }
   s.unhurt = q.unhurt === true; s.won = num(q.won) ? Math.max(0, Math.round(q.won)) : 0; s.kills = num(q.kills) ? Math.max(0, Math.round(q.kills)) : 0; if (Array.isArray(q.been)) s.been = [...new Set(['plain', ...q.been.filter(theme)])]; return Object.assign(s, placed(q));
 }
 // What belongs to one world.
@@ -28,7 +32,7 @@ export function check(o) {
   if (!at(p) || (o.version >= 3 && !theme(o.world))) return null;
   return { game: 'isometry', version: o.version, saved: num(o.saved) ? o.saved : 0, seed: o.seed | 0, world: theme(o.world) ? o.world : 'plain', door: !!o.door, turn: num(o.turn) ? ((Math.round(o.turn) % 4) + 4) % 4 : 0, walked: num(o.walked) ? Math.max(0, o.walked) : 0, seconds: num(o.seconds) ? Math.max(0, o.seconds) : 0, player: { x: p.x, y: p.y, z: p.z, face: p.face }, life: carried(o.life), back: other(o.back), kept: other(o.kept), home: o.home && [o.home.x, o.home.z, o.home.face].every(num) && [0, 1, 2].includes(o.home.level) ? { x: o.home.x, z: o.home.z, level: o.home.level, face: o.home.face } : null };
 }
-const here = (p) => ({ x: +p.x.toFixed(3), y: +p.y.toFixed(3), z: +p.z.toFixed(3), face: +p.face.toFixed(3) });
+const here = (q, p = q.seat || q) => ({ x: +p.x.toFixed(3), y: +p.y.toFixed(3), z: +p.z.toFixed(3), face: +q.face.toFixed(3) });
 // `kept` is the older of the two kept worlds while the player is on the prison planet, which is not one of them
 // `g.out` is where the player stands in the world outside while they are at home
 export const pack = (g) => ({ game: 'isometry', version: VERSION, saved: Date.now(), seed: g.seed, world: g.theme || 'plain', door: !!g.door, turn: ((g.turn % 4) + 4) % 4, walked: Math.round(g.p.walked), seconds: Math.round(g.seconds), player: here(g.out || g.p), life: { ...g.life, time: Math.round(g.life.time) }, back: g.back || null, kept: g.kept || null, home: g.out ? { x: +g.p.x.toFixed(3), z: +g.p.z.toFixed(3), level: g.house.level, face: +g.p.face.toFixed(3) } : null });

@@ -109,17 +109,3 @@ const make = {
   scree(m) { [[0, 0, 0.1], [0.24, 0.1, 0.08], [-0.2, 0.16, 0.12], [0.06, -0.24, 0.07], [-0.24, -0.12, 0.06]].forEach(([x, z, r], i) => m.add(new THREE.TetrahedronGeometry(1, 0), i % 2 ? 0xd4d0da : 0xb5b0bc, { low: 0x9a94a2, at: [x, r * 0.4, z], size: r * 1.3, turn: [i, i * 2, i * 0.7] })); },
 };
 export const shapeOf = (name, i, bare = false) => { const m = new Mould(i * 37 + 5); m.bare = bare; (make[name] || flora[name] || street[name] || walls[name] || moonrooms[name] || towerrooms[name] || prison[name])(m); return m.done(); };
-
-// The explorer. Legs, arms and head are separate so they can move.
-export function explorer(material) {
-  const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
-  const piece = (fn, at, parent = body) => { const m = new Mould(3); fn(m); const o = new THREE.Mesh(m.done(), material); o.castShadow = true; o.position.set(...at); parent.add(o); return o; };
-  const skin = 0xe9b48c, coat = 0x2f7fd0, coat2 = 0x1f5aa6, trouser = 0x5b4a6a, boot = 0x6e4028, scarf = 0xff7a3c;
-  piece((m) => { m.add(tube(0.17, 0.25, 0.42, 8), coat, { low: coat2 }); m.add(new THREE.TorusGeometry(0.235, 0.028, 4, 10), 0x7a4a2a, { at: [0, 0.09, 0], turn: [Math.PI / 2, 0, 0] }); m.add(box(0.09, 0.07, 0.03), 0xffd35a, { at: [0, 0.09, 0.25] }); m.add(new THREE.TorusGeometry(0.15, 0.06, 5, 10), scarf, { at: [0, 0.42, 0], turn: [Math.PI / 2, 0, 0] }); }, [0, 0.42, 0]);
-  piece((m) => { m.add(box(0.32, 0.34, 0.17), 0xa9713f, { low: 0x855330, lump: 0.02 }); m.add(box(0.34, 0.1, 0.19), 0x8a5632, { at: [0, 0.15, 0] }); m.add(new THREE.CylinderGeometry(0.075, 0.075, 0.42, 7), 0xe8d9a8, { at: [0, 0.27, 0], turn: [0, 0, Math.PI / 2] }); }, [0, 0.64, -0.26]);
-  const tail = piece((m) => m.add(box(0.1, 0.3, 0.04), scarf, { at: [0, -0.13, 0], low: 0xe0562a }), [0.12, 0.84, -0.14]);
-  const head = piece((m) => { m.add(ball(2), skin, { at: [0, 0.2, 0], size: [0.21, 0.21, 0.2], speck: 0.01 }); m.add(new THREE.SphereGeometry(0.225, 10, 5, 0, TAU, 0, 1.75), 0x6a3b26, { at: [0, 0.225, -0.02] }); for (const s of [-1, 1]) m.add(ball(1), 0x2a2030, { at: [s * 0.078, 0.2, 0.185], size: [0.024, 0.036, 0.02] }); m.add(tube(0.17, 0.21, 0.15, 9), 0xd9b264, { low: 0xc4954c, at: [0, 0.31, 0] }); m.add(tube(0.34, 0.36, 0.035, 12), 0xe2be72, { low: 0xc4954c, at: [0, 0.29, 0] }); m.add(tube(0.212, 0.215, 0.05, 9), 0xc8443a, { at: [0, 0.322, 0] }); }, [0, 0.88, 0]);
-  const legs = [-1, 1].map((s) => piece((m) => { m.add(tube(0.085, 0.075, 0.3, 6), trouser, { at: [0, -0.3, 0] }); m.add(box(0.15, 0.13, 0.24), boot, { at: [0, -0.375, 0.035] }); }, [s * 0.115, 0.44, 0]));
-  const arms = [-1, 1].map((s) => piece((m) => { m.add(tube(0.07, 0.06, 0.28, 6), coat, { at: [0, -0.28, 0], low: coat2 }); m.add(ball(1), skin, { at: [0, -0.32, 0], size: 0.068 }); }, [s * 0.24, 0.8, 0]));
-  return { root, body, head, legs, arms, tail };
-}

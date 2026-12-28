@@ -7,6 +7,7 @@ import { Mould, shapeOf, cone, ball } from './models.js';
 import { beastShape } from './beasts.js';
 import { K } from './kinds.js';
 import { hash } from './noise.js';
+import { Goods } from './homeware.js';
 
 const ROW = 0.36, ROWS = 8, SILL = 3, HEAD = 6, LOW = 0.4, KEEN = Math.SQRT1_2;      // boards in a wall; windows sit between the sill and the head
 const TALL = { fireplace: 3, books: 2.4, pantry: 2.2, stove: 2.8, counter: 1.9, workbench: 2.2, shelves: 1.9, wardrobe: 2.3, coats: 1.85, lamp: 1.7, basin: 1.95, lanternpost: 1.75, bed: 1.25, crates: 0.95, line: 1.5, line2: 1.5, post: 1.45 };
@@ -29,7 +30,7 @@ export class HomeStage {
     this.heavens(); await pause(); this.island(); await pause(); for (const l of [0, 1, 2]) { this.floor(l); await pause(); } for (const w of WALLS) { this.wall(w); await pause(); } this.stairs(); this.top(); await pause();
     const parts = new Map(); for (const [l, name, x, z, turn] of THINGS) { if (!parts.has(name)) { parts.set(name, furniture(name)); await pause(); } const out = l === 1 && !(x > 0 && x < WIDE && z > 0 && z < LONG), o = this.add(parts.get(name), out ? this.yard : this.levels[l].things, x, base(l), z, (turn * Math.PI) / 2); if (TALL[name]) (out ? this.tall : this.levels[l].tall).push({ o, l, h: TALL[name], r: name === 'fireplace' || name === 'shelves' || name === 'workbench' || name === 'bed' ? 0.95 : name === 'wardrobe' || name === 'counter' || name === 'books' || name === 'pantry' ? 0.65 : 0.3 }); }
     for (const [name, x, z, s] of PLANTS) { const o = this.add(shapeOf(name, K[name]), this.yard, x, 0, z, x * 7 + z); o.scale.setScalar(s); if (TREES[name]) this.tall.push({ o, l: 1, h: TREES[name] * s, r: 1 }); } await pause();
-    this.flag = this.add(furniture('flag'), this.yard, 7.1, 1, 10.62); this.parcel = this.add(beastShape('parcel'), this.yard, PARCEL[0], 0, PARCEL[1], 0.4); this.parcel.scale.setScalar(1.7);
+    this.goods = new Goods(this); this.flag = this.add(furniture('flag'), this.yard, 7.1, 1, 10.62); this.parcel = this.add(beastShape('parcel'), this.yard, PARCEL[0], 0, PARCEL[1], 0.4); this.parcel.scale.setScalar(1.7);
     // the fire in the hearth, and soft pools of light by the lamps
     const fire = new THREE.Group(); fire.position.set(0.44, 0.14, HEARTH.z); for (let i = 0; i < 6; i++) { const f = new THREE.Mesh(this.st.flames[i % 2], this.st.lit); f.position.set(0.05 + (i % 2) * 0.08, 0.08, (i - 2.5) * 0.1); fire.add(f); this.flames.push(f); } this.levels[1].things.add(fire);
     for (const [l, x, z, s] of GLOWS) { const g = new THREE.Mesh(this.st.disc, this.st.glow), out = l === 1 && (z > LONG || z < 0); g.position.set(x, base(l) + 0.1, z); g.scale.setScalar(s); (out ? this.yard : this.levels[l].things).add(g); if (z === HEARTH.z) this.pool = g; }
@@ -93,7 +94,7 @@ export class HomeStage {
     });
   }
 
-  come() { this.v.home = this; this.scene.add(this.v.me.root, this.v.puff); this.v.r.setClearColor(0x1a1446); this.st.sweep.visible = false; }
+  come() { this.goods.match(this.st.g.s.home.set); this.v.home = this; this.scene.add(this.v.me.root, this.v.puff); this.v.r.setClearColor(0x1a1446); this.st.sweep.visible = false; }
   go() { if (this.v.home !== this) return; this.v.home = null; this.v.scene.add(this.v.me.root, this.v.puff); }
   // would the house hide someone standing here, outside?
   behind(p, cx, cz) { for (let t = 0; t < 11; t += 0.25) { const x = p.x + cx * t, z = p.z + cz * t; if (x > -0.8 && x < WIDE + 0.5 && z > -0.5 && z < LONG + 0.5 && t * KEEN < HIGH * 2 + 2.6 - Math.abs(z - MID[1]) * 0.6) return true; } return false; }
@@ -103,7 +104,7 @@ export class HomeStage {
     this.levels.forEach((S, l) => { for (const w of S.walls) { if (!w.full) { w.low.visible = l === L && open; continue; } const shut = whole || l < L; w.full.visible = shut ? l > 0 : l === L && indoors && w.out[0] * cx + w.out[1] * cz < 0.05; w.low.visible = !w.full.visible && l === L; } });
     for (const q of this.hinges) { const k = q.d.k, e = k * k * (3 - 2 * k); q.g.rotation.y = q.out * e * 3.0; q.whole.visible = q.wall.full.visible; q.short.visible = q.wall.low.visible; }
     const hides = (q) => { const dx = q.o.position.x - p.x, dz = q.o.position.z - p.z, deep = dx * cx + dz * cz, side = Math.abs(dx * cz - dz * cx); return deep > -0.35 && side < q.r + 0.42 && base(q.l) + q.h - p.y > (deep - q.r) * KEEN; };
-    for (const q of [...this.tall, ...this.levels[L].tall]) q.o.material = hides(q) ? this.cut[q.l] : this.mat; const steps = (s, y) => { const on = p.z > 4 && p.z < 8 && p.x > s.x0 - 0.1 && p.x < s.x1 + 0.1; for (let t = 0.1; !on && t < 5; t += 0.1) { const x = p.x + cx * t, z = p.z + cz * t; if (x > s.x0 - 0.35 && x < s.x1 + 0.35 && z > 3.8 && z < 8.2 && y + ((8.2 - z) / 4) * HIGH > p.y + 0.3 + t * KEEN) return true; } return false; };
+    for (const q of [...this.tall, ...this.levels[L].tall]) q.o.material = hides(q) ? this.cut[q.l] : this.mat; this.goods.draw(dt, L, hides); const steps = (s, y) => { const on = p.z > 4 && p.z < 8 && p.x > s.x0 - 0.1 && p.x < s.x1 + 0.1; for (let t = 0.1; !on && t < 5; t += 0.1) { const x = p.x + cx * t, z = p.z + cz * t; if (x > s.x0 - 0.35 && x < s.x1 + 0.35 && z > 3.8 && z < 8.2 && y + ((8.2 - z) / 4) * HIGH > p.y + 0.3 + t * KEEN) return true; } return false; };
     this.up.material = L === 1 && steps(UP, 0) ? this.cut[1] : this.mat; this.down.material = L === 0 && steps(DOWN, -HIGH) ? this.cut[0] : this.mat;
     this.flames.forEach((f, i) => { const k = 0.8 + Math.sin(t * (6.5 + i * 1.7) + i * 2) * 0.22; f.scale.set(1.15 - k * 0.15, k, 1.15 - k * 0.15); f.rotation.y = t * (1 + i * 0.4); }); this.warmth.intensity = L === 1 && open ? 7 + Math.sin(t * 9) * 0.7 + Math.sin(t * 5.3) * 0.7 : 0; this.pool.scale.setScalar(4.8 + Math.sin(t * 9) * 0.18);
     this.su.t.value = t; this.su.size.value = (this.v.h / this.v.tall) * 0.24 * this.v.pr; const h = this.st.g.s.home; this.parcel.visible = Object.keys(h.parcel).length > 0; this.flag.rotation.x = Object.keys(h.orders).length ? 0 : 1.5;

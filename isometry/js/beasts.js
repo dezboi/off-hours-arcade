@@ -6,6 +6,8 @@ import { streetlife } from './streetlife.js';
 import { roomlife } from './roomlife.js';
 import { endlife } from './endshapes.js';
 import { gearlife } from './gearshapes.js';
+import { wearlife } from './explorer.js';
+import { homelife } from './homeware.js';
 
 export const eyes = (m, x, y, z, r = 0.05, c = 0x231a2c) => { for (const s of [-1, 1]) { m.add(ball(1), c, { at: [s * x, y, z], size: [r, r * 1.3, r * 0.7] }); m.add(ball(0), 0xffffff, { at: [s * x + r * 0.25, y + r * 0.5, z + r * 0.55], size: r * 0.3 }); } };
 export const tor = (r, t, n = 12) => new THREE.TorusGeometry(r, t, 5, n);
@@ -125,6 +127,13 @@ const make = {
   glint(m) { rock(m, 0.16, 0.1, 0.07); rock(m, -0.15, 0.14, 0.055); m.add(ball(1), 0xa87448, { low: 0x8a5a36, at: [0, 0.02, 0], size: [0.34, 0.09, 0.3], lump: 0.12 }); },
 };
 export const fruits = (m, top, low) => { [[-0.08, 0.1, 0.03], [0.08, 0.1, 0.02], [0, 0.09, -0.07], [0, 0.11, 0.1], [0, 0.21, 0.01]].forEach(([x, y, z]) => m.add(ball(1), top, { low, at: [x, y, z], size: 0.078 })); m.add(ball(0), 0x5fb84a, { at: [0.09, 0.27, 0], size: [0.09, 0.02, 0.045], turn: [0, 0, 0.5] }); m.add(ball(0), 0x4fa040, { at: [-0.06, 0.29, 0], size: [0.07, 0.02, 0.04], turn: [0, 0, -0.5] }); };
-const made = new Map(); export const beastShape = (name) => { if (!made.has(name)) { const m = new Mould(name.length * 13 + 3); (make[name] || wilds[name] || streetlife[name] || roomlife[name] || endlife[name] || gearlife[name])(m); made.set(name, m.done()); } return made.get(name); };
+const snacks = {
+  candybar(m) { m.add(box(0.44, 0.1, 0.2), 0xe8485a, { low: 0xb82e44, at: [0, 0.05, 0] }); for (const s of [-1, 1]) m.add(box(0.05, 0.03, 0.22), 0xffd23f, { at: [s * 0.23, 0.05, 0] }); m.add(box(0.26, 0.012, 0.1), 0xffffff, { at: [0, 0.105, 0] }); m.add(box(0.2, 0.014, 0.04), 0x6a3a26, { at: [0, 0.108, 0] }); m.add(box(0.12, 0.075, 0.16), 0x6a3a26, { low: 0x4a2818, at: [0.29, 0.05, 0] }); },
+  chips(m) { m.add(box(0.34, 0.44, 0.13), 0xffc83a, { low: 0xf08a2a, at: [0, 0.23, 0], lump: 0.03 }); for (const y of [0.02, 0.45]) m.add(box(0.36, 0.05, 0.04), 0xffe89a, { at: [0, y, 0] }); m.add(ball(1), 0xffffff, { at: [0, 0.25, 0.065], size: [0.13, 0.1, 0.02] }); m.add(ball(1), 0xf4c04a, { low: 0xd8942a, at: [0, 0.25, 0.08], size: [0.085, 0.06, 0.02] }); },
+  soda(m) { m.add(tube(0.13, 0.13, 0.34, 12), 0x3a9af0, { low: 0x2a6ac8, at: [0, 0.03, 0] }); m.add(tube(0.13, 0.11, 0.03, 12), 0xd8e0ec, { at: [0, 0, 0] }); m.add(tube(0.105, 0.13, 0.035, 12), 0xd8e0ec, { at: [0, 0.37, 0] }); m.add(tube(0.134, 0.134, 0.09, 12), 0xffffff, { at: [0, 0.15, 0] }); m.add(ball(0), 0xff8a3a, { at: [0, 0.2, 0.13], size: 0.045 }); m.add(box(0.05, 0.012, 0.08), 0x9aa8c0, { at: [0, 0.41, 0.02] }); },
+  peanuts(m) { m.add(box(0.28, 0.32, 0.11), 0x4ab07a, { low: 0x2a8a5c, at: [0, 0.17, 0], lump: 0.03 }); m.add(box(0.3, 0.04, 0.04), 0xc8f0d4, { at: [0, 0.33, 0] }); for (const [x, y, t] of [[-0.03, 0.2, 0.5], [0.05, 0.12, -0.6]]) for (const s of [-1, 1]) m.add(ball(1), 0xf0c888, { low: 0xc89a58, at: [x + Math.cos(t) * s * 0.04, y + Math.sin(t) * s * 0.04, 0.07], size: [0.05, 0.045, 0.03] }); for (const x of [0.2, 0.3]) m.add(ball(1), 0xd8a060, { at: [x, 0.035, 0.1], size: [0.055, 0.035, 0.035] }); },
+  cupcake(m) { m.add(tube(0.17, 0.12, 0.17, 10), 0x5ac0e0, { low: 0x3a98c0 }); m.add(ball(1), 0xff9ac8, { low: 0xf070a8, at: [0, 0.2, 0], size: [0.2, 0.09, 0.2] }); m.add(ball(1), 0xffb4d8, { at: [0, 0.28, 0], size: [0.14, 0.08, 0.14] }); m.add(ball(1), 0xffd0e8, { at: [0, 0.35, 0], size: [0.08, 0.06, 0.08] }); m.add(ball(1), 0xe8303f, { at: [0, 0.42, 0], size: 0.045 }); for (let i = 0; i < 7; i++) m.add(box(0.035, 0.014, 0.014), [0xffe04a, 0x5af0a0, 0xffffff][i % 3], { at: [Math.sin(i * 2.2) * 0.15, 0.27, Math.cos(i * 2.2) * 0.15], turn: [0, i, 0.4] }); },
+};
+const made = new Map(); export const beastShape = (name) => { if (!made.has(name)) { const m = new Mould(name.length * 13 + 3); (make[name] || wilds[name] || streetlife[name] || roomlife[name] || endlife[name] || gearlife[name] || snacks[name] || wearlife[name] || homelife[name])(m); made.set(name, m.done()); } return made.get(name); };
 export const flame = (c1, c2, r, h) => { const m = new Mould(9); m.add(new THREE.ConeGeometry(r, h, 6).translate(0, h / 2, 0), c1, { low: c2, lump: 0.05 }); return m.done(); };
 export const wing = (c, w, l) => { const m = new Mould(2), g = new THREE.CircleGeometry(1, 7); m.add(g, c, { at: [w * 0.95, 0, 0], size: [w, l, 1], turn: [-Math.PI / 2, 0, 0] }); return m.done(); };

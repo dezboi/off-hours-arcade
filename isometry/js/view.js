@@ -1,7 +1,8 @@
 // Draws the world with three.js: ground, water, plants, the explorer, light, and a view that turns in quarter turns.
 import * as THREE from '../lib/three.module.min.js';
 import { KINDS, K } from './kinds.js';
-import { shapeOf, explorer } from './models.js';
+import { shapeOf } from './models.js';
+import { explorer } from './explorer.js';
 import { themeOf } from './themes.js';
 
 const TILT = Math.atan(1 / Math.SQRT2), FAR = 60, clamp = THREE.MathUtils.clamp;

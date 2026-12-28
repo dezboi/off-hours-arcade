@@ -4,7 +4,8 @@ import { beastShape, flame, wing } from './beasts.js';
 import { FIRE, CHEST, PORTAL, BOUNCE, JUMP, LIFT, STAIR, BOOK } from './spots.js';
 import { EndStage, ENDSHAPES } from './endstage.js';
 import { GearStage } from './gear.js';
-import { POWER, TREASURE, NAMES } from './items.js';
+import { explorer } from './explorer.js';
+import { POWER, TREASURE, NAMES, CLOTHES, HOMEWARE } from './items.js';
 import { MONSTER, CREATURE, like } from './game.js';
 import { WORLDS } from './themes.js';
 import { isIndoor } from './rooms.js';
@@ -97,7 +98,8 @@ export class Stage {
   }
   arms(dt, p, a) {
     const m = this.v.me, g = this.g, weapon = beastShape(a?.id || g.s.weapon), digger = beastShape(g.s.digger), digging = a?.kind === 'dig'; this.hand.geometry = digging ? digger : weapon; this.slung.geometry = digger; this.slung.visible = !digging;
-    m.root.rotation.x = 0; m.body.rotation.y = 0; this.sweep.visible = false; m.root.visible = !(g.safeT > 0 && !g.down && Math.sin(this.t * 40) > 0.35); const w = g.warp; m.root.scale.setScalar(w ? Math.max(0.02, w.done ? Math.min(1, (w.t - 0.28) / 0.2) : 1 - w.t / 0.28) : 1); if (w) m.root.rotation.y += w.t * 22;
+    m.root.rotation.x = 0; m.body.rotation.y = 0; m.body.position.z = 0; m.pack.visible = true; this.sweep.visible = false; m.root.visible = !(g.safeT > 0 && !g.down && Math.sin(this.t * 40) > 0.35); const w = g.warp; m.root.scale.setScalar(w ? Math.max(0.02, w.done ? Math.min(1, (w.t - 0.28) / 0.2) : 1 - w.t / 0.28) : 1); if (w) m.root.rotation.y += w.t * 22;
+    if (a?.kind === 'rest') { this.repose(m, a); return; }
     if (g.down) { const k = Math.min(1, g.down * 2.6); m.body.rotation.x = -1.5 * k * k; m.body.position.y = 0.12 * k; return; }
     const home = !!g.house; this.hand.visible = !home || a?.kind === 'remote'; this.slung.visible &&= !home; this.hand.rotation.set(1.05, 0, -0.3); this.hand.scale.setScalar(1);
     if (p.leap?.line) { this.gear.pose(m, p.leap); return; }
@@ -111,6 +113,11 @@ export class Stage {
     }
     if (!(a && a.w?.arc < 1)) this.hand.position.y = -0.32;
   }
+  // lying back on a lounger, flat on a bed, or sitting. `lean`: how far back the body goes, `up` and `back`: where the hips are
+  repose(m, a) {
+    const { lean, up, back, bend, tip } = { lounge: { lean: 0.92, up: 0.46, back: 0.2, bend: 1.5, tip: 0.3 }, lie: { lean: 1.5, up: 0.68, back: -0.12, bend: 1.52, tip: 0.1 }, sit: { lean: 0.16, up: 0.54, back: 0.02, bend: 1.42, tip: 0.05 } }[a.pose], breath = Math.sin(this.t * 1.8) * 0.012;
+    this.hand.visible = this.slung.visible = m.pack.visible = false; m.body.rotation.x = -lean + breath; m.body.position.set(0, up - Math.cos(lean) * 0.44, -back + Math.sin(lean) * 0.44); m.head.rotation.x = tip + breath; m.tail.rotation.x = 0; for (const [i, s] of [[0, -1], [1, 1]]) { m.legs[i].rotation.x = lean - bend; m.arms[i].rotation.set(a.pose === 'sit' ? -0.55 : -0.1, 0, s * (a.pose === 'sit' ? 0.1 : 0.3)); }
+  }
   // While the loading words are up: make every shape and picture, so nothing has to be made in the middle of play.
   async warm(home) {
     if (this.warmed) return; this.warmed = true; let t = performance.now(); const pause = async () => { if (performance.now() - t > 40) { await new Promise((r) => setTimeout(r, 0)); t = performance.now(); } };
@@ -122,11 +129,17 @@ export class Stage {
   icon(name) {
     this.icons ??= new Map(); if (this.icons.has(name)) return this.icons.get(name); const N = 128, r = this.v.r;
     if (!this.lab) { const s = new THREE.Scene(), l = new THREE.DirectionalLight(0xffffff, 2.4); l.position.set(-2, 4, 5); s.add(new THREE.HemisphereLight(0xffffff, 0xb8a890, 2), l); this.lab = { s, c: new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 10), rt: new THREE.WebGLRenderTarget(N, N, { samples: 4 }), m: new THREE.MeshLambertMaterial({ vertexColors: true }), px: new Uint8Array(N * N * 4) }; }
-    const L = this.lab, g = beastShape(name), o = new THREE.Mesh(g, L.m); g.computeBoundingBox(); const b = g.boundingBox, tall = b.max.y - b.min.y > 0.65; o.position.copy(b.min).add(b.max).multiplyScalar(-0.5); const h = new THREE.Group(); h.add(o); h.rotation.set(tall ? 0 : 0.35, tall ? 0 : -0.45, tall ? -0.75 : 0); L.s.add(h);
-    const box = new THREE.Box3().setFromObject(h), k = Math.max(box.max.x, box.max.y, -box.min.x, -box.min.y) * 1.08; L.c.left = L.c.bottom = -k; L.c.right = L.c.top = k; L.c.position.z = 5; L.c.updateProjectionMatrix(); const col = r.getClearColor(new THREE.Color()).clone(), al = r.getClearAlpha(), sh = r.shadowMap.autoUpdate; r.shadowMap.autoUpdate = false;
-    r.setClearColor(0, 0); r.setRenderTarget(L.rt); r.clear(); r.render(L.s, L.c); r.readRenderTargetPixels(L.rt, 0, 0, N, N, L.px); r.setRenderTarget(null); r.setClearColor(col, al); r.shadowMap.autoUpdate = sh; L.s.remove(h);
-    const c = document.createElement('canvas'); c.width = c.height = N; const x = c.getContext('2d'), im = x.createImageData(N, N); for (let i = 0; i < N; i++) for (let j = 0; j < N * 4; j += 4) { const f = (N - 1 - i) * N * 4 + j, t = i * N * 4 + j, a = L.px[f + 3] / 255; for (let q = 0; q < 3; q++) { const v = a ? Math.min(1, L.px[f + q] / 255 / a) : 0; im.data[t + q] = 255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055); } im.data[t + 3] = L.px[f + 3]; } x.putImageData(im, 0, 0);
-    const url = c.toDataURL(); this.icons.set(name, url); return url;
+    const L = this.lab, g = beastShape(name), o = new THREE.Mesh(g, L.m); g.computeBoundingBox(); const b = g.boundingBox, stands = !!HOMEWARE[name] || !!CLOTHES[name], tall = !stands && b.max.y - b.min.y > 0.65; o.position.copy(b.min).add(b.max).multiplyScalar(-0.5); const h = new THREE.Group(); h.add(o); h.rotation.set(tall ? 0 : stands ? 0.2 : 0.35, tall ? 0 : -0.45, tall ? -0.75 : 0);
+    const box = new THREE.Box3().setFromObject(h), k = Math.max(box.max.x, box.max.y, -box.min.x, -box.min.y) * 1.08, url = this.snap(h, k, N, L.rt); this.icons.set(name, url); return url;
+  }
+  // a picture of the explorer in these clothes, for the stores and the wardrobe
+  portrait(look) {
+    this.icon('coin'); const L = this.lab, me = (L.me ??= explorer(L.m)), h = (L.pose ??= new THREE.Group()); if (!me.root.parent) { h.add(me.root); me.root.position.y = -0.74; h.rotation.set(0.12, -0.42, 0); me.arms.forEach((o, i) => (o.rotation.z = i ? 0.22 : -0.22)); L.big = new THREE.WebGLRenderTarget(256, 256, { samples: 4 }); } me.dress(look); return this.snap(h, 0.86, 256, L.big);
+  }
+  snap(h, k, N, rt) {
+    const L = this.lab, r = this.v.r, px = N === 128 ? L.px : (L.px2 ??= new Uint8Array(N * N * 4)); L.s.add(h); L.c.left = L.c.bottom = -k; L.c.right = L.c.top = k; L.c.position.z = 5; L.c.updateProjectionMatrix(); const col = r.getClearColor(new THREE.Color()).clone(), al = r.getClearAlpha(), sh = r.shadowMap.autoUpdate; r.shadowMap.autoUpdate = false;
+    r.setClearColor(0, 0); r.setRenderTarget(rt); r.clear(); r.render(L.s, L.c); r.readRenderTargetPixels(rt, 0, 0, N, N, px); r.setRenderTarget(null); r.setClearColor(col, al); r.shadowMap.autoUpdate = sh; L.s.remove(h);
+    const c = document.createElement('canvas'); c.width = c.height = N; const x = c.getContext('2d'), im = x.createImageData(N, N); for (let i = 0; i < N; i++) for (let j = 0; j < N * 4; j += 4) { const f = (N - 1 - i) * N * 4 + j, t = i * N * 4 + j, a = px[f + 3] / 255; for (let q = 0; q < 3; q++) { const v = a ? Math.min(1, px[f + q] / 255 / a) : 0; im.data[t + q] = 255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055); } im.data[t + 3] = px[f + 3]; } x.putImageData(im, 0, 0); return c.toDataURL();
   }
   // where something in the world is on screen, in css pixels
   spotOn(x, y, z) { const v = this.sees.set(x, y, z).project(this.v.cam); return [((v.x + 1) / 2) * this.v.w, ((1 - v.y) / 2) * this.v.h]; }
