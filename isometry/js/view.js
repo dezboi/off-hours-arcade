@@ -94,7 +94,7 @@ export class View {
     return lots;
   }
   // one plant becomes another: the i-th number in its chunk's list
-  swap(id, i, kind) { const o = this.chunks.get(id); if (!o) return; const was = this.kinds[o.inst[i]]; o.inst[i] = kind; o.lots = this.sort(o.inst); this.redo = [was, this.kinds[kind]]; }
+  swap(id, i, kind) { const o = this.chunks.get(id); if (!o) return; const was = this.kinds[o.inst[i]]; o.inst[i] = kind; o.lots = this.sort(o.inst); this.redo = [...(this.redo || []), was, this.kinds[kind]]; }
   // Only plants in chunks near the screen are handed to the graphics chip, and only when that set changes.
   arrange(turning) {
     const now = new Set(), changed = [];

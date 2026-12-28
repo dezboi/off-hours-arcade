@@ -16,7 +16,7 @@ function carried(q) {
 }
 // What belongs to one world.
 function placed(q) {
-  const s = blankPlace(); s.dug = tiles(q.dug); s.opened = tiles(q.opened); s.fires = tiles(q.fires); s.link = tiles([q.link])[0] || null; if (q.picked && typeof q.picked === 'object') for (const k of tiles(Object.keys(q.picked))) if (num(q.picked[k])) s.picked[k] = q.picked[k]; if (spot(q.safe)) { s.safe = { x: q.safe.x, y: q.safe.y, z: q.safe.z }; if (s.fires.includes(q.safeId)) s.safeId = q.safeId; }
+  const s = blankPlace(); s.dug = tiles(q.dug); s.opened = tiles(q.opened); s.fires = tiles(q.fires); s.link = tiles([q.link])[0] || null; if (q.picked && typeof q.picked === 'object') for (const k of tiles(Object.keys(q.picked))) if (num(q.picked[k])) s.picked[k] = q.picked[k]; if (q.felled && typeof q.felled === 'object') for (const k of tiles(Object.keys(q.felled))) if (num(q.felled[k])) s.felled[k] = q.felled[k]; if (spot(q.safe)) { s.safe = { x: q.safe.x, y: q.safe.y, z: q.safe.z }; if (s.fires.includes(q.safeId)) s.safeId = q.safeId; }
   s.bags = (Array.isArray(q.bags) ? q.bags : []).filter(spot).map((b) => ({ x: b.x, y: b.y, z: b.z, items: counts(b.items, RES) })).filter((b) => Object.keys(b.items).length); return s;
 }
 const theme = (t) => typeof t === 'string' && Object.hasOwn(THEMES, t), at = (p) => p && [p.x, p.y, p.z, p.face].every(num) && Math.abs(p.x) <= 1e6 && Math.abs(p.z) <= 1e6;
