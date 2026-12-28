@@ -24,7 +24,7 @@ const FAR = 0.65, NEAR = 2; try { const z = +localStorage.getItem('isometry.zoom
 world.fail = (e) => { console.error(e.message || e); show('loading', false); show('nogl', true); };
 
 const turn = (d) => { if (g.state !== 'play') return; g.turn += d; };
-const controls = new Controls({ zone: $('zone'), base: $('stick'), knob: $('knob'), left: $('tl'), right: $('tr'), hit: $('hit'), dig: $('dig'), jump: $('jump'), use: $('use') }, turn, () => { if (g.state === 'play') menu(); else if (g.state === 'pack') shut(); else if (g.state === 'ask') $('no').click(); else if (g.state === 'floors') $('nofloor').click(); else if (g.state === 'won') $('onward').click(); else if (g.state === 'menu' && $('ask').classList.contains('hidden')) resume(); }, (k) => { if (k === 'tab' || k === 'i' || k === 'b') { if (g.state === 'play') openPack(); else if (g.state === 'pack') shut(); } else if (k === 'r' && g.state === 'play') game.drink(); else if (k === 'h' && g.state === 'play') game.remote(); }, (k) => { g.zoom = Math.max(FAR, Math.min(NEAR, g.zoom * k)); });
+const controls = new Controls({ zone: $('zone'), base: $('stick'), knob: $('knob'), left: $('tl'), right: $('tr'), hit: $('hit'), dig: $('dig'), jump: $('jump'), use: $('use') }, turn, () => { if (g.state === 'play') menu(); else if (g.state === 'pack') shut(); else if (g.state === 'ask') $('no').click(); else if (g.state === 'floors') $('nofloor').click(); else if (g.state === 'won') $('onward').click(); else if (g.state === 'guide') $('noguide').click(); else if (g.state === 'menu' && $('ask').classList.contains('hidden')) resume(); }, (k) => { if (k === 'tab' || k === 'i' || k === 'b') { if (g.state === 'play') openPack(); else if (g.state === 'pack') shut(); } else if (k === 'r' && g.state === 'play') game.drink(); else if (k === 'h' && g.state === 'play') game.remote(); }, (k) => { g.zoom = Math.max(FAR, Math.min(NEAR, g.zoom * k)); });
 
 let toastT = 0; const toast = (t) => { $('toast').textContent = t; $('toast').classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => $('toast').classList.remove('on'), 2600); };
 // a yes or no question on the page itself
@@ -145,6 +145,9 @@ function title() { g.state = 'title'; g.live = false; controls.on = false; for (
 $('cont').onclick = () => { const s = save.load(); if (s) enter(s); else title(); };
 $('fresh').onclick = async () => { if (!save.load() || (await ask('Start a new world?', 'Your saved game in this browser will be replaced. Export it first if you want to keep it.', 'Start new'))) enter(null); };
 $('pbtn').onclick = () => openPack(); $('remote').onclick = () => { if (g.state === 'play') game.remote(); }; $('unpack').onclick = shut; $('tonic').onclick = () => { if (g.state === 'play' && !game.drink()) toast('Your hearts are already full'); };
+// the guide opens over the paused game, so nothing is lost by reading it; it stays at the same place until the game is closed
+$('toguide').onclick = (e) => { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); const f = $('guidepage'); if (!f.src) { f.onload = () => f.contentWindow.addEventListener('keydown', (k) => { if (k.key === 'Escape') $('noguide').click(); }); f.src = 'guide.html'; } g.state = 'guide'; show('guide', true); $('noguide').focus({ preventScroll: true }); };
+$('noguide').onclick = () => { show('guide', false); g.state = 'menu'; $('toguide').focus({ preventScroll: true }); };
 $('mbtn').onclick = menu; $('resume').onclick = resume; $('quit').onclick = () => { keep(); title(); };
 $('save').onclick = () => toast(keep() ? 'Saved in this browser' : 'This browser would not save. Use Export save instead.');
 $('export').onclick = () => { keep(); toast('Save file: ' + save.exportFile(save.pack(g))); };
