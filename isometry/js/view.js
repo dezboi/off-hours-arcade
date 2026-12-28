@@ -13,8 +13,8 @@ export class View {
     this.sky = new THREE.HemisphereLight(0xdff3ff, 0x9a8f62, 1.55); this.scene.add(this.sky); this.sun = new THREE.DirectionalLight(0xfff0d0, 2.35); this.sun.castShadow = true; this.sun.shadow.bias = -0.0006; this.sun.shadow.normalBias = 0.035; this.sun.shadow.radius = 2.5; this.scene.add(this.sun, this.sun.target);
     this.u = { time: { value: 0 }, shallow: { value: new THREE.Vector3(0.16, 0.72, 0.78) }, deep: { value: new THREE.Vector3(0.03, 0.28, 0.55) }, foam: { value: new THREE.Vector3(0.93, 1, 1) } };
     this.quality = 0; this.dpr = Math.min(devicePixelRatio || 1, 2); this.chunks = new Map(); this.busy = [];
-    this.ground = this.paint(new THREE.MeshLambertMaterial({ vertexColors: true }), 'ground'); this.leaf = this.paint(new THREE.MeshLambertMaterial({ vertexColors: true }), 'plant'); this.water = this.wet();
-    this.kinds = KINDS.map((k, i) => { const cap = 128, m = new THREE.InstancedMesh(k.of ? shapeOf(k.of, K[k.of], true) : shapeOf(k.name, i), this.leaf, cap); m.count = 0; m.frustumCulled = false; m.castShadow = !!k.cast; m.receiveShadow = true; m.setColorAt(0, new THREE.Color(1, 1, 1)); this.scene.add(m); return { mesh: m, cap }; });
+    this.ground = this.paint(new THREE.MeshLambertMaterial({ vertexColors: true }), 'ground'); this.u.me = { value: new THREE.Vector3() }; this.u.front = { value: new THREE.Vector2(0, 1) }; this.leaf = this.paint(new THREE.MeshLambertMaterial({ vertexColors: true }), 'plant'); this.wall = this.paint(new THREE.MeshLambertMaterial({ vertexColors: true }), 'wall'); this.wallShade = this.paint(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), 'wall'); this.water = this.wet();
+    this.kinds = KINDS.map((k, i) => { const cap = 128, m = new THREE.InstancedMesh(k.of ? shapeOf(k.of, K[k.of], true) : shapeOf(k.name, i), k.wall ? this.wall : this.leaf, cap); if (k.wall) m.customDepthMaterial = this.wallShade; m.count = 0; m.frustumCulled = false; m.castShadow = !!k.cast; m.receiveShadow = true; m.setColorAt(0, new THREE.Color(1, 1, 1)); this.scene.add(m); return { mesh: m, cap }; });
     // a speck of water out of sight, so the water is made ready before the first stream comes along
     const w = new THREE.BufferGeometry(); for (const n of ['position', 'normal', 'wet']) w.setAttribute(n, new THREE.BufferAttribute(new Float32Array(9), 3)); const drip = new THREE.Mesh(w, this.water); drip.frustumCulled = false; drip.receiveShadow = true; this.scene.add(drip); this.shown = new Set();
     this.me = explorer(this.paint(new THREE.MeshLambertMaterial({ vertexColors: true }), 'me')); this.scene.add(this.me.root); this.puffs(); this.flakes();
@@ -22,6 +22,14 @@ export class View {
   }
   // Plants sway in the breeze. Nothing is ever see-through: the player turns the view instead.
   paint(mat, what) {
+    // Walls and doors: those between the explorer and the viewer sink into the floor, all but a low stub, and doors slide open for whoever comes near.
+    // `sway` holds the piece's code here: 0 leaves a stub, anything else goes right down, and 10 or -10 also slides.
+    if (what === 'wall') {
+      mat.onBeforeCompile = (s) => { s.uniforms.uMe = this.u.me; s.uniforms.uFront = this.u.front;
+        s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform vec3 uMe; uniform vec2 uFront; attribute float sway;').replace('#include <begin_vertex>', `#include <begin_vertex>
+          { vec2 at = instanceMatrix[3].xz - uMe.xz; transformed.y -= smoothstep(-.9, .1, dot(at, uFront)) * (abs(sway) > .5 ? 2.6 : 1.7); if (abs(sway) > 5.) transformed.x += sign(sway) * .84 * smoothstep(2.4, 1.5, length(at)); }`); };
+      mat.customProgramCacheKey = () => what; return mat;
+    }
     if (what !== 'plant') return mat;
     mat.onBeforeCompile = (s) => {
       s.uniforms.uTime = this.u.time;
@@ -99,7 +107,7 @@ export class View {
       m.visible = n > 0; for (const [b, w] of [[m.instanceMatrix, 16], [m.instanceColor, 3]]) { b.clearUpdateRanges(); b.addUpdateRange(0, n * w); b.needsUpdate = true; }
     }
   }
-  grow(K, n) { const o = K.mesh; while (K.cap < n) K.cap *= 2; const m = new THREE.InstancedMesh(o.geometry, this.leaf, K.cap); m.setColorAt(0, new THREE.Color(1, 1, 1)); m.frustumCulled = false; m.castShadow = o.castShadow; m.receiveShadow = true; this.scene.remove(o); o.dispose(); this.scene.add(m); K.mesh = m; }
+  grow(K, n) { const o = K.mesh; while (K.cap < n) K.cap *= 2; const m = new THREE.InstancedMesh(o.geometry, o.material, K.cap); if (o.customDepthMaterial) m.customDepthMaterial = o.customDepthMaterial; m.setColorAt(0, new THREE.Color(1, 1, 1)); m.frustumCulled = false; m.castShadow = o.castShadow; m.receiveShadow = true; this.scene.remove(o); o.dispose(); this.scene.add(m); K.mesh = m; }
   drop(id) { const c = this.chunks.get(id); if (!c) return; this.scene.remove(c.land); c.land.geometry.dispose(); if (c.wet) { this.scene.remove(c.wet); c.wet.geometry.dispose(); } this.chunks.delete(id); }
   clear() { for (const id of [...this.chunks.keys()]) this.drop(id); }
 
@@ -119,7 +127,7 @@ export class View {
     this.u.time.value = (this.u.time.value + dt) % 3600; this.yaw = yaw; const L = this.look, k = 1 - Math.exp(-dt * 9), ky = 1 - Math.exp(-dt * 5); if (p.jump) { L.set(p.x, p.y + 0.6, p.z); p.jump = false; } const sh = (this.shake = Math.max(0, (this.shake || 0) - dt * 1.4)); L.x += (p.x - L.x) * k; L.z += (p.z - L.z) * k; L.y += (p.y + 0.6 - L.y) * ky;
     const c = this.cam, f = Math.cos(TILT) * FAR; c.position.set(L.x + Math.sin(yaw) * f, L.y + Math.sin(TILT) * FAR, L.z + Math.cos(yaw) * f); c.lookAt(L); if (sh) { c.position.x += (Math.random() - 0.5) * sh; c.position.y += (Math.random() - 0.5) * sh; } c.updateMatrixWorld();
     if (this.home) { this.walkAnim(p, dt); this.home.draw(dt, yaw, p); this.fly(dt); this.r.render(this.home.scene, c); return; } // indoors: another scene altogether
-    this.arrange(turning);
+    this.arrange(turning); this.u.me.value.set(p.x, p.y, p.z); this.u.front.value.set(Math.sin(yaw), Math.cos(yaw));
     // the sun stays put in the world, stepping by whole shadow dots so edges don't shimmer
     const step = ((this.reach + 2) * 2) / this.sun.shadow.mapSize.x, q = (v) => Math.round(v / step) * step, sx = q(L.x), sy = q(L.y), sz = q(L.z); this.sun.target.position.set(sx, sy, sz); this.sun.position.set(sx - 26, sy + 46, sz + 17);
     const cold = this.air ? this.air.much : this.theme === 'mountain' ? clamp((p.y - 5) / 3, 0, 1) : 0; this.cold = (this.cold || 0) + (cold - (this.cold || 0)) * Math.min(1, dt * 0.8); this.snow.visible = this.cold > 0.01; if (this.snow.visible) { const f = this.fu; f.at.value.copy(L); f.wide.value = this.reach * 2; f.size.value = (this.h / this.tall) * (this.air ? this.air.size : 0.17) * this.pr; f.show.value = this.cold * 0.9; }

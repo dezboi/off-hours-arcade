@@ -1,5 +1,5 @@
 // What makes each kind of world its own: its names, what lives there, and what can be found. Colours and plants are in looks.js.
-// air: what drifts about: colour, how fast it rises, how thick, how big. water: shallow, deep, foam. dust: what feet kick up.
+// yards: how strong gravity is outside, on the dust between the rooms, and outside: what can live there. air: what drifts about: colour, how fast it rises, how thick, how big. water: shallow, deep, foam. dust: what feet kick up.
 export const THEMES = {
   plain: {
     title: 'The plain', load: 'Growing the plain…', mine: 'your plain', to: 'the plain', sky: 0x9fd6e8, light: [0xdff3ff, 0x9a8f62, 1.55, 0xfff0d0, 2.35],
@@ -42,6 +42,18 @@ export const THEMES = {
     monsters: { soapling: 4, gnome: 3.5, mower: 2.5, paperbat: 3, hosesnake: 2 }, creatures: { corgi: 3, housecat: 3, robin: 4, squirrel: 3, rabbit: 3, hedgehog: 2, duck: 3, butterfly: 3, butterfly2: 3 },
     treasure: { coin: 22, rubberduck: 16, toyrobot: 14, musicbox: 12, modeltrain: 8, piggybank: 5, goldflamingo: 2 }, ore: 'brass', gem: 'marble', extra: { seeds: 2, brass: 2, copper: 1, marble: 1 },
     dig: (o) => ({ brass: 24, seeds: 26, root: 10 + Math.min(o.wood, 6) * 4, clay: o.damp ? 30 : 4, marble: 2.5 + o.luck * 8 }),
+  },
+  moonbase: {
+    title: 'The moon-base', load: 'Filling the moon-base with air…', mine: 'your moon-base', to: 'the moon-base', yards: 0.42, outside: ['moonrabbit', 'helperbot', 'spacecat', 'loaderbot', 'vacuumbot', 'zapfly'], sky: 0x2a2a58, light: [0xf0f2ff, 0x8a88b0, 1.6, 0xfff6ec, 2.2], dust: 0xdcdcf4, water: [0x5ad8e8, 0x2a6ab8, 0xf4ffff],
+    monsters: { labjelly: 4, sproutling: 3, loaderbot: 2.5, zapfly: 3, vacuumbot: 2 }, creatures: { labmouse: 4, helperbot: 4, spacecat: 3, spacehen: 3, jellyfloat: 2.5, moonrabbit: 2, duck: 2 },
+    treasure: { coin: 20, missionpatch: 16, tinrocket: 14, astrowatch: 12, goldvisor: 8, robotheart: 5, goldfootprint: 2 }, ore: 'titanium', gem: 'opal', extra: { fuse: 2, titanium: 2, moonice: 1, opal: 1 },
+    dig: (o) => ({ titanium: 26, fuse: 22, root: 6 + Math.min(o.wood, 6) * 3, moonice: 8, opal: 2.5 + o.luck * 8 }),
+  },
+  skyscraper: {
+    title: 'The skyscraper', load: 'Stacking up the skyscraper…', mine: 'your skyscraper', to: 'the skyscraper', sky: 0x8ecaf0, light: [0xf0f6ff, 0xa89a98, 1.6, 0xfff0d8, 2.2], dust: 0xf0e8dc, water: [0x5adcf0, 0x2a88d0, 0xffffff],
+    monsters: { inkblot: 4, stapler: 3, trolley: 2.5, paperplane: 3, brewer: 2 }, creatures: { poodle: 3, parrot: 3, penguin: 3, robovac: 3.5, hamster: 3, housecat: 2, duck: 2, butterfly2: 1.5 },
+    treasure: { coin: 22, paperweight: 16, fountainpen: 14, chessknight: 12, perfume: 8, goldmug: 5, penthousekey: 2 }, ore: 'chrome', gem: 'topaz', extra: { paperclip: 2, chrome: 2, copper: 1, topaz: 1 },
+    dig: (o) => ({ chrome: 24, paperclip: 24, root: 8 + Math.min(o.wood, 6) * 3, clay: o.damp ? 26 : 4, topaz: 2.5 + o.luck * 8 }),
   },
   alien: {
     title: 'The alien world', load: 'Finding an alien world…', mine: 'your alien world', to: 'the alien world',

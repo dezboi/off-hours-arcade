@@ -3,24 +3,24 @@
 import * as THREE from '../lib/three.module.min.js';
 import { ball, tube, cone, box, blade, ring, TAU, leafy, trunk, tufts } from './models.js';
 
-const PI = Math.PI, sin = Math.sin, cos = Math.cos, torus = (r, t, n = 12, arc = TAU) => new THREE.TorusGeometry(r, t, 5, n, arc), cap = (r, a = 1.6, n = 10) => new THREE.SphereGeometry(r, n, 4, 0, TAU, 0, a), bead = () => new THREE.OctahedronGeometry(1, 0), plane = () => new THREE.PlaneGeometry(1, 1);
-const dots = (n, f) => { for (let i = 0; i < n; i++) f(i * 2.4, i); };
+const PI = Math.PI, sin = Math.sin, cos = Math.cos; export const torus = (r, t, n = 12, arc = TAU) => new THREE.TorusGeometry(r, t, 5, n, arc), cap = (r, a = 1.6, n = 10) => new THREE.SphereGeometry(r, n, 4, 0, TAU, 0, a), bead = () => new THREE.OctahedronGeometry(1, 0), plane = () => new THREE.PlaneGeometry(1, 1);
+export const dots = (n, f) => { for (let i = 0; i < n; i++) f(i * 2.4, i); };
 // a block standing on y
-const bx = (m, x, y, z, w, h, d, top, low = top, turn = [0, 0, 0], more) => m.add(box(w, h, d), top, { low, at: [x, y + h / 2, z], turn, speck: 0.012, ...more });
+export const bx = (m, x, y, z, w, h, d, top, low = top, turn = [0, 0, 0], more) => m.add(box(w, h, d), top, { low, at: [x, y + h / 2, z], turn, speck: 0.012, ...more });
 // a flat picture on a wall. side: 0 front, 1 back, 2 left (-x), 3 right (+x); u runs along the wall, `off` is how far the wall is from the middle
 const SIDE = [[1, 0, 0, 1, 0], [-1, 0, 0, -1, PI], [0, 1, -1, 0, -PI / 2], [0, -1, 1, 0, PI / 2]];
-const pic = (m, side, u, y, off, w, h, top, low = top) => { const [ax, az, ox, oz, t] = SIDE[side]; m.add(plane(), top, { low, at: [ax * u + ox * off, y, az * u + oz * off], turn: [0, t, 0], size: [w, h, 1], speck: 0 }); };
-const slab = (m, side, u, y, off, w, h, d, top, low = top) => { const [ax, az, ox, oz, t] = SIDE[side]; m.add(box(w, h, d), top, { low, at: [ax * u + ox * off, y, az * u + oz * off], turn: [0, t, 0], speck: 0.012 }); };
+export const pic = (m, side, u, y, off, w, h, top, low = top) => { const [ax, az, ox, oz, t] = SIDE[side]; m.add(plane(), top, { low, at: [ax * u + ox * off, y, az * u + oz * off], turn: [0, t, 0], size: [w, h, 1], speck: 0 }); };
+export const slab = (m, side, u, y, off, w, h, d, top, low = top) => { const [ax, az, ox, oz, t] = SIDE[side]; m.add(box(w, h, d), top, { low, at: [ax * u + ox * off, y, az * u + oz * off], turn: [0, t, 0], speck: 0.012 }); };
 
 // ---- lettering: a five by seven letter in blocks, so signs stay sharp however the game is drawn
-const ROWS = { A: [14, 17, 17, 31, 17, 17, 17], B: [30, 17, 17, 30, 17, 17, 30], C: [14, 17, 16, 16, 16, 17, 14], D: [30, 17, 17, 17, 17, 17, 30], E: [31, 16, 16, 30, 16, 16, 31], F: [31, 16, 16, 30, 16, 16, 16], G: [14, 17, 16, 23, 17, 17, 14], H: [17, 17, 17, 31, 17, 17, 17], I: [14, 4, 4, 4, 4, 4, 14], J: [1, 1, 1, 1, 1, 17, 14], K: [17, 18, 20, 24, 20, 18, 17], L: [16, 16, 16, 16, 16, 16, 31], M: [17, 27, 21, 21, 17, 17, 17], N: [17, 25, 21, 19, 17, 17, 17], O: [14, 17, 17, 17, 17, 17, 14], P: [30, 17, 17, 30, 16, 16, 16], Q: [14, 17, 17, 17, 21, 18, 13], R: [30, 17, 17, 30, 20, 18, 17], S: [15, 16, 16, 14, 1, 1, 30], T: [31, 4, 4, 4, 4, 4, 4], U: [17, 17, 17, 17, 17, 17, 14], V: [17, 17, 17, 17, 17, 10, 4], W: [17, 17, 17, 21, 21, 27, 17], X: [17, 17, 10, 4, 10, 17, 17], Y: [17, 17, 10, 4, 4, 4, 4], Z: [31, 1, 2, 4, 8, 16, 31] };
+const ROWS = { A: [14, 17, 17, 31, 17, 17, 17], B: [30, 17, 17, 30, 17, 17, 30], C: [14, 17, 16, 16, 16, 17, 14], D: [30, 17, 17, 17, 17, 17, 30], E: [31, 16, 16, 30, 16, 16, 31], F: [31, 16, 16, 30, 16, 16, 16], G: [14, 17, 16, 23, 17, 17, 14], H: [17, 17, 17, 31, 17, 17, 17], I: [14, 4, 4, 4, 4, 4, 14], J: [1, 1, 1, 1, 1, 17, 14], K: [17, 18, 20, 24, 20, 18, 17], L: [16, 16, 16, 16, 16, 16, 31], M: [17, 27, 21, 21, 17, 17, 17], N: [17, 25, 21, 19, 17, 17, 17], O: [14, 17, 17, 17, 17, 17, 14], P: [30, 17, 17, 30, 16, 16, 16], Q: [14, 17, 17, 17, 21, 18, 13], R: [30, 17, 17, 30, 20, 18, 17], S: [15, 16, 16, 14, 1, 1, 30], T: [31, 4, 4, 4, 4, 4, 4], U: [17, 17, 17, 17, 17, 17, 14], V: [17, 17, 17, 17, 17, 10, 4], W: [17, 17, 17, 21, 21, 27, 17], X: [17, 17, 10, 4, 10, 17, 17], Y: [17, 17, 10, 4, 4, 4, 4], Z: [31, 1, 2, 4, 8, 16, 31], 0: [14, 17, 19, 21, 25, 17, 14], 1: [4, 12, 4, 4, 4, 4, 14], 2: [14, 17, 1, 6, 8, 16, 31], 3: [31, 2, 4, 2, 1, 17, 14], 4: [2, 6, 10, 18, 31, 2, 2], 5: [31, 16, 30, 1, 1, 17, 14], 6: [6, 8, 16, 30, 17, 17, 14], 7: [31, 1, 2, 4, 8, 8, 8], 8: [14, 17, 17, 14, 17, 17, 14], 9: [14, 17, 17, 15, 1, 2, 12] };
 export const letters = Object.keys(ROWS);
 export function word(m, side, text, u, y, off, wide, tall, ink) {
   const cols = [...text].reduce((n, c) => n + (c === ' ' ? 3 : 6), -1), p = Math.min(wide / cols, tall / 7), x0 = u - (cols * p) / 2; let at = 0;
   for (const c of text) { if (c === ' ') { at += 3; continue; } const G = ROWS[c].map((r) => [16, 8, 4, 2, 1].map((b) => (r & b ? 1 : 0))); // joined into as few pieces as will do
     for (let r = 0; r < 7; r++) for (let k = 0; k < 5; k++) { if (!G[r][k]) continue; let w = 1, h = 1; while (k + w < 5 && G[r][k + w]) w++; if (w === 1) while (r + h < 7 && G[r + h][k]) h++; for (let a = 0; a < h; a++) for (let b = 0; b < w; b++) G[r + a][k + b] = 0; pic(m, side, x0 + (at + k + w / 2) * p, y + (3.5 - r - h / 2) * p, off, w * p * 1.02, h * p * 1.02, ink); } at += 6; }
 }
-const sign = (m, side, text, u, y, off, w, h, board, ink, edge = 0xffffff) => { slab(m, side, u, y, off + 0.05, w, h, 0.1, board); slab(m, side, u, y, off + 0.03, w + 0.1, h + 0.1, 0.08, edge); word(m, side, text, u, y, off + 0.108, w - 0.26, h - 0.17, ink); };
+export const sign = (m, side, text, u, y, off, w, h, board, ink, edge = 0xffffff) => { slab(m, side, u, y, off + 0.05, w, h, 0.1, board); slab(m, side, u, y, off + 0.03, w + 0.1, h + 0.1, 0.08, edge); word(m, side, text, u, y, off + 0.108, w - 0.26, h - 0.17, ink); };
 
 const pale = (hex, k = 0.25) => new THREE.Color(hex).lerp(new THREE.Color(0xffffff), k).getHex();
 // what stands on a flat roof: its own colour, a chimney pot or a skylight, and here and there a little roof garden
@@ -31,7 +31,7 @@ function rooftop(m, w, d, h, colour, n) {
   else { bx(m, 0, h, -b - 0.06, w - 1.1, 0.16, 0.4, 0xc87c50, 0x9a5a38); for (let i = 0, k = Math.round((w - 1.3) / 0.36); i < k; i++) { m.add(ball(1), i % 2 ? 0x7ad04e : 0x5cbc5a, { low: 0x2f8a46, at: [-(k - 1) * 0.18 + i * 0.36, h + 0.22, -b - 0.06], size: [0.21, 0.17, 0.19], lump: 0.08 }); m.add(bead(), [0xff5a7a, 0xffd23f, 0xffffff, 0xb07aff][i % 4], { at: [-(k - 1) * 0.18 + i * 0.36, h + 0.4, -b + 0.02], size: 0.07 }); } }
 }
 const GLASS = [0xd8f4ff, 0x6ab4dc];
-const pane = (m, side, u, y, off, w, h, frame = 0xffffff, sill) => { slab(m, side, u, y, off + 0.015, w + 0.14, h + 0.14, 0.05, frame); pic(m, side, u, y, off + 0.045, w, h, ...GLASS); slab(m, side, u, y, off + 0.045, 0.035, h, 0.02, frame); if (sill) slab(m, side, u, y - h / 2 - 0.09, off + 0.07, w + 0.24, 0.07, 0.14, sill); };
+export const pane = (m, side, u, y, off, w, h, frame = 0xffffff, sill) => { slab(m, side, u, y, off + 0.015, w + 0.14, h + 0.14, 0.05, frame); pic(m, side, u, y, off + 0.045, w, h, ...GLASS); slab(m, side, u, y, off + 0.045, 0.035, h, 0.02, frame); if (sill) slab(m, side, u, y - h / 2 - 0.09, off + 0.07, w + 0.24, 0.07, 0.14, sill); };
 const door = (m, side, u, off, colour, frame = 0xffffff, h = 1.18, w = 0.66) => { slab(m, side, u, h / 2 + 0.03, off + 0.015, w + 0.14, h + 0.08, 0.06, frame); slab(m, side, u, h / 2, off + 0.03, w, h, 0.07, colour); pic(m, side, u, h * 0.68, off + 0.07, w * 0.62, h * 0.4, ...GLASS); slab(m, side, u + w * 0.33, h * 0.42, off + 0.08, 0.06, 0.06, 0.05, 0xffd35a); };
 
 // ---- stores
@@ -83,9 +83,9 @@ function car(m, body, low, { roof = body, van = false, taxi = false } = {}) {
   if (taxi) { bx(m, -0.1, 0.96, 0, 0.18, 0.16, 0.5, 0xffffff); for (const s of [0, 1]) for (let i = 0; i < 12; i++) if (i % 2) slab(m, s, -0.85 + i * 0.15, 0.48, 0.478, 0.13, 0.07, 0.03, 0x2f2c3a); }
 }
 const post = (m, h, r = 0.04, c = 0x4a5a6a) => { m.add(tube(r * 2.2, r * 2.8, 0.12, 7), c); m.add(tube(r, r * 1.2, h, 6), c, {}); };
-const petals = (m, n, r, y, list, size = 0.07) => dots(n, (a, i) => m.add(bead(), list[i % list.length], { at: [sin(a) * r * Math.sqrt((i + 0.5) / n), y + (i % 3) * 0.05, cos(a) * r * Math.sqrt((i + 0.5) / n)], size, sway: 0.02 }));
+export const petals = (m, n, r, y, list, size = 0.07) => dots(n, (a, i) => m.add(bead(), list[i % list.length], { at: [sin(a) * r * Math.sqrt((i + 0.5) / n), y + (i % 3) * 0.05, cos(a) * r * Math.sqrt((i + 0.5) / n)], size, sway: 0.02 }));
 const planterbox = (m, w, d) => { bx(m, 0, 0, 0, w, 0.34, d, 0xe0905c, 0xb8683c); bx(m, 0, 0.3, 0, w + 0.07, 0.07, d + 0.07, 0xf0a870); bx(m, 0, 0.33, 0, w - 0.08, 0.05, d - 0.08, 0x6a4632); };
-const pot = (m, r, h, c = 0xd87a4a, low = 0xa8542f) => { m.add(tube(r, r * 0.72, h, 9), c, { low }); m.add(tube(r * 1.12, r * 1.12, 0.06, 9), 0xe89868, { at: [0, h - 0.04, 0] }); };
+export const pot = (m, r, h, c = 0xd87a4a, low = 0xa8542f) => { m.add(tube(r, r * 0.72, h, 9), c, { low }); m.add(tube(r * 1.12, r * 1.12, 0.06, 9), 0xe89868, { at: [0, h - 0.04, 0] }); };
 const wheel = (m, x, y, z, r, c = 0xffffff) => { m.add(torus(r, 0.03, 12), 0x3a3444, { at: [x, y, z] }); for (let i = 0; i < 4; i++) m.add(box(r * 1.9, 0.02, 0.02), c, { at: [x, y, z], turn: [0, 0, (i * PI) / 4] }); };
 const roofed = (m, y, w, d, a, b) => { const n = Math.round(w / 0.24); for (let i = 0; i < n; i++) for (const s of [-1, 1]) m.add(box(w / n, 0.045, d * 0.56), i % 2 ? a : b, { at: [-w / 2 + ((i + 0.5) * w) / n, y, s * d * 0.25], turn: [s * 0.38, 0, 0], speck: 0.01 }); };
 

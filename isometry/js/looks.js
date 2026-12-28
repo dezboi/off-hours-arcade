@@ -1,5 +1,6 @@
 // The colours of the ground and the plants and rocks of the newer worlds, for chunk.js. (The plain and the mountains are written out there.)
-import { noise, fbm, smooth, clamp } from './noise.js';
+import { hash, noise, fbm, smooth, clamp } from './noise.js';
+import { FLOORING } from './rooms.js';
 import { K } from './kinds.js';
 import { LAVA } from './land.js';
 import { sortOf } from './themes.js';
@@ -65,7 +66,25 @@ const town = (city) => ({
   wet: [k('lily lilyflower'), k('reeds cattail')], pebble: K.pebbles,
 });
 const city = town(true), suburb = town(false);
-export const lookOf = (land) => ({ city, suburb, desert, volcano, moon, alien: aliens[sortOf(land.theme, land.seed)] })[land.theme] || null;
+// Indoors. Floors take their colours from the list in rooms.js; only the yards, gardens and planting beds grow anything.
+const FLOORS = Object.values(FLOORING).map(([a, b, how]) => [rgb(a), rgb(b), how]), GLASSY = C(0x4a90c0, 0x5aa4d0, 0x3f80b0), LIT = rgb(0xffe6a0);
+const tiled = (t, x, z) => { const f = FLOORS[t.surf - 10]; if (!f) return null; return f[f[2] === 'plank' ? z & 1 : f[2] === 'stripe' ? (x + z) & 1 : ((x >> 1) + (z >> 1)) & 1]; };
+const indoors = (base, own) => ({ ...base, square: true, kerb: rgb(0xe8ecf4), sort: (land, x, z, y, near, t) => (t.surf === 1 ? 'yard' : t.surf === 2 ? 'patch' : 'park'), patch: city.patch, wet: [k('lily lilyflower'), k('reeds cattail')], ...own });
+const PLOT = C(0x5fc87a, 0x54b870), DECK = C(0x9aa6c6, 0x8f9bbc);
+const moonbase = indoors(moon, {
+  stone: rgb(0xc8d2ea), coping: rgb(0xffffff), frame: rgb(0xd4dcf0), band: rgb(0x5ac8d8), bed: rgb(0x5aa8a8), deep: rgb(0x2a6a98), soil: rgb(0x9a94b8), bank: rgb(0xb8e0c0), pebble: K.moonstones,
+  tone: (land, t, x, z) => (t.surf === 1 ? PLOT[(x + 1000) & 1] : t.surf === 2 ? EARTH[x & 1] : tiled(t, x, z)), wall: (t) => (t.surf === 0 ? moon.rock[0] : DECK[0]),
+  park: { crowd: [0.1, 0.3], big: [k('moonrock craterlet moonspire moonboulder')], odd: [0.2, k('moonrock meteorite craterlet')], open: [0.93, k('bluecrystal pinkcrystal moonrock craterlet')], low: [[0.05, k('silverbush glowcap')], [0.1, k('moonstones')]], bloom: k('starflower moonbell'), tuft: [0.12, k('moongrass moonfern')] },
+  yard: { crowd: [0.3, 0.7], big: [k('lanterntree blossom silvertree planetree'), k('peachtree lanterntree blossom birch')], odd: [0.04, k('moonrock')], open: [0.9, k('topiary puffball')], low: [[0.1, k('hydrangea glowcap rosebush')], [0.15, k('moonfern flowerbush')]], bloom: k('starflower tulip moonbell pansy'), tuft: [0.4, k('grass moonfern clover')] },
+});
+const skyscraper = indoors(city, {
+  stone: rgb(0xf0dcb8), coping: rgb(0xfff6e2), frame: rgb(0xb07a4a), band: rgb(0x4aa89a), wall: () => rgb(0xd8b890), bed: rgb(0x5ac0d0), deep: rgb(0x2a90c0), bank: rgb(0xe6dfcf),
+  tone: (land, t, x, z) => (t.surf === 1 ? LAWN[(x + 1000) & 1] : t.surf === 2 ? EARTH[x & 1] : tiled(t, x, z)),
+  park: { ...city.park, crowd: [0.16, 0.45], big: [k('peachtree blossom topiary planetree'), k('blossom topiary peachtree maple')], odd: [0.05, k('rocks topiary')] },
+  // the outside, one storey after another: bands of glass, with a light on here and there
+  face: (n, x, z, seed) => (n % 3 === 2 ? rgb(0xf4e4c8) : hash(seed, x, z, 60 + n) < 0.16 ? LIT : GLASSY[(x + z + n) % 3]),
+});
+export const lookOf = (land) => ({ city, suburb, moonbase, skyscraper, desert, volcano, moon, alien: aliens[sortOf(land.theme, land.seed)] })[land.theme] || null;
 
 // Plants and rocks on one tile of the newer worlds.
 export function scatter(L, land, o) {

@@ -1,6 +1,7 @@
 // Hearts, messages, pointers and the pack.
 import { RES, TREASURE, WEAPON, DIGGER, WORN, OTHER, FOOD, ORDERS, POWER, NAMES, RECIPES, STACK, SLOTS } from './items.js';
 import { THEMES, themeOf } from './themes.js';
+import { FLOORS, LEVELS, floorOf, levelsOf } from './rooms.js';
 const $ = (id) => document.getElementById(id), el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 export class UI {
   constructor(game, stage, sfx) { Object.assign(this, { g: game, stage, sfx, tab: 'pack', feed: new Map(), hp: '' }); for (const b of document.querySelectorAll('[data-tab]')) b.onclick = () => { this.tab = b.dataset.tab; this.note = null; this.fill(); sfx('tap'); }; }
@@ -17,7 +18,7 @@ export class UI {
     const ready = RECIPES.filter((r) => r.make !== 'tonic' && this.g.can(r)).length; if (ready !== this.ready) { this.ready = ready; $('pbtn').classList.toggle('new', ready > 0); }
     if (!$('remote').firstChild) $('remote').append(this.pic('remote')); this.button();
     if (this.g.house) { for (const id of ['tobag', 'tofind', 'toportal']) $(id).classList.add('hidden'); this.over(); return; }
-    const bag = s.bags.reduce((a, b) => (!a || this.far(b) < this.far(a) ? b : a), null); this.point('tobag', bag, 'bag'); this.point('tofind', this.g.has('finder') ? this.g.treasureNear() : null, 'finder');
+    const bag = s.bags.filter((b) => this.g.theme !== 'skyscraper' || floorOf(b.z) === floorOf(this.g.p.z)).reduce((a, b) => (!a || this.far(b) < this.far(a) ? b : a), null); this.point('tobag', bag, 'bag'); this.point('tofind', this.g.has('finder') ? this.g.treasureNear() : null, 'finder');
     const door = this.g.portalNear(); this.point('toportal', door, door?.leads === 'back' ? 'oldportal' : 'portal'); this.sign(door);
   }
   // the button that picks fruit, or uses what is close by at home
@@ -28,6 +29,12 @@ export class UI {
   sign(o) {
     const e = $('sign'), on = !!o && this.far(o) < 9 && !this.g.down; e.classList.toggle('hidden', !on); if (!on) return; const back = o.leads === 'back', what = back ? 'Back to ' + themeOf(this.g.back.world, this.g.back.seed).mine : 'A completely new world'; if (this.signs !== what) { this.signs = what; e.textContent = what; e.classList.toggle('back', back); }
     const [x, y] = this.stage.spotOn(o.x, o.y + 3.45, o.z), w = e.offsetWidth / 2 + 8; e.style.transform = `translate(${Math.max(w, Math.min(innerWidth - w, x))}px,${Math.max(100, y)}px) translate(-50%,-100%)`;
+  }
+  // the buttons in the elevator, the top floor at the top as in the building itself
+  floors(go) {
+    const g = this.g, now = floorOf(g.p.z), all = levelsOf(g.seed), box = $('floorlist'), rows = []; for (let r = Math.ceil(FLOORS / 4) - 1; r >= 0; r--) for (let c = 1; c <= 4; c++) { const f = r * 4 + c, T = LEVELS[all[f - 1]], b = el('button', 'floor' + (f === now ? ' now' : '')); b.type = 'button'; b.append(el('b', '', f), el('span', '', T.short)); const bag = g.s.bags.some((o) => floorOf(o.z) === f); if (bag) b.append(this.pic('bag')); b.setAttribute('aria-label', `Floor ${f}, ${T.name}${f === now ? ', you are here' : ''}${bag ? ', the things you dropped are here' : ''}`); b.disabled = f === now; b.onclick = () => go(f); rows.push(b); }
+    box.replaceChildren(...rows); $('floornow').textContent = `You are on floor ${now}, ${LEVELS[all[now - 1]].name[0].toLowerCase() + LEVELS[all[now - 1]].name.slice(1)}.`;
+    return () => { const b = box.querySelector('.now'); box.scrollTop = b.offsetTop - box.offsetTop - box.clientHeight / 2 + b.offsetHeight / 2; };
   }
   far(o) { return Math.hypot(o.x - this.g.p.x, o.z - this.g.p.z); }
   // an arrow at the edge of the screen for something out of sight
