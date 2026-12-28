@@ -76,6 +76,7 @@ export class Stage {
       const fly = b.kind.fly || b.kind.air || 0, grow = Math.min(1, b.age * 3) * (b.dead ? Math.max(0, 1 - (b.dead / (b.kind.fade || 0.45)) ** (b.kind.boss ? 3 : 1)) : 1), run = Math.min(1, (b.pace || 0) / 2); let y = b.y + (b.kind.air ? b.kind.air + Math.sin(b.age * 2.6) * 0.22 : b.up), lean = 0, q = b.squash;
       if (b.kind.hop && !b.up && b.pace) y += Math.abs(Math.sin(b.age * (6 + b.pace))) * 0.16 * Math.max(1, b.kind.hop) * run; else if (!fly && b.pace) lean = Math.sin(b.age * (5 + b.pace * 2.2)) * 0.07; if (b.kind.swim) y += 0.18 + Math.sin(b.age * 2) * 0.015;
       o.root.position.set(b.x, y, b.z); o.root.rotation.y = b.face; o.body.rotation.z = lean + (b.dead && !b.kind.boss ? b.dead * 3 : 0); o.body.scale.set(grow * (1 + q * 0.5), grow * (1 - q), grow * (1 + q * 0.5)); const way = like(b); if (way === 'wasp') o.body.rotation.x = b.mood === 'dart' ? 0.5 : 0.15; if (way === 'yeti') o.body.rotation.x = b.mood === 'pound' ? -0.35 * b.tell : b.mood === 'lob' ? -0.25 * b.tell : b.mood === 'tired' && b.squash > 0.02 ? 0.3 : 0; if ((b.name === 'rockling' || b.name === 'cinderback') && b.mood === 'charge') o.body.rotation.x = Math.sin(b.age * 22) * 0.25; if (way === 'beetle') o.body.position.z = b.mood === 'paw' ? Math.sin(b.age * 34) * 0.04 - 0.12 * b.tell : 0;
+      if (b.pet || o.pup) { o.body.rotation.x = b.pet ? (b.nose ? 0.32 + Math.sin(b.age * 13) * 0.07 : b.up > 0.03 ? -0.3 + Math.sin(b.age * 24) * 0.12 : 0) : 0; o.body.rotation.y = b.pet && b.up > 0.03 ? Math.sin(b.age * 17) * 0.3 : 0; o.pup = !!b.pet; }
       if (b.kind.boss) this.end.pose(b, o, dt);
       if (way === 'bramble') { const hid = b.mood === 'hide'; if (hid) o.body.scale.y *= b.name === 'craterworm' ? 0.12 : 0.82; o.body.rotation.x = hid && (b.name === 'bramble' || b.name === 'snapper') ? -0.5 : 0; }
       const flap = b.kind.flies ? (b.up > 0.3 ? Math.sin(b.age * 26) * 0.9 : 1.35) : Math.sin(b.age * (b.name === 'wasp' ? 60 : b.name === 'icebat' ? 19 : b.name === 'vulture' ? 8 : b.name === 'glider' ? 5 : b.name === 'starmite' || b.name === 'bulbug' || b.name === 'zapfly' ? 40 : 15)) * 0.8; o.wings.forEach((w, i) => (w.rotation.z = (i ? 1 : -1) * flap));
@@ -94,18 +95,25 @@ export class Stage {
       if (u.rise) u.rise.children.forEach((r, i) => { const k = (t * 0.55 + i / 3) % 1; r.position.y = 0.1 + k * 1.1; r.scale.setScalar((1 - k * 0.45) * Math.min(1, k * 6, (1 - k) * 3) + 0.001); });
       if (u.star) { const k = Math.max(0, Math.sin(t * 2.2 + u.s.x)) ** 4; u.star.scale.setScalar(0.001 + k); u.star.quaternion.copy(cam.quaternion); u.star.position.y = 0.4 + k * 0.1; }
     }
-    this.end.draw(dt); this.arms(dt, p, g.act); this.gear.draw(dt, p); const at = !busy && !g.act && !g.down ? g.target() : null; this.ring.visible = !!at; if (at) this.ring.position.set(at.x + 0.5, at.y + 0.03, at.z + 0.5);
+    this.rides(g.act); this.end.draw(dt); this.arms(dt, p, g.act); this.gear.draw(dt, p); const at = !busy && !g.act && !g.down ? g.target() : null; this.ring.visible = !!at; if (at) this.ring.position.set(at.x + 0.5, at.y + 0.03, at.z + 0.5);
+  }
+  // the moving part of whatever is being ridden
+  rides(a) {
+    const u = a?.ride && a.u; if (this.riding && this.riding.u !== u) { this.v.scene.remove(this.riding.o); this.riding = null; } const name = u && { swings: 'swingseat' + (a.side > 0 ? 1 : 0), seesaw: 'seesawplank', roundabout: 'roundtop', paddlingpool: 'pooltoys' }[a.ride]; if (!name) return;
+    if (!this.riding) { const o = new THREE.Group(), move = this.mesh(name); o.position.set(u.x, u.y0, u.z); o.rotation.y = u.turn; o.add(move); if (a.ride === 'swings') { move.position.set(a.side * 0.45, 1.7, 0); const other = this.mesh('swingseat' + (a.side > 0 ? 0 : 1)); other.position.set(-a.side * 0.45, 1.7, 0); o.add(other); } else if (a.ride === 'seesaw') move.position.y = 0.415; else if (a.ride === 'paddlingpool') move.position.y = 0.22; this.v.scene.add(o); this.riding = { u, o, move }; }
+    const m = this.riding.move; if (a.ride === 'swings') m.rotation.x = -a.way * a.k; else if (a.ride === 'seesaw') m.rotation.z = a.k; else if (a.ride === 'roundabout') m.rotation.y = a.k; else { m.position.y = 0.22 + Math.abs(Math.sin(a.t * 4 + 1)) * 0.07; m.rotation.y = a.t * 0.4; }
   }
   arms(dt, p, a) {
     const m = this.v.me, g = this.g, bare = a?.id ? a.id === 'ironfists' : g.s.move === 'ironfists', weapon = beastShape(bare ? 'sword' : a?.id || g.s.weapon), digger = beastShape(g.s.digger), digging = a?.kind === 'dig'; this.hand.geometry = digging ? digger : weapon; this.slung.geometry = digger; this.slung.visible = !digging;
     m.root.rotation.x = 0; m.body.rotation.y = 0; m.body.position.z = 0; m.pack.visible = true; this.sweep.visible = false; m.root.visible = !(g.safeT > 0 && !g.down && Math.sin(this.t * 40) > 0.35); const w = g.warp; m.root.scale.setScalar(w ? Math.max(0.02, w.done ? Math.min(1, (w.t - 0.28) / 0.2) : 1 - w.t / 0.28) : 1); if (w) m.root.rotation.y += w.t * 22;
-    if (a?.kind === 'rest') { this.repose(m, a); return; }
+    if (a?.ride) { this.astride(m, a, p); return; } if (a?.kind === 'rest') { this.repose(m, a); return; }
     if (g.down) { const k = Math.min(1, g.down * 2.6); m.body.rotation.x = -1.5 * k * k; m.body.position.y = 0.12 * k; return; }
     const home = !!g.house; this.hand.visible = (!home && (!bare || digging)) || a?.kind === 'remote'; this.slung.visible &&= !home; this.hand.rotation.set(1.05, 0, -0.3); this.hand.scale.setScalar(1);
     if (p.leap?.line) { this.gear.pose(m, p.leap); return; }
     if (a?.kind === 'remote') { const k = Math.min(1, a.t * 6); this.hand.geometry = beastShape('remote'); this.hand.scale.setScalar(1.15); m.arms[0].rotation.set(-1.9 * k, 0, 0.35 * k); m.arms[1].rotation.set(-1.75 * k, 0, -0.55 * k); this.hand.rotation.set(1.7, 0, 0); this.hand.position.y = -0.3; m.head.rotation.x = 0.2; return; }
     if (digging) { const k = a.t / a.time, d = k < 0.55 ? lerp(-1.5, -2.6, Math.sin((k / 0.55) * Math.PI * 0.5)) : lerp(-0.55, -1.5, (k - 0.55) / 0.45); m.arms[0].rotation.set(d, 0, 0.25); m.arms[1].rotation.set(d, 0, -0.25); this.hand.rotation.x = 2.3; m.body.rotation.x = k < 0.55 ? -0.05 : 0.42 * (1 - (k - 0.55)); }
     else if (a?.kind === 'shoot') { const f = a.land ? Math.max(0, 1 - (a.t - a.time * 0.2) * 6) : 0; m.arms[0].rotation.set(-1.5 - f * 0.3, 0, 0.12); m.arms[1].rotation.set(-1.3 - f * 0.25, 0, -0.62); this.hand.rotation.set(3.05 + f * 0.3, 0, 0); m.body.rotation.x = -0.12 * f; }
+    else if (a?.kind === 'pound') { const k = a.land ? Math.max(0, 1 - (a.t - a.land) * 4) : Math.min(1, a.t * 9); m.legs[0].rotation.x = m.legs[1].rotation.x = a.land ? 0 : -0.9 * k; m.body.rotation.x = 0.3 * k; if (a.land) m.body.position.y = -0.12 * k; m.arms[0].rotation.set(a.land ? -0.4 : -2.7 * k, 0, 0.5 * k); m.arms[1].rotation.set(a.land ? -0.4 : -2.7 * k, 0, -0.5 * k); }
     else if (a?.kind === 'kick') { const k = Math.min(1, a.t * 9); m.body.rotation.x = -0.75 * k; m.legs[0].rotation.x = -0.95 * k; m.legs[1].rotation.x = 0.75 * k; m.arms[0].rotation.set(0.7 * k, 0, 0.5 * k); m.arms[1].rotation.set(0.7 * k, 0, -0.5 * k); }
     else if (a) {
       const k = Math.min(1, a.t / a.time), s = a.side ? 1 : -1, e = k < 0.25 ? -0.2 * (k / 0.25) : k < 0.75 ? 1 - (1 - (k - 0.25) / 0.5) ** 3 : 1, poke = a.w.arc < 1;
@@ -117,6 +125,13 @@ export class Stage {
     }
     if (!(a && a.w?.arc < 1)) this.hand.position.y = -0.32;
   }
+  // on a swing and so on: `a.at` is where the seat is, or the feet
+  astride(m, a, p) {
+    const q = a.at, t = this.t; m.root.position.set(q.x, q.y, q.z); m.root.rotation.y = p.face; this.hand.visible = this.slung.visible = m.pack.visible = false; m.tail.rotation.x = 0; m.head.rotation.x = 0; const arms = (x, z) => [-1, 1].forEach((s, i) => m.arms[i].rotation.set(x, 0, s * z));
+    if (a.stand) { m.body.rotation.x = 0; m.body.position.set(0, 0, 0); const up = a.ride === 'slide', s = Math.sin(a.t * (up ? 14 : 9)); m.legs.forEach((l, i) => (l.rotation.x = up ? (i ? 0.6 : -0.6) * s : -0.35 * a.k)); if (up) [-1, 1].forEach((d, i) => m.arms[i].rotation.set(-1.9 + 0.5 * s * d, 0, 0)); else arms(-2.5 + 0.4 * Math.sin(t * 16), 0.7); return; }
+    const swing = a.ride === 'swings', down = a.ride === 'slide', lean = swing ? 0.1 + a.k * 0.9 : down ? 0.42 : a.ride === 'seesaw' ? -0.12 : 0.1, bend = swing ? 1.35 + a.k * 0.5 : down ? 1.45 : 1.25; m.body.rotation.x = -lean; m.body.position.set(0, 0.07 - Math.cos(lean) * 0.44, Math.sin(lean) * 0.44); m.legs.forEach((l) => (l.rotation.x = lean - bend));
+    if (swing) arms(-2.75, -0.05); else if (down) arms(-2.7 + Math.sin(t * 18) * 0.15, 0.5); else arms(-1.05, -0.05);
+  }
   // lying back on a lounger, flat on a bed, or sitting. `lean`: how far back the body goes, `up` and `back`: where the hips are
   repose(m, a) {
     const { lean, up, back, bend, tip } = { lounge: { lean: 0.92, up: 0.46, back: 0.2, bend: 1.5, tip: 0.3 }, lie: { lean: 1.5, up: 0.68, back: -0.12, bend: 1.52, tip: 0.1 }, bench: { lean: 0.12, up: 0.42, back: -0.02, bend: 1.42, tip: 0.05 }, stool: { lean: -0.06, up: 0.36, back: 0, bend: 1.3, tip: 0.1 }, sit: { lean: 0.16, up: 0.54, back: 0.02, bend: 1.42, tip: 0.05 } }[a.pose], breath = Math.sin(this.t * 1.8) * 0.012, seated = ['sit', 'bench', 'stool'].includes(a.pose);
@@ -125,7 +140,7 @@ export class Stage {
   // While the loading words are up: make every shape and picture, so nothing has to be made in the middle of play.
   async warm(home) {
     if (this.warmed) return; this.warmed = true; let t = performance.now(); const pause = async () => { if (performance.now() - t > 40) { await new Promise((r) => setTimeout(r, 0)); t = performance.now(); } };
-    for (const n of [...Object.keys(MONSTER), ...Object.keys(CREATURE), 'chestbox', 'chestlid', 'camp', 'glint', 'newgate', 'backgate', 'star', 'arrow', 'bounce', 'jumpring', 'snowball', 'sandball', 'lavaball', 'plasmaball', 'waterball', 'dustball', 'coffeeball', 'bolt', 'hearth', 'bounce_moonbase', 'bounce_skyscraper', 'bounce_city', 'bounce_suburb', 'bounce_desert', 'bounce_volcano', 'bounce_moon', 'bounce_alien', 'parcel', 'remote', 'piton', ...ENDSHAPES]) { beastShape(n); await pause(); } for (const n of [...Object.keys(NAMES), 'bag', 'portal', 'oldportal', 'remote', 'parcel', 'fist']) { this.icon(n); await pause(); }
+    for (const n of [...Object.keys(MONSTER), ...Object.keys(CREATURE), 'chestbox', 'chestlid', 'camp', 'glint', 'newgate', 'backgate', 'star', 'arrow', 'bounce', 'jumpring', 'snowball', 'sandball', 'lavaball', 'plasmaball', 'waterball', 'dustball', 'coffeeball', 'bolt', 'waterjet', 'swingseat0', 'swingseat1', 'seesawplank', 'roundtop', 'pooltoys', 'hearth', 'bounce_moonbase', 'bounce_skyscraper', 'bounce_city', 'bounce_suburb', 'bounce_desert', 'bounce_volcano', 'bounce_moon', 'bounce_alien', 'parcel', 'remote', 'piton', ...ENDSHAPES]) { beastShape(n); await pause(); } for (const n of [...Object.keys(NAMES), 'bag', 'portal', 'oldportal', 'remote', 'parcel', 'fist']) { this.icon(n); await pause(); }
     const b = { name: 'wasp', bad: true, kind: {} }, o = new THREE.Group(); this.come(b); for (const m of [this.lit, this.glow, this.back, this.front, this.hoops, ...Object.values(this.halo), ...Object.values(this.end.mats), ...Object.values(this.gates)]) o.add(new THREE.Mesh(this.bar, m)); this.v.scene.add(o); this.v.r.compile(this.v.scene, this.v.cam); this.v.scene.remove(o); this.away(b);
     await home.build(pause); this.v.r.compile(home.scene, this.v.cam);
   }
