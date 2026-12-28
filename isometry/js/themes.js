@@ -4,31 +4,31 @@
 export const THEMES = {
   plain: {
     title: 'The plain', load: 'Growing the plain…', mine: 'your plain', to: 'the plain', sky: 0x9fd6e8, light: [0xdff3ff, 0x9a8f62, 1.55, 0xfff0d0, 2.35],
-    monsters: { slime: 5, bramble: 3, beetle: 2, wasp: 2.5 }, creatures: { rabbit: 4, deer: 2, fox: 1.6, hedgehog: 2, bird: 4, frog: 3, duck: 4, butterfly: 3, butterfly2: 3 },
+    monsters: { slime: 5, bramble: 3, beetle: 2, wasp: 2.5 }, mid: { greatboar: 1 }, creatures: { rabbit: 4, deer: 2, fox: 1.6, hedgehog: 2, bird: 4, frog: 3, duck: 4, butterfly: 3, butterfly2: 3 },
     treasure: { coin: 30, ring: 14, comb: 12, bell: 12, egg: 10, cup: 7, brooch: 6, idol: 5, mask: 3, crown: 1 }, ore: 'copper', gem: 'amber', extra: { flint: 2, clay: 2, root: 2, amber: 1 },
     dig: (o) => ({ root: 10 + Math.min(o.wood, 6) * 7, clay: o.damp ? 46 : 8, flint: 24, copper: o.y >= 4 ? 24 : 9, amber: 1.5 + o.luck * 8 }),
   },
   mountain: {
     title: 'The mountains', load: 'Raising the mountains…', mine: 'your mountains', to: 'the mountains', sky: 0xc9dff0, light: [0xeaf4ff, 0x8d8a96, 1.6, 0xfff3e0, 2.3],
-    monsters: { frostslime: 4, rockling: 3.5, icebat: 3, yeti: 2 }, creatures: { goat: 4, marmot: 4, snowhare: 3, ptarmigan: 3, yak: 2, snowfox: 1.6, butterfly2: 1.5 },
+    monsters: { frostslime: 4, rockling: 3.5, icebat: 3, yeti: 2 }, mid: { frostgiant: 1 }, creatures: { goat: 4, marmot: 4, snowhare: 3, ptarmigan: 3, yak: 2, snowfox: 1.6, butterfly2: 1.5 },
     treasure: { coin: 22, horn: 16, bear: 14, globe: 12, pearl: 8, necklace: 5, sundisc: 2 }, ore: 'iron', gem: 'crystal', extra: { flint: 2, iron: 2, copper: 1, crystal: 1 },
     dig: (o) => ({ iron: 26, flint: 18, root: 6 + Math.min(o.wood, 6) * 5, copper: 9, crystal: (o.y >= 8 ? 6 : 2) + o.luck * 8 }),
   },
   desert: {
     title: 'The desert', load: 'Heaping up the desert…', mine: 'your desert', to: 'the desert', sky: 0xffe2a8, light: [0xfff1d6, 0xb88a5a, 1.5, 0xffe9c0, 2.5], dust: 0xf4d9a0, air: { c: [1, 0.86, 0.58], rise: 0.05, much: 0.45, size: 0.09, wind: 3 },
-    monsters: { scorpion: 3.5, cactling: 3, vulture: 3, sandspitter: 2 }, creatures: { camel: 2, meerkat: 4, jerboa: 4, fennec: 2, tortoise: 2.5, roadrunner: 3, frog: 1.5, butterfly: 2 },
+    monsters: { scorpion: 3.5, cactling: 3, vulture: 3, sandspitter: 2 }, mid: { sandworm: 1 }, creatures: { camel: 2, meerkat: 4, jerboa: 4, fennec: 2, tortoise: 2.5, roadrunner: 3, frog: 1.5, butterfly: 2 },
     treasure: { coin: 22, scarab: 16, urn: 14, lamp: 12, sandcat: 8, amulet: 5, goldmask: 2 }, ore: 'gold', gem: 'turquoise', extra: { desertglass: 2, gold: 2, flint: 1, turquoise: 1 },
     dig: (o) => ({ gold: o.y >= 4 ? 26 : 16, desertglass: 26, flint: 12, clay: o.damp ? 40 : 3, turquoise: 2.5 + o.luck * 8 }),
   },
   volcano: {
     title: 'The volcanic lands', load: 'Heating up the volcanic lands…', mine: 'your volcanic lands', to: 'the volcanic lands', sky: 0x5a3a48, light: [0xffe0d0, 0x8a4a48, 1.6, 0xffdfb8, 2.2], dust: 0x8a7a80, air: { c: [1, 0.55, 0.2], rise: 1.1, much: 0.9, size: 0.09, wind: 0.5 },
-    monsters: { magmaslime: 4, cinderback: 3, emberling: 3, lavagolem: 2 }, creatures: { salamander: 4, firefinch: 4, cinderhare: 3, lavasnail: 3, armadillo: 2.5, embermoth: 3 },
+    monsters: { magmaslime: 4, cinderback: 3, emberling: 3, lavagolem: 2 }, mid: { firedrake: 1 }, creatures: { salamander: 4, firefinch: 4, cinderhare: 3, lavasnail: 3, armadillo: 2.5, embermoth: 3 },
     treasure: { coin: 22, lavalamp: 16, blackmirror: 14, fireidol: 12, rosebrooch: 8, dragonegg: 5, phoenix: 2 }, ore: 'obsidian', gem: 'firegem', extra: { sulphur: 2, obsidian: 2, iron: 1, firegem: 1 },
     dig: (o) => ({ obsidian: 26, sulphur: 24, iron: 8, flint: 8, firegem: (o.y >= 7 ? 5 : 2) + o.luck * 8 }),
   },
   moon: {
     title: 'The moon', pull: 0.42, load: 'Stamping out the craters…', mine: 'your moon', to: 'the moon', sky: 0x2a2a58, light: [0xe4e6ff, 0x6a62a0, 1.45, 0xffffff, 2.5], dust: 0xdcdcf4, air: { c: [0.8, 0.9, 1], rise: 0.12, much: 0.5, size: 0.07, wind: 0.1 },
-    monsters: { dustling: 4, mooncrab: 3, craterworm: 3, starmite: 3 }, creatures: { moonrabbit: 4, mooncalf: 2, stardrifter: 3, dustmouse: 4, glowmoth: 3 },
+    monsters: { dustling: 4, mooncrab: 3, craterworm: 3, starmite: 3 }, mid: { crystalgolem: 1 }, creatures: { moonrabbit: 4, mooncalf: 2, stardrifter: 3, dustmouse: 4, glowmoth: 3 },
     treasure: { coin: 20, moonlantern: 16, littleflag: 14, meteor: 12, starchart: 8, moonpearl: 5, tiara: 2 }, ore: 'moonsilver', gem: 'starstone', rare: ['ringshard', 0.06], extra: { moonice: 2, moonsilver: 2, flint: 1, starstone: 1 },
     dig: (o) => ({ moonsilver: 26, moonice: 26, flint: 10, starstone: 2.5 + o.luck * 8 }),
   },

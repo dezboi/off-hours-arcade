@@ -2,8 +2,8 @@
 const KEY = 'isometry.save'; export const VERSION = 7;
 import { blank, blankPlace } from './game.js';
 import { THEMES } from './themes.js';
-import { WIDE, LONG } from './house.js';
-import { RES, OTHER, FOOD, TREASURE, WEAPON, DIGGER, WORN, STACK, SLOTS, PURSE, CLOTHES, HOMEWARE, ROOMFUL, MOVES, PLANS } from './items.js';
+import { WIDE, LONG, inTheWay } from './house.js';
+import { RES, OTHER, FOOD, TREASURE, WEAPON, DIGGER, WORN, STACK, SLOTS, PURSE, CLOTHES, HOMEWARE, ROOMFUL, MOVES, PLANS, TOOL, LESSONS } from './items.js';
 const num = (v) => typeof v === 'number' && Number.isFinite(v);
 const counts = (o, ...lists) => tally(o, STACK * SLOTS, lists), tally = (o, most, lists) => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).filter(([k, n]) => lists.some((l) => Object.hasOwn(l, k)) && Number.isInteger(n) && n > 0).map(([k, n]) => [k, Math.min(n, most)]));
 const tiles = (a) => (Array.isArray(a) ? [...new Set(a.filter((t) => typeof t === 'string' && /^-?\d{1,7},-?\d{1,7}$/.test(t)))] : []);
@@ -11,17 +11,19 @@ const spot = (o) => o && [o.x, o.y, o.z].every(num);
 // What the player carries and has done. Saves from step 1 have none of this and start fresh.
 function carried(q) {
   const s = blank(); if (!q || typeof q !== 'object') return s; s.most = num(q.most) ? Math.max(5, Math.min(10, Math.round(q.most))) : 5; s.hp = num(q.hp) && q.hp > 0 ? Math.min(s.most, q.hp) : s.most; s.items = counts(q.items, RES, OTHER, FOOD); delete s.items.charm; s.treasure = tally(q.treasure, PURSE, [TREASURE]);
-  if (Array.isArray(q.gear)) s.gear = [...new Set([...s.gear, ...q.gear.filter((g) => typeof g === 'string' && [WEAPON, DIGGER, WORN].some((l) => Object.hasOwn(l, g)))])]; if (WEAPON[q.weapon] && s.gear.includes(q.weapon)) s.weapon = q.weapon; if (DIGGER[q.digger] && s.gear.includes(q.digger)) s.digger = q.digger;
+  if (Array.isArray(q.gear)) s.gear = [...new Set([...s.gear, ...q.gear.filter((g) => typeof g === 'string' && [WEAPON, DIGGER, WORN, TOOL].some((l) => Object.hasOwn(l, g)))])]; if (WEAPON[q.weapon] && s.gear.includes(q.weapon)) s.weapon = q.weapon; if (DIGGER[q.digger] && s.gear.includes(q.digger)) s.digger = q.digger;
   s.known = [...new Set([...(Array.isArray(q.known) ? q.known.filter((k) => typeof k === 'string' && Object.hasOwn(TREASURE, k)) : []), ...Object.keys(s.treasure)])]; s.time = num(q.time) ? Math.max(0, q.time) : 0; for (const k of ['store', 'orders', 'parcel']) { s.home[k] = counts(q.home?.[k], RES, OTHER, FOOD); delete s.home[k].charm; }
   if (Array.isArray(q.clothes)) s.clothes = [...new Set(q.clothes.filter((k) => typeof k === 'string' && Object.hasOwn(CLOTHES, k) && CLOTHES[k].cost))]; for (const k in s.look) { const c = q.look?.[k]; if (typeof c === 'string' && Object.hasOwn(CLOTHES, c) && CLOTHES[c].part === k && (!CLOTHES[c].cost || s.clothes.includes(c))) s.look[k] = c; }
-  if (Array.isArray(q.moves)) s.moves = [...new Set(q.moves.filter((k) => typeof k === 'string' && Object.hasOwn(MOVES, k)))]; if (s.moves.includes(q.move)) s.move = q.move; for (const [k, most] of Object.entries(PLANS)) { const n = q.scraps?.[k]; if (Number.isInteger(n) && n > 0) s.scraps[k] = Math.min(n, most); }
+  if (Array.isArray(q.moves)) s.moves = [...new Set(q.moves.filter((k) => typeof k === 'string' && Object.hasOwn(MOVES, k)))]; if (s.moves.includes(q.move)) s.move = q.move; if (Array.isArray(q.brews)) s.brews = LESSONS.filter((k) => q.brews.includes(k)); for (const [k, most] of Object.entries(PLANS)) { const n = q.scraps?.[k]; if (Number.isInteger(n) && n > 0) s.scraps[k] = Math.min(n, most); }
   s.home.set = (Array.isArray(q.home?.set) ? q.home.set : []).filter((o) => o && typeof o.id === 'string' && Object.hasOwn(HOMEWARE, o.id) && [0, 1, 2].includes(o.level) && [0, 1, 2, 3].includes(o.turn) && num(o.x) && num(o.z) && o.x > 0 && o.x < WIDE && o.z > 0 && o.z < LONG).slice(0, ROOMFUL).map((o) => ({ id: o.id, level: o.level, x: o.x, z: o.z, turn: o.turn }));
-  let room = ROOMFUL - s.home.set.length; for (const [k, n] of Object.entries(tally(q.home?.goods, ROOMFUL, [HOMEWARE]))) { const m = Math.min(n, room); if (m) s.home.goods[k] = m; room -= m; }
+  // the alchemy table came later: whatever stood in its place is waiting to be put down again
+  const back = s.home.set.filter(inTheWay); s.home.set = s.home.set.filter((o) => !back.includes(o));
+  let room = ROOMFUL - s.home.set.length; for (const [k, n] of Object.entries(tally(q.home?.goods, ROOMFUL, [HOMEWARE]))) { const m = Math.min(n, room); if (m) s.home.goods[k] = m; room -= m; } for (const o of back) if (room-- > 0) s.home.goods[o.id] = (s.home.goods[o.id] || 0) + 1;
   s.unhurt = q.unhurt === true; s.won = num(q.won) ? Math.max(0, Math.round(q.won)) : 0; s.kills = num(q.kills) ? Math.max(0, Math.round(q.kills)) : 0; if (Array.isArray(q.been)) s.been = [...new Set(['plain', ...q.been.filter(theme)])]; return Object.assign(s, placed(q));
 }
 // What belongs to one world.
 function placed(q) {
-  const s = blankPlace(); s.dug = tiles(q.dug); s.opened = tiles(q.opened); s.fires = tiles(q.fires); s.link = tiles([q.link])[0] || null; if (q.picked && typeof q.picked === 'object') for (const k of tiles(Object.keys(q.picked))) if (num(q.picked[k])) s.picked[k] = q.picked[k]; if (q.felled && typeof q.felled === 'object') for (const k of tiles(Object.keys(q.felled))) if (num(q.felled[k])) s.felled[k] = q.felled[k]; if (spot(q.safe)) { s.safe = { x: q.safe.x, y: q.safe.y, z: q.safe.z }; if (s.fires.includes(q.safeId)) s.safeId = q.safeId; }
+  const s = blankPlace(); s.dug = tiles(q.dug); s.opened = tiles(q.opened); s.fires = tiles(q.fires); s.broken = tiles(q.broken); s.link = tiles([q.link])[0] || null; if (q.picked && typeof q.picked === 'object') for (const k of tiles(Object.keys(q.picked))) if (num(q.picked[k])) s.picked[k] = q.picked[k]; if (q.felled && typeof q.felled === 'object') for (const k of tiles(Object.keys(q.felled))) if (num(q.felled[k])) s.felled[k] = q.felled[k]; if (spot(q.safe)) { s.safe = { x: q.safe.x, y: q.safe.y, z: q.safe.z }; if (s.fires.includes(q.safeId)) s.safeId = q.safeId; }
   s.bags = (Array.isArray(q.bags) ? q.bags : []).filter(spot).map((b) => ({ x: b.x, y: b.y, z: b.z, items: counts(b.items, RES) })).filter((b) => Object.keys(b.items).length); return s;
 }
 const theme = (t) => typeof t === 'string' && Object.hasOwn(THEMES, t), at = (p) => p && [p.x, p.y, p.z, p.face].every(num) && Math.abs(p.x) <= 1e6 && Math.abs(p.z) <= 1e6;
