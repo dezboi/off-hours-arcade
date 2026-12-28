@@ -60,18 +60,27 @@ export class UI {
   offer(o, what, verb, coins, pay, sold = false) { const row = el('div', 'recipe' + (sold ? ' done' : '')), mid = el('div'), b = el('button', 'go small alt'); mid.append(el('strong', '', NAMES[o.id].name + (o.n > 1 ? ' ×' + o.n : '')), el('p', '', what)); b.type = 'button'; if (sold) b.textContent = 'Sold'; else { b.append(this.pic('coin'), String(o.cost)); b.setAttribute('aria-label', `${verb}, ${o.cost} coins`); } b.disabled = sold || coins < o.cost; b.onclick = pay; row.append(this.pic(o.id), mid, b); return row; }
   // whether being able to make a thing is news: not for potions, nor for an upgrade that is there already
   fresh(r) { return !STEADY.has(r.make) && !(FITTINGS[r.make] && (this.g.stock(r.make) || this.g.holds(r.make))); }
+  // the buttons that turn a thing into coins: once, and all of it at one go when there is enough for more. `size` go each time, for `coins`.
+  // When the last of a thing is sold the next one moves up under the finger, so a quick second tap does nothing
+  cash(id, most, size, coins, verb, pay) {
+    const keys = el('div', 'keys'), name = NAMES[id].name;
+    for (const k of most > 1 ? [1, most] : [1]) {
+      const b = el('button', 'go small alt'), n = k * size, c = k * coins; b.type = 'button'; b.append(k > 1 ? `All ${n} for ` : verb === 'Trade' && most === 1 ? 'Trade for ' : `${verb} ${n} for `, this.pic('coin'), String(c)); b.setAttribute('aria-label', `${verb} ${n} ${name} for ${c} ${c === 1 ? 'coin' : 'coins'}`);
+      b.onclick = (tap) => { if (tap.timeStamp - (this.sold || -1e4) < 600) return; if (pay(k)) this.sfx('got'); this.fill(); if (k === most) this.sold = performance.now(); }; keys.append(b);
+    }
+    return keys;
+  }
   // spare materials, five for a coin and gems one by one. The list stays shut until it is asked for
   spares(box) {
     const g = this.g, list = Object.keys(RES).map((id) => [id, g.spare(id), price(id)]).filter(([, n, o]) => o && n >= o.n); if (!list.length) return;
     const pull = el('button', 'go small pull spares', 'Sell spare materials '); pull.type = 'button'; pull.append(el('i')); pull.setAttribute('aria-expanded', !!this.selling); pull.onclick = () => { this.selling = !this.selling; this.sfx('tap'); this.fill(); }; box.append(pull); if (!this.selling) return;
     for (const [id, n, o] of list) {
-      const row = el('div', 'recipe spare'), mid = el('div'), most = Math.floor(n / o.n), name = NAMES[id].name; mid.append(el('strong', '', name), el('p', '', `You have ${n}`)); const keys = el('div', 'keys'); row.append(this.pic(id), mid, keys);
-      for (const k of most > 1 ? [1, most] : [1]) { const b = el('button', 'go small alt'); b.type = 'button'; b.append(`${k === 1 ? 'Sell' : 'All'} ${k * o.n} for `, this.pic('coin'), String(k * o.coins)); b.setAttribute('aria-label', `Sell ${k * o.n} ${name} for ${k * o.coins} ${k * o.coins === 1 ? 'coin' : 'coins'}`); b.onclick = () => { if (g.sell(id, k)) this.sfx('got'); this.fill(); }; keys.append(b); } box.append(row);
+      const row = el('div', 'recipe spare'), mid = el('div'); mid.append(el('strong', '', NAMES[id].name), el('p', '', `You have ${n}`)); row.append(this.pic(id), mid, this.cash(id, Math.floor(n / o.n), o.n, o.coins, 'Sell', (k) => g.sell(id, k))); box.append(row);
     }
   }
   trades(box) {
     this.spares(box); const g = this.g, s = g.s;
-    const goods = Object.keys(TREASURE).filter((id) => id !== 'coin' && s.treasure[id]); box.append(el('h3', '', 'Trade treasure for coins')); if (!goods.length) box.append(el('p', 'none-yet', 'No treasure to trade yet. Your collection keeps a record of each kind you find, even after you trade it.')); for (const id of goods) { const row = el('div', 'recipe'), mid = el('div'), b = el('button', 'go small alt'); mid.append(el('strong', '', NAMES[id].name), el('p', '', `You have ${s.treasure[id]}`)); b.type = 'button'; b.append('Trade for ', this.pic('coin'), String(TREASURE[id].worth)); b.onclick = () => { g.trade(id); this.sfx('got'); this.fill(); }; row.append(this.pic(id), mid, b); box.append(row); }
+    const goods = Object.keys(TREASURE).filter((id) => id !== 'coin' && s.treasure[id]); box.append(el('h3', '', 'Trade treasure for coins')); if (!goods.length) box.append(el('p', 'none-yet', 'No treasure to trade yet. Your collection keeps a record of each kind you find, even after you trade it.')); for (const id of goods) { const row = el('div', 'recipe'), mid = el('div'); mid.append(el('strong', '', NAMES[id].name), el('p', '', `You have ${s.treasure[id]}`)); row.append(this.pic(id), mid, this.cash(id, s.treasure[id], 1, TREASURE[id].worth, 'Trade', (k) => g.trade(id, k))); box.append(row); }
   }
   // the secret menu's way to any world: a pulldown of them all, which opens in the page itself, and a button to go
   travel() {

@@ -320,7 +320,7 @@ export class Game {
   stash(id, n = STACK) { const s = this.s; n = Math.min(n, s.items[id] || 0); if (!n) return; this.less(s.items, id, n); s.home.store[id] = (s.home.store[id] || 0) + n; }
   fetch(id, n = STACK) { const st = this.s.home.store; n = Math.min(n, st[id] || 0); const left = this.give(id, n); this.less(st, id, n - left); return !left; }
   order(o) { const s = this.s; if ((s.treasure.coin || 0) < o.cost) return false; this.less(s.treasure, 'coin', o.cost); s.home.orders[o.id] = (s.home.orders[o.id] || 0) + o.n; return true; }
-  trade(id) { const s = this.s; if (id === 'coin' || !s.treasure[id]) return; this.less(s.treasure, id, 1); this.give('coin', TREASURE[id].worth); }
+  trade(id, times = 1) { const s = this.s, n = id === 'coin' ? 0 : Math.min(times, s.treasure[id] || 0); if (!n) return 0; this.less(s.treasure, id, n); this.give('coin', n * TREASURE[id].worth); return n * TREASURE[id].worth; }
   // whatever was sent for is on the doorstep the next time the player comes home
   deliver() { const h = this.s.home; for (const [id, n] of Object.entries(h.orders)) h.parcel[id] = (h.parcel[id] || 0) + n; h.orders = {}; }
   unwrap() { const h = this.s.home, got = {}; for (const [id, n] of Object.entries(h.parcel)) { const left = this.give(id, n); if (n - left) got[id] = n - left; if (left) h.parcel[id] = left; else delete h.parcel[id]; } return got; }
