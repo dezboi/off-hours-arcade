@@ -31,7 +31,7 @@ export const PLANTS = [['blossom', -2.2, 8.4, 1.05, 0.3], ['appletree', -2.4, 1.
 // what can be used, and the words shown over it
 export const USES = [
   { id: 'bench', level: 0, x: 2.3, z: 1.2, y: 1.5, label: 'Workbench' }, { id: 'brew', level: 0, x: 9.8, z: 1.2, y: 1.6, label: 'Alchemy table' }, { id: 'cook', level: 1, x: 0.75, z: 0.95, y: 1.5, label: 'Kitchen stove' }, { id: 'store', level: 0, x: 3.3, z: 6.9, y: 1.2, label: 'Storage chest' }, { id: 'pantry', level: 1, x: 4.75, z: 0.9, y: 2.2, label: 'Pantry' }, { id: 'bed', level: 2, x: 1.6, z: 6.3, y: 1.2, r: 1.8, label: 'Go to bed' }, { id: 'secret', level: 2, x: 8.6, z: 8.2, y: 2.3, r: 0.95, label: 'Bookshelf' }, { id: 'wardrobe', level: 2, x: 3, z: 4.4, y: 2.2, label: 'Wardrobe' },
-  { id: 'mail', level: 1, x: 6.9, z: 10.6, y: 1.5, label: 'Send for a delivery' }, { id: 'parcel', level: 1, x: 3.6, z: 9.75, y: 0.9, label: 'Open the parcel' },
+  { id: 'mail', level: 1, x: 6.9, z: 10.6, y: 1.5, label: 'Send for a delivery' }, { id: 'parcel', level: 1, x: 3.6, z: 9.75, y: 0.9, label: 'Open the parcel' }, { id: 'patch', level: 1, x: 4.2, z: -2.6, y: 0.8, r: 1.9, label: 'Pick the vegetables' },
 ];
 export const HEARTH = { level: 1, x: 1.2, z: 6.3 }, PARCEL = [3.6, 9.75];
 
@@ -77,7 +77,7 @@ export class House {
   }
   shutDoors() { for (const d of this.doors) { d.open = d.leaving = false; d.k = 0; d.far = undefined; } }
   // the nearest thing to use from here
-  near(p, parcel, goods = []) { let best = null, r = 9; for (const u of USES) { if (u.level !== this.level || (u.id === 'parcel' && !parcel)) continue; const d = Math.hypot(u.x - p.x, u.z - p.z); if (d < (u.r || 1.35) && d < r) { r = d; best = u; } }
+  near(p, parcel, goods = [], grown = true) { let best = null, r = 9; for (const u of USES) { if (u.level !== this.level || (u.id === 'parcel' && !parcel) || (u.id === 'patch' && !grown)) continue; const d = Math.hypot(u.x - p.x, u.z - p.z); if (d < (u.r || 1.35) && d < r) { r = d; best = u; } }
     for (const o of goods) { if (o.level !== this.level) continue; const [x0, z0, x1, z1] = roomOf(o), d = Math.hypot(p.x - Math.max(x0, Math.min(x1, p.x)), p.z - Math.max(z0, Math.min(z1, p.z))); if (d < 0.55 && d + 0.35 < r) { r = d + 0.35; best = { id: 'own', o, level: o.level, x: o.x, z: o.z, y: HOMEWARE[o.id].tall, label: HOMEWARE[o.id].name }; } } return best;
   }
   // Is there room for a bought thing here? It may stand on a rug, but not in a doorway, on the stairs, or on the explorer's toes.
