@@ -3,6 +3,8 @@ const KEY = 'isometry.save'; export const VERSION = 7;
 import { blank, blankPlace } from './game.js';
 import { THEMES } from './themes.js';
 import { WIDE, LONG, inTheWay } from './house.js';
+import { GEMS } from './arms.js';
+import { suits } from './powers.js';
 import { RES, OTHER, FOOD, TREASURE, WEAPON, DIGGER, WORN, STACK, SLOTS, PURSE, CLOTHES, HOMEWARE, ROOMFUL, MOVES, PLANS, TOOL, LESSONS } from './items.js';
 const num = (v) => typeof v === 'number' && Number.isFinite(v);
 const counts = (o, ...lists) => tally(o, STACK * SLOTS, lists), tally = (o, most, lists) => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).filter(([k, n]) => lists.some((l) => Object.hasOwn(l, k)) && Number.isInteger(n) && n > 0).map(([k, n]) => [k, Math.min(n, most)]));
@@ -15,6 +17,7 @@ function carried(q) {
   s.known = [...new Set([...(Array.isArray(q.known) ? q.known.filter((k) => typeof k === 'string' && Object.hasOwn(TREASURE, k)) : []), ...Object.keys(s.treasure)])]; s.time = num(q.time) ? Math.max(0, q.time) : 0; for (const k of ['store', 'orders', 'parcel']) { s.home[k] = counts(q.home?.[k], RES, OTHER, FOOD); delete s.home[k].charm; }
   if (Array.isArray(q.clothes)) s.clothes = [...new Set(q.clothes.filter((k) => typeof k === 'string' && Object.hasOwn(CLOTHES, k) && CLOTHES[k].cost))]; for (const k in s.look) { const c = q.look?.[k]; if (typeof c === 'string' && Object.hasOwn(CLOTHES, c) && CLOTHES[c].part === k && (!CLOTHES[c].cost || s.clothes.includes(c))) s.look[k] = c; }
   if (Array.isArray(q.moves)) s.moves = [...new Set(q.moves.filter((k) => typeof k === 'string' && Object.hasOwn(MOVES, k)))]; if (s.moves.includes(q.move)) s.move = q.move; if (Array.isArray(q.brews)) s.brews = LESSONS.filter((k) => q.brews.includes(k)); for (const [k, most] of Object.entries(PLANS)) { const n = q.scraps?.[k]; if (Number.isInteger(n) && n > 0) s.scraps[k] = Math.min(n, most); }
+  for (const id of s.gear) { const o = q.fit?.[id]; if (!WEAPON[id] || !o || typeof o !== 'object') continue; const f = {}; if (typeof o.gem === 'string' && Object.hasOwn(GEMS, o.gem)) f.gem = o.gem; if (typeof o.part === 'string' && Object.hasOwn(OTHER, o.part) && suits(o.part, WEAPON[id])) f.part = o.part; if (f.gem || f.part) s.fit[id] = f; }
   if (num(q.home?.reaped)) s.home.reaped = Math.min(s.time, q.home.reaped);
   s.home.set = (Array.isArray(q.home?.set) ? q.home.set : []).filter((o) => o && typeof o.id === 'string' && Object.hasOwn(HOMEWARE, o.id) && [0, 1, 2].includes(o.level) && [0, 1, 2, 3].includes(o.turn) && num(o.x) && num(o.z) && o.x > 0 && o.x < WIDE && o.z > 0 && o.z < LONG).slice(0, ROOMFUL).map((o) => ({ id: o.id, level: o.level, x: o.x, z: o.z, turn: o.turn }));
   // the alchemy table came later: whatever stood in its place is waiting to be put down again
