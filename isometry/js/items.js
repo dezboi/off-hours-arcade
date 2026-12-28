@@ -15,6 +15,9 @@ export const RES = {
   titanium: { name: 'Titanium', from: 'Dug up in the moon-base’s yards and gardens, and in chests there', world: 'moonbase' }, opal: { name: 'Earthlight opal', from: 'Buried where the moon-base glints', world: 'moonbase' }, fuse: { name: 'Spare fuse', from: 'Dug up in the moon-base, and in chests there', world: 'moonbase' }, labgel: { name: 'Jar of lab jelly', from: 'Lab jellies in the moon-base', world: 'moonbase' }, vine: { name: 'Wriggling vine', from: 'Sproutlings in the moon-base', world: 'moonbase' }, servo: { name: 'Strong little motor', from: 'Loader robots in the moon-base', world: 'moonbase' }, sparkjar: { name: 'Bottled spark', from: 'Zap flies in the moon-base', world: 'moonbase' }, airfilter: { name: 'Air filter', from: 'Vacuum robots in the moon-base', world: 'moonbase' },
   chrome: { name: 'Bright chrome', from: 'In chests in the skyscraper, and dug up in its gardens', world: 'skyscraper' }, topaz: { name: 'Sunset topaz', from: 'Buried where the skyscraper’s gardens glint, and in chests', world: 'skyscraper' }, paperclip: { name: 'Giant paperclip', from: 'In chests in the skyscraper, and dug up in its gardens', world: 'skyscraper' }, inkpot: { name: 'Pot of ink', from: 'Inkblots in the skyscraper', world: 'skyscraper' }, staples: { name: 'Strip of staples', from: 'Staplers in the skyscraper', world: 'skyscraper' }, caster: { name: 'Squeaky wheel', from: 'Tea trolleys in the skyscraper', world: 'skyscraper' }, crispfold: { name: 'Crisp paper', from: 'Paper planes in the skyscraper', world: 'skyscraper' }, coffeebeans: { name: 'Hot coffee beans', from: 'Coffee machines in the skyscraper', world: 'skyscraper' },
   moonsilver: { name: 'Moonsilver', from: 'Dug up on the moon, and in chests there', world: 'moon' }, starstone: { name: 'Starstone', from: 'Buried where the moon glints', world: 'moon' }, moonice: { name: 'Moon ice', from: 'Dug up on the moon', world: 'moon' }, stardust: { name: 'Stardust', from: 'Dustlings on the moon', world: 'moon' }, claw: { name: 'Moon crab claw', from: 'Moon crabs', world: 'moon' }, silk: { name: 'Worm silk', from: 'Crater worms on the moon', world: 'moon' }, glimmer: { name: 'Glimmer wing', from: 'Star mites on the moon', world: 'moon' },
+  // flowers and the like, for potions. BLOOMS in kinds.js says what they are picked from
+  petals: { name: 'Flower petals', from: 'Picked from flowering trees and bushes' }, hollyberries: { name: 'Holly berries', from: 'Picked from holly in the mountains', world: 'mountain' }, desertbloom: { name: 'Desert blossom', from: 'Picked from cactus and bushes in the desert', world: 'desert' }, emberbuds: { name: 'Ember buds', from: 'Picked from ash trees and cinder bushes in the volcanic lands', world: 'volcano' }, moonbloom: { name: 'Moon blossom', from: 'Picked from silver bushes and puffball trees on the moon', world: 'moon' }, oddbloom: { name: 'Coral blossom', from: 'Picked from coral trees and spore pods in alien worlds', world: 'alien' },
+  heartquartz: { name: 'Heart quartz', from: 'Inside rocks, now and then, when a pickaxe breaks them' }, goldscale: { name: 'Golden scale', from: 'Fished up now and then, once you have a rod and tackle' },
   ringshard: { name: 'Shard of Saturn’s ring', from: 'Buried, very rarely, where the moon glints', world: 'moon' },
   alloy: { name: 'Strange alloy', from: 'Dug up in alien worlds, and in chests there', world: 'alien' }, voidgem: { name: 'Void gem', from: 'Buried where alien ground glints', world: 'alien' }, circuit: { name: 'Old circuit', from: 'Drones, and dug up in alien worlds', world: 'alien' }, goo: { name: 'Three-eyed goo', from: 'Blobs in alien worlds', world: 'alien' }, sap: { name: 'Snapper sap', from: 'Snappers in alien worlds', world: 'alien' }, lens: { name: 'Stalker lens', from: 'Stalkers in alien worlds', world: 'alien' },
 };
@@ -50,21 +53,37 @@ export const WEAPON = {
   watercannon: { name: 'Water cannon', hurt: 4.5, reach: 9, arc: 0.5, time: 0.55, shove: 13, shoots: 'waterjet', fast: 14, splash: 1.5 },
   // beam: straight through every monster in a line, as far as `reach`
   raygun: { name: 'Ray gun', hurt: 5, reach: 10, arc: 0.5, time: 0.6, shove: 5, shoots: 'ray', beam: 0.13 },
+  // chain: lightning, which jumps on to this many more monsters close by, a little weaker each time
+  stormstaff: { name: 'Storm staff', hurt: 6, reach: 9.5, arc: 0.5, time: 0.62, shove: 5, shoots: 'storm', chain: 3 },
   durendal: { name: 'Durendal the Super Sword', hurt: 100, reach: 1.7, arc: 1.6, time: 0.3, shove: 8 }, // only from the secret menu at home
 };
 export const DIGGER = { shovel: { name: 'Shovel-pick', digs: 3, luck: 0 }, copperspade: { name: 'Copper shovel-pick', digs: 2, luck: 0.12 }, amberspade: { name: 'Amber shovel-pick', digs: 1, luck: 0.25 }, ironpick: { name: 'Iron pick', digs: 1, luck: 0.38 }, stardrill: { name: 'Star drill', digs: 1, luck: 0.5 } };
 // how: when it works, for things that aren’t simply always on
 export const WORN = { rope: { name: 'Rope', does: 'Climb down any cliff, however deep', how: 'Just walk over the edge.' }, pcad: { name: 'P-CAD', does: 'The Pneumatic Climbing Assistance Device shoots a piton to the top of any cliff and pulls you up', how: 'Face a cliff and press Climb.' }, vest: { name: 'Shell vest', does: 'Hits hurt half as much' }, boots: { name: 'Springy boots', does: 'Walk faster' }, finder: { name: 'Treasure finder', does: 'Points to the nearest treasure' }, armour: { name: 'Iron armour', does: 'Hits hurt a third as much' }, cloak: { name: 'Gliding cloak', does: 'Float down from any height' },
   striders: { name: 'Sand striders', does: 'Walk much faster' }, ward: { name: 'Ember ward', does: 'Lava and fire can’t hurt you' }, moonboots: { name: 'Moon boots', does: 'Jump up onto ledges two steps high' }, belt: { name: 'Shield belt', does: 'Stops one hit every ten seconds' },
-  skates: { name: 'Roller skates', does: 'The fastest way to get about' }, umbrella: { name: 'Sturdy umbrella', does: 'Thrown and squirted things bounce off' }, wellies: { name: 'Yellow wellies', does: 'Water never slows you down' }, gloves: { name: 'Garden gloves', does: 'Pick twice as much fruit' },
+  skates: { name: 'Roller skates', does: 'The fastest way to get about' }, umbrella: { name: 'Sturdy umbrella', does: 'Thrown and squirted things bounce off' }, wellies: { name: 'Yellow wellies', does: 'Water never slows you down' }, gloves: { name: 'Garden gloves', does: 'Pick twice as much fruit and twice as many flowers' },
   magnet: { name: 'Pocket magnet', does: 'Whatever you find flies to you from further away' }, medipack: { name: 'Medical backpack', does: 'Hearts slowly come back by themselves' }, goldbadge: { name: 'Executive badge', does: 'Every old coin you find counts as two' }, slippers: { name: 'Hotel slippers', does: 'Monsters don’t notice you until you are close' } };
-export const OTHER = { tonic: { name: 'Root tonic', does: 'Heals three hearts' }, charm: { name: 'Heart charm', does: 'One more heart, for good' },
+// tools that are used with the button beside a rock or a pond. breaks: how many blows bring down a rock
+export const TOOL = {
+  pickaxe: { name: 'Pickaxe', does: 'Breaks up the rocks that stand about, for the minerals inside', how: 'Stand by a rock and press Break.', hurt: 1.5, reach: 1.25, arc: 1.5, time: 0.5, shove: 8, breaks: 4 },
+  rod: { name: 'Fishing rod', does: 'Catches fish in ponds and springs, once you have tackle', how: 'Face the deep water of a pond and press Fish. When the float goes under, press Reel in.' }, tackle: { name: 'Fishing tackle', does: 'Hooks, line and a float for a fishing rod', how: 'It works with the fishing rod.' },
+};
+// Potions, mixed at the alchemy table at home. learned: its recipe has to be found first, on a potion scroll. gives, time: what drinking it does, and for how long
+export const POTION = {
+  tonic: { name: 'Root tonic', does: 'Heals three hearts' }, charm: { name: 'Heart potion', does: 'One more heart, for good', learned: 1 },
+  swiftbrew: { name: 'Swift potion', does: 'Faster for a minute', gives: 'swift', time: 60, learned: 1 }, mightbrew: { name: 'Mighty potion', does: 'Hits twice as hard for a minute', gives: 'might', time: 60, learned: 1 }, luckbrew: { name: 'Lucky potion', does: 'Better finds for three minutes', gives: 'lucky', time: 180, learned: 1 },
+  // brewed from what flowers. world: a scroll only teaches it once that world has been seen
+  petaltea: { name: 'Petal tea', does: 'Heals five hearts' }, guardbrew: { name: 'Holly potion', does: 'Nothing can hurt you for 20 seconds', gives: 'guard', time: 20, learned: 1, world: 'mountain' }, sunbrew: { name: 'Sun potion', does: 'Hearts come back by themselves for two minutes', gives: 'mend', time: 120, learned: 1, world: 'desert' },
+  emberbrew: { name: 'Ember potion', does: 'Your weapon burns monsters for three minutes', gives: 'heated', time: 180, learned: 1, world: 'volcano' }, moonbrew: { name: 'Seeker potion', does: 'Points to treasure for two minutes', gives: 'scan', time: 120, learned: 1, world: 'moon' }, oddbrew: { name: 'Bouncy potion', does: 'Jump much higher for a minute', gives: 'bouncy', time: 60, learned: 1, world: 'alien' },
+};
+export const OTHER = { ...POTION,
   candle: { name: 'Strange candle', does: 'It will not light by itself. Look under Make' }, litcandle: { name: 'Lit candle', does: 'Takes you to the prison planet of Saturn. It never burns down' } };
 // food: heals: hearts it gives back
-const VENDED = 'From a vending machine in the skyscraper', SOLD = 'Sold in the city', DINER = 'Sold at diners in the suburbs', GRILL = 'Cooked on a barbecue in the suburbs', MACHINE = 'From a food machine in the moon-base';
+const VENDED = 'From a vending machine in the skyscraper', SOLD = 'Sold in the city', DINER = 'Sold at diners in the suburbs', GRILL = 'Cooked at a campfire, a barbecue or the stove at home', MACHINE = 'From a food machine in the moon-base';
 export const FOOD = {
   apple: { name: 'Apple', heals: 1, from: 'Picked from apple trees' }, berries: { name: 'Red berries', heals: 0.5, from: 'Picked from berry bushes' }, rowanberries: { name: 'Rowan berries', heals: 0.5, from: 'Picked from rowan trees in the mountains' }, juniperberries: { name: 'Juniper berries', heals: 0.5, from: 'Picked from juniper bushes in the mountains' },
   dates: { name: 'Dates', heals: 1, from: 'Picked from date palms in the desert' }, pears: { name: 'Prickly pears', heals: 0.5, from: 'Picked from cactus in the desert' }, firepeppers: { name: 'Fire peppers', heals: 1, from: 'Picked from ember bushes in the volcanic lands' }, moonmelon: { name: 'Moon melon', heals: 2, from: 'Picked from vines on the moon' }, bubblefruit: { name: 'Bubble fruit', heals: 1, from: 'Picked from bushes in alien worlds' },
+  coconut: { name: 'Coconut', heals: 1, from: 'Picked from palms in the desert' }, lanternfruit: { name: 'Lantern fruit', heals: 1, from: 'Picked from lantern trees on the moon' }, sunbubbles: { name: 'Sun bubbles', heals: 1, from: 'Picked from bubble trees and tendrils in alien worlds' },
   tomatoes: { name: 'Tomatoes', heals: 0.5, from: 'Picked from pots in the city' }, peaches: { name: 'Peach', heals: 1, from: 'Picked from peach trees in the suburbs' }, strawberries: { name: 'Strawberries', heals: 0.5, from: 'Picked from kitchen gardens in the suburbs' },
   spacebeans: { name: 'Space beans', heals: 1, from: 'Picked from racks in the moon-base' }, lemons: { name: 'Lemons', heals: 0.5, from: 'Picked from potted trees in the skyscraper' },
   candybar: { name: 'Candy bar', heals: 1, from: VENDED }, chips: { name: 'Bag of chips', heals: 1, from: VENDED }, soda: { name: 'Can of soda', heals: 0.5, drink: 1, from: VENDED }, peanuts: { name: 'Salted peanuts', heals: 0.5, from: VENDED }, cupcake: { name: 'Cupcake', heals: 1.5, from: VENDED },
@@ -72,6 +91,8 @@ export const FOOD = {
   lollipop: { name: 'Swirly lollipop', heals: 0.5, from: SOLD }, gumdrops: { name: 'Bag of gumdrops', heals: 1, from: SOLD }, icecone: { name: 'Ice cream cone', heals: 1, from: SOLD }, sundae: { name: 'Ice cream sundae', heals: 2.5, from: SOLD },
   burger: { name: 'Cheeseburger', heals: 3, from: DINER }, pancakes: { name: 'Stack of pancakes', heals: 2, from: DINER }, milkshake: { name: 'Milkshake', heals: 1, drink: 1, from: DINER },
   fruitskewer: { name: 'Grilled fruit skewer', heals: 3, from: GRILL }, veggieskewer: { name: 'Grilled vegetable skewer', heals: 3, from: GRILL }, toast: { name: 'Hot buttered toast', heals: 2.5, from: GRILL }, grilldog: { name: 'Grilled hot dog', heals: 3, from: GRILL }, toastie: { name: 'Toasted sandwich', heals: 4.5, from: GRILL },
+  perch: { name: 'Striped perch', heals: 0.5, from: 'Fished from ponds in the plain' }, trout: { name: 'Mountain trout', heals: 0.5, from: 'Fished from ponds in the mountains' }, sunfish: { name: 'Desert sunfish', heals: 0.5, from: 'Fished from springs in the desert' },
+  grilledfish: { name: 'Grilled fish', heals: 3.5, from: GRILL }, roastmelon: { name: 'Roasted moon melon', heals: 4, from: GRILL },
   souptube: { name: 'Tube of soup', heals: 1, from: MACHINE }, astrocream: { name: 'Astronaut ice cream', heals: 1, from: MACHINE }, starnoodles: { name: 'Cup of star noodles', heals: 2, from: MACHINE }, mooncheese: { name: 'Moon cheese', heals: 1.5, from: MACHINE }, fizzpouch: { name: 'Pouch of fizz', heals: 0.5, drink: 1, from: MACHINE },
   bread: { name: 'Fresh loaf', heals: 1.5, from: 'Delivered to your home' }, cheese: { name: 'Wheel of cheese', heals: 2, from: 'Delivered to your home' }, stew: { name: 'Hearty stew', heals: 4, from: 'Delivered to your home' }, pie: { name: 'Fruit pie', heals: 5, from: 'Delivered to your home' },
 };
@@ -105,7 +126,7 @@ export const HOMEWARE = {
   beanbag: { name: 'Beanbag', does: 'Soft, round and red', cost: 10, half: [0.38, 0.38], tall: 0.6 }, knotstatue: { name: 'Golden knot', does: 'A piece of modern art', cost: 20, half: [0.32, 0.32], tall: 1.2 }, arcadegame: { name: 'Arcade game', does: 'Straight from the arcade floor', cost: 30, half: [0.42, 0.42], tall: 1.85 },
 };
 export const ROOMFUL = 24;                              // how many bought things the home holds
-export const POWER = { swift: { name: 'Swift feather', does: 'Faster for a while', time: 20 }, might: { name: 'Mighty berry', does: 'Hits twice as hard for a while', time: 20 }, guard: { name: 'Guard stone', does: 'Nothing can hurt you for a while', time: 12 }, lucky: { name: 'Lucky wish', does: 'Better finds for a while', time: 90 }, dog: { name: 'Friendly dog', does: 'Sniffs out buried things for a while', time: 180 }, scan: { name: 'Treasure scan', does: 'Points to the nearest treasure for a while', time: 90 }, heart: { name: 'Heart' } };
+export const POWER = { swift: { name: 'Swift feather', does: 'Faster for a while', time: 20 }, might: { name: 'Mighty berry', does: 'Hits twice as hard for a while', time: 20 }, guard: { name: 'Guard stone', does: 'Nothing can hurt you for a while', time: 12 }, lucky: { name: 'Lucky wish', does: 'Better finds for a while', time: 90 }, dog: { name: 'Friendly dog', does: 'Sniffs out buried things for a while', time: 180 }, heated: { name: 'Glowing weapon', does: 'Your weapon hits harder and sets monsters alight for a while', time: 180 }, scan: { name: 'Treasure scan', does: 'Points to the nearest treasure for a while', time: 90 }, mend: { name: 'Sunshine', does: 'Hearts come back by themselves for a while', time: 120 }, bouncy: { name: 'Bouncy feet', does: 'Jump much higher for a while', time: 60 }, heart: { name: 'Heart' } };
 // Abilities, each learned from a book. Every one that has been learned is kept, but only one is in use at a time.
 export const MOVES = {
   flyingkick: { name: 'Flying kick', does: 'Leap at a monster, feet first', how: 'Jump, then attack while you are in the air.' }, spinstrike: { name: 'Spin strike', does: 'Hit everything around you at once', how: 'Hold the attack button down.' }, openpalm: { name: 'Open palm', does: 'Throw monsters far back', how: 'Every hit up close does it.' },
@@ -113,9 +134,13 @@ export const MOVES = {
   // lesson: only taught, at the school in the suburbs or a hologram table in the moon-base, and never found in a book
   groundpound: { name: 'Ground pound', does: 'Land with a thump that hurts and throws back everything around you', how: 'Jump, then attack while you are in the air.', lesson: 1 },
   chargedshot: { name: 'Charged shot', does: 'One shot more than three times as strong', how: 'With a weapon that shoots, hold the attack button until the light turns white, then let go.', lesson: 1 },
+  // read from the scroll in a desert ruin
+  stoneskin: { name: 'Stone skin', does: 'Hits hurt half as much', how: 'It works by itself.', lesson: 1 },
 };
 // plans for weapons, torn into scraps of paper: how many scraps make up each one. PLANNED: the plan that scraps found in a world belong to, until it is whole
-export const PLANS = { boltthrower: 3, watercannon: 4, raygun: 5 }, PLANNED = { city: 'boltthrower', suburb: 'watercannon', moonbase: 'raygun' }, PAPER = { scrap: { name: 'Scrap of paper', does: 'Part of a plan for a weapon' } };
+export const PLANS = { boltthrower: 3, watercannon: 4, raygun: 5, stormstaff: 5 }, PLANNED = { city: 'boltthrower', suburb: 'watercannon', moonbase: 'raygun', volcano: 'stormstaff', moon: 'stormstaff' }, PAPER = { scrap: { name: 'Scrap of paper', does: 'Part of a plan for a weapon' }, page: { name: 'Potion scroll', does: 'Teaches you to mix a new potion' } };
+// the order in which potion scrolls teach, but for those of a world that has not been seen yet
+export const LESSONS = ['swiftbrew', 'charm', 'luckbrew', 'guardbrew', 'sunbrew', 'emberbrew', 'moonbrew', 'oddbrew', 'mightbrew'];
 // The city's stores and carts, used from the street, with their prices in old coins. n: how many come for that price. parts: a clothes store, and what it sells
 const at = (id, cost, n = 1) => ({ id, cost, n });
 export const STALLS = {
@@ -127,6 +152,8 @@ export const STALLS = {
   school: { name: 'School', goods: [at('groundpound', 25)] }, firestation: { name: 'Fire station', scraps: 2, goods: [at('scrap', 10)] },
   // the moon-base. wear: exactly these clothes
   foodmachine: { name: 'Food machine', goods: [at('souptube', 1), at('astrocream', 1), at('fizzpouch', 1, 2), at('mooncheese', 2), at('starnoodles', 2)] }, suitrack: { name: 'Space suits', wear: ['spacehelmet', 'spacesuit', 'spacepants', 'spaceboots'] }, holotable: { name: 'Hologram table', goods: [at('chargedshot', 30)] },
+  // the traveling trader, one for each wild world. Each has either a scrap or a potion scroll, never both (see `Game.goods`)
+  ...Object.fromEntries(Object.entries({ plain: [at('bread', 2), at('cheese', 2), at('pie', 5)], mountain: [at('cocoa', 1), at('stew', 4), at('bread', 2)], desert: [at('dates', 1, 2), at('soda', 1), at('sandwich', 3)], volcano: [at('icecone', 1), at('milkshake', 1), at('burger', 3)], moon: [at('fizzpouch', 1, 2), at('mooncheese', 2), at('starnoodles', 2)] }).map(([k, food]) => ['trader_' + k, { name: 'Traveling trader', goods: [at('scrap', 10), at('page', 20), ...food] }])),
   hats: { name: 'Hat store', parts: ['hat', 'face', 'neck'] }, shoes: { name: 'Shoe store', parts: ['feet', 'legs', 'top'] },
 };
 // the arcade: what one coin can win, and how often
@@ -139,24 +166,40 @@ export const SEARCH = {
   // the moon-base
   labbench: { finds: 1, loot: { scrap: 32, none: 26, labgel: 14, fuse: 12, coin1: 10, sparkjar: 6 } }, locker: { finds: 1, lurk: 0.12, who: 'labjelly', loot: { coin1: 24, titanium: 16, fuse: 14, scrap: 13, none: 11, missionpatch: 7, coin3: 6, astrocream: 5, astrowatch: 4 } },
   cargo: { finds: 2, lurk: 0.14, who: 'sproutling', loot: { titanium: 26, coin1: 20, fuse: 20, scrap: 9, souptube: 7, tinrocket: 6, coin3: 6, sparkjar: 4, opal: 2 } },
+  // the wild worlds
+  hollowlog: { finds: 1, lurk: 0.1, who: 'slime', loot: { none: 24, coin1: 24, root: 13, flint: 11, berries: 10, copper: 7, scrap: 6, page: 3, egg: 2 } }, ribs: { finds: 1, lurk: 0.08, who: 'scorpion', loot: { none: 28, coin1: 24, gold: 13, desertglass: 11, spine: 9, scrap: 5, page: 3, scarab: 4, turquoise: 2 } },
+  meteorite: { finds: 1, loot: { none: 26, coin1: 18, moonsilver: 19, stardust: 13, scrap: 9, meteor: 6, starstone: 4, page: 3 } }, claypot: { finds: 1, lurk: 0.06, who: 'scorpion', loot: { none: 16, coin1: 32, coin3: 13, gold: 13, clay: 10, scarab: 5, turquoise: 4, page: 4, urn: 3 } },
+  crashedprobe: { finds: 3, loot: { scrap: 38, circuit: 15, titanium: 15, fuse: 12, moonsilver: 8, sparkjar: 6, opal: 3, starstone: 3 } },
 };
+// what comes out of a rock, by what is left of it. Crystals and the like hold gems much more often
+const stone = (ore, gem, more) => ({ [ore]: 42, [gem]: 5, heartquartz: 8, ...more });
+export const MINERALS = { pebbles: stone('flint', 'amber', { copper: 34, clay: 6 }), scree: stone('iron', 'crystal', { flint: 26, copper: 10 }), sandstones: stone('gold', 'turquoise', { flint: 20, desertglass: 22 }), cinders: stone('obsidian', 'firegem', { sulphur: 28, iron: 10 }), moonstones: stone('moonsilver', 'starstone', { moonice: 28, flint: 8 }), alienstones: stone('alloy', 'voidgem', { circuit: 16, copper: 14 }) };
+export const GEMMED = { icecrystal: 1, obsidianshard: 1, bluecrystal: 1, pinkcrystal: 1, meteorite: 1 };
+// what bites, in the worlds with ponds or springs to fish in
+export const FISHING = Object.fromEntries([['plain', 'perch'], ['mountain', 'trout'], ['desert', 'sunfish']].map(([k, fish]) => [k, { [fish]: 66, goldscale: 8, treasure: 9, coin2: 9, extra: 8 }]));
 // what a coin in a birdbath brings, besides the birds
 export const GIFTS = { none: 30, heart: 26, swift: 16, seeds: 10, coin2: 8, might: 6, marble: 4 };
-// what a barbecue does to food that is carried: how many go into one, and what they can be
+// what a campfire, a barbecue or the stove at home does to food: how many go into one, and what they can be
 export const COOKING = {
-  fruitskewer: { n: 2, from: ['apple', 'peaches', 'strawberries', 'berries', 'dates', 'pears', 'lemons', 'bubblefruit', 'rowanberries', 'juniperberries'] }, veggieskewer: { n: 2, from: ['tomatoes', 'firepeppers', 'spacebeans'] }, toast: { n: 1, from: ['bread'] }, grilldog: { n: 1, from: ['hotdog'] }, toastie: { n: 1, from: ['sandwich'] },
+  fruitskewer: { n: 2, from: ['apple', 'peaches', 'strawberries', 'berries', 'dates', 'pears', 'lemons', 'bubblefruit', 'rowanberries', 'juniperberries', 'coconut', 'lanternfruit', 'sunbubbles'] }, veggieskewer: { n: 2, from: ['tomatoes', 'firepeppers', 'spacebeans'] }, toast: { n: 1, from: ['bread'] }, grilledfish: { n: 1, from: ['perch', 'trout', 'sunfish'] }, roastmelon: { n: 1, from: ['moonmelon'] }, grilldog: { n: 1, from: ['hotdog'] }, toastie: { n: 1, from: ['sandwich'] },
 };
 export const LOOT = { coin: 6, bolts: 4, steel: 2, copper: 2, wood: 2, scrap: 3.4, book: 0.5, tramtoken: 1, pocketwatch: 0.4 };
-export const NAMES = Object.assign({}, RES, TREASURE, WEAPON, DIGGER, WORN, OTHER, FOOD, POWER, CLOTHES, HOMEWARE, MOVES, PAPER);
+export const NAMES = Object.assign({}, RES, TREASURE, WEAPON, DIGGER, WORN, TOOL, OTHER, FOOD, POWER, CLOTHES, HOMEWARE, MOVES, PAPER);
 
 const hearts = (n) => `${n} ${n === 1 ? 'heart' : 'hearts'} a hit`;
 const axe = (id) => hearts(WEAPON[id].hurt) + `, and fells a tree in ${WEAPON[id].chops === 1 ? 'one chop' : WEAPON[id].chops + ' chops'}`;
-// after: only shown once that thing has been bought. A weapon in PLANS is only shown once all its scraps are found. bench: can only be made at the workbench at home
+// after: only shown once that thing has been bought. A weapon in PLANS is only shown once all its scraps are found, and a potion marked `learned` once it has been read about.
+// Potions are mixed at the alchemy table at home, and everything else is made at the workbench there (the user's decision, 2026-12-28)
 export const RECIPES = [
   { make: 'litcandle', after: 'candle', need: { candle: 1, ringshard: 1 }, does: 'Takes you to the prison planet of Saturn' },
-  { make: 'tonic', need: { root: 2, gel: 1 }, does: OTHER.tonic.does }, { make: 'charm', need: { amber: 1, gel: 4, flint: 3 }, does: OTHER.charm.does },
-  { make: 'rope', bench: 1, need: { root: 6 }, does: WORN.rope.does }, { make: 'pcad', bench: 1, need: { copper: 8, wood: 6, gel: 4, flint: 4 }, does: WORN.pcad.does },
-  { make: 'flintaxe', bench: 1, need: { flint: 4, root: 4 }, does: axe('flintaxe') }, { make: 'copperaxe', bench: 1, need: { copper: 6, wood: 5, root: 2 }, does: axe('copperaxe') }, { make: 'ironaxe', bench: 1, world: 'mountain', need: { iron: 7, wood: 6, core: 1 }, does: axe('ironaxe') }, { make: 'plasmaaxe', bench: 1, world: 'alien', need: { voidgem: 2, alloy: 8, sap: 2, wood: 8 }, does: axe('plasmaaxe') },
+  { make: 'tonic', need: { root: 2, gel: 1 }, does: OTHER.tonic.does }, { make: 'charm', need: { heartquartz: 1, goldscale: 1, amber: 1, root: 2 }, does: OTHER.charm.does },
+  { make: 'petaltea', need: { petals: 5, root: 1 }, does: OTHER.petaltea.does }, { make: 'swiftbrew', need: { petals: 3, stinger: 2, berries: 3 }, does: OTHER.swiftbrew.does }, { make: 'mightbrew', need: { shell: 2, thorn: 2, heartquartz: 1 }, does: OTHER.mightbrew.does }, { make: 'luckbrew', need: { goldscale: 1, petals: 4, gel: 2 }, does: OTHER.luckbrew.does },
+  { make: 'guardbrew', world: 'mountain', need: { hollyberries: 5, frostgel: 2, amber: 1 }, does: OTHER.guardbrew.does }, { make: 'sunbrew', world: 'desert', need: { desertbloom: 5, dates: 2, root: 1 }, does: OTHER.sunbrew.does }, { make: 'emberbrew', world: 'volcano', need: { emberbuds: 5, sulphur: 1, thorn: 1 }, does: OTHER.emberbrew.does },
+  { make: 'moonbrew', world: 'moon', need: { moonbloom: 5, lanternfruit: 1, gel: 1 }, does: OTHER.moonbrew.does }, { make: 'oddbrew', world: 'alien', need: { oddbloom: 5, sunbubbles: 2, gel: 1 }, does: OTHER.oddbrew.does },
+  { make: 'pickaxe', need: { flint: 5, copper: 4, root: 3 }, does: TOOL.pickaxe.does }, { make: 'rod', need: { wood: 4, root: 4 }, does: TOOL.rod.does }, { make: 'tackle', need: { stinger: 2, copper: 2, root: 2 }, does: TOOL.tackle.does },
+  { make: 'stormstaff', need: { starstone: 2, moonsilver: 6, firegem: 2, wood: 6 }, does: hearts(6) + ', from far away, and the lightning jumps from monster to monster' },
+  { make: 'rope', need: { root: 6 }, does: WORN.rope.does }, { make: 'pcad', need: { copper: 8, wood: 6, gel: 4, flint: 4 }, does: WORN.pcad.does },
+  { make: 'flintaxe', need: { flint: 4, root: 4 }, does: axe('flintaxe') }, { make: 'copperaxe', need: { copper: 6, wood: 5, root: 2 }, does: axe('copperaxe') }, { make: 'ironaxe', world: 'mountain', need: { iron: 7, wood: 6, core: 1 }, does: axe('ironaxe') }, { make: 'plasmaaxe', world: 'alien', need: { voidgem: 2, alloy: 8, sap: 2, wood: 8 }, does: axe('plasmaaxe') },
   { make: 'flintsword', need: { flint: 4, root: 3 }, does: hearts(1.5) }, { make: 'coppersword', need: { copper: 6, clay: 4, root: 2 }, does: hearts(2) }, { make: 'amberblade', need: { amber: 3, copper: 8, stinger: 3 }, does: hearts(3) + ', longer reach' },
   { make: 'copperspade', need: { copper: 4, root: 4 }, does: 'Digs in two strikes and finds more' }, { make: 'amberspade', need: { amber: 2, copper: 6, thorn: 3 }, does: 'Digs in one strike and finds much more' },
   { make: 'vest', need: { shell: 4, thorn: 3, root: 3 }, does: WORN.vest.does }, { make: 'boots', need: { gel: 6, root: 3 }, does: WORN.boots.does }, { make: 'finder', need: { amber: 1, copper: 3, clay: 3 }, does: WORN.finder.does },
@@ -175,7 +218,7 @@ export const RECIPES = [
 ];
 // the groups on the Make page, in order. short: the words on its button. A new recipe finds its own group by what it makes
 export const SORTS = {
-  potions: { name: 'Potions and charms', short: 'Potions', has: (id) => OTHER[id] }, weapons: { name: 'Weapons', short: 'Weapons', has: (id) => WEAPON[id] && !WEAPON[id].chops }, axes: { name: 'Axes', short: 'Axes', has: (id) => WEAPON[id]?.chops },
-  digging: { name: 'Digging tools', short: 'Digging', has: (id) => DIGGER[id] }, climbing: { name: 'Climbing gear', short: 'Climbing', has: (id) => id === 'rope' || id === 'pcad' }, wear: { name: 'Things to wear and carry', short: 'Wear', has: (id) => WORN[id] && id !== 'rope' && id !== 'pcad' },
+  potions: { name: 'Potions', short: 'Potions', has: (id) => POTION[id] }, weapons: { name: 'Weapons', short: 'Weapons', has: (id) => WEAPON[id] && !WEAPON[id].chops }, axes: { name: 'Axes', short: 'Axes', has: (id) => WEAPON[id]?.chops },
+  digging: { name: 'Digging and mining tools', short: 'Digging', has: (id) => DIGGER[id] || id === 'pickaxe' }, fishing: { name: 'Fishing', short: 'Fishing', has: (id) => id === 'rod' || id === 'tackle' }, climbing: { name: 'Climbing gear', short: 'Climbing', has: (id) => id === 'rope' || id === 'pcad' }, wear: { name: 'Things to wear and carry', short: 'Wear', has: (id) => (WORN[id] && id !== 'rope' && id !== 'pcad') || id === 'litcandle' },
 };
 export const pick = (table, r = Math.random()) => { let t = 0; for (const v of Object.values(table)) t += v; r *= t; for (const [k, v] of Object.entries(table)) if ((r -= v) < 0) return k; return Object.keys(table)[0]; };
