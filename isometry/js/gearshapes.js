@@ -1,0 +1,24 @@
+// Shapes for climbing and felling: the rope, the P-CAD and its piton, wood, and the axes.
+import * as THREE from '../lib/three.module.min.js';
+import { ball, tube, cone, box } from './models.js';
+
+const PI = Math.PI, HEMP = 0xe8c98c, HEMP2 = 0xb08a50, tor = (r, t, n = 14) => new THREE.TorusGeometry(r, t, 5, n);
+// a wedge of metal that widens to its cutting edge, out along x
+const bit = (w, tall, wide, thick) => { const g = new THREE.BoxGeometry(w, tall, thick, 2, 1, 1), a = g.attributes.position; for (let i = 0; i < a.count; i++) { const k = a.getX(i) / w + 0.5; a.setXYZ(i, a.getX(i) + w / 2, a.getY(i) * (1 + (wide / tall - 1) * k * k), a.getZ(i) * (1 - k * 0.86)); } g.computeVertexNormals(); return g; };
+const haft = (m, top, low, len = 0.84) => { m.add(tube(0.026, 0.034, len, 6), top, { low, at: [0, -0.16, 0] }); m.add(ball(0), low, { at: [0, -0.16, 0], size: [0.045, 0.035, 0.045] }); };
+export const gearlife = {
+  wood(m) { for (const [x, y, t] of [[-0.02, 0, 0.12], [0.02, 0.17, -0.1]]) for (const z of y ? [0] : [-0.1, 0.1]) { m.add(new THREE.CylinderGeometry(0.085, 0.09, 0.46, 8), 0xb07a4a, { low: 0x855232, at: [x, 0.09 + y, z], turn: [0, t, PI / 2], lump: 0.02 }); for (const s of [-1, 1]) m.add(new THREE.CylinderGeometry(0.07, 0.07, 0.02, 8), 0xf0cf96, { at: [x + Math.cos(t) * s * 0.23, 0.09 + y, z - Math.sin(t) * s * 0.23], turn: [0, t, PI / 2] }); } },
+  rope(m) { for (const [r, y, c] of [[0.19, 0.04, HEMP2], [0.18, 0.1, HEMP], [0.185, 0.16, HEMP], [0.17, 0.22, HEMP]]) m.add(tor(r, 0.042, 16), c, { low: HEMP2, at: [0, y, 0], turn: [PI / 2, 0, y * 9], speck: 0.14 }); m.add(tube(0.032, 0.036, 0.22, 6), HEMP, { at: [0.17, 0.2, 0.06], turn: [0.9, 0, -0.5] }); for (const s of [-1, 1]) m.add(box(0.03, 0.27, 0.12), 0xd05a3c, { at: [s * 0.18, 0.13, 0] }); },
+  // a stubby air gun: a red tank under the barrel, a gauge, a reel of line, and the piton in its mouth
+  pcad(m) {
+    m.add(tube(0.055, 0.06, 0.5, 9), 0xffa868, { low: 0xc8622c, at: [0, 0, 0] }); m.add(tube(0.075, 0.075, 0.06, 9), 0x7a4a2c, { at: [0, 0.44, 0] }); m.add(tube(0.075, 0.075, 0.05, 9), 0x7a4a2c, { at: [0, 0.02, 0] });
+    m.add(tube(0.072, 0.072, 0.26, 10), 0xe8503c, { low: 0xb8322c, at: [0, 0.08, -0.125] }); m.add(ball(1), 0xf0705a, { at: [0, 0.34, -0.125], size: 0.072 }); m.add(tube(0.018, 0.018, 0.1, 5), 0xc6ced8, { at: [0, 0.36, -0.12], turn: [0.9, 0, 0] });
+    m.add(tube(0.05, 0.05, 0.03, 12), 0xfff6e0, { at: [0.055, 0.32, 0.02], turn: [0, 0, -PI / 2] }); m.add(box(0.012, 0.045, 0.012), 0xd23a3a, { at: [0.09, 0.33, 0.02] }); m.add(new THREE.CylinderGeometry(0.085, 0.085, 0.07, 12), HEMP, { low: HEMP2, at: [-0.09, 0.2, 0.02], turn: [0, 0, PI / 2] }); m.add(new THREE.CylinderGeometry(0.1, 0.1, 0.018, 12), 0x8b95a2, { at: [-0.132, 0.2, 0.02], turn: [0, 0, PI / 2] });
+    m.add(box(0.05, 0.16, 0.07), 0x7a4a2c, { at: [0, 0.08, 0.1], turn: [0.35, 0, 0] }); m.add(tube(0.025, 0.025, 0.12, 6), 0xc6ced8, { at: [0, 0.48, 0] }); m.add(cone(0.045, 0.14, 4), 0xeaf0f6, { low: 0xaab6c4, at: [0, 0.58, 0] });
+  },
+  piton(m) { m.add(cone(0.05, 0.26, 4), 0xeaf0f6, { low: 0xaab6c4, at: [0, 0, 0], turn: [PI, 0, 0] }); m.add(tube(0.045, 0.045, 0.05, 6), 0x8b95a2, { at: [0, 0, 0] }); m.add(tor(0.06, 0.018, 10), 0xffa868, { at: [0, 0.1, 0] }); },
+  flintaxe(m) { haft(m, 0xb98a5a, 0x8a5632); m.add(bit(0.24, 0.13, 0.27, 0.09), 0x8d979f, { low: 0x59636e, at: [-0.03, 0.55, 0], lump: 0.05, speck: 0.16 }); for (const [y, t] of [[0.5, 0.35], [0.55, -0.35], [0.6, 0.3]]) m.add(tor(0.05, 0.017, 9), HEMP, { at: [0, y, 0], turn: [PI / 2, t, 0] }); },
+  copperaxe(m) { haft(m, 0x9a6a42, 0x6b4128); m.add(bit(0.27, 0.13, 0.33, 0.08), 0xffa868, { low: 0xc8622c, at: [0, 0.55, 0] }); m.add(box(0.1, 0.15, 0.1), 0xd8743a, { at: [-0.02, 0.55, 0] }); m.add(box(0.07, 0.09, 0.07), 0x5fae90, { at: [-0.09, 0.55, 0] }); m.add(tube(0.037, 0.037, 0.05, 6), 0x5fae90, { at: [0, 0.4, 0] }); },
+  ironaxe(m) { haft(m, 0x7a4a3a, 0x4f2f28, 0.9); m.add(bit(0.3, 0.14, 0.42, 0.085), 0xe4ebf2, { low: 0x8b95a2, at: [0, 0.58, 0] }); m.add(box(0.11, 0.17, 0.11), 0x7f8a98, { at: [-0.02, 0.58, 0] }); m.add(cone(0.05, 0.18, 4), 0xc6ced8, { at: [-0.06, 0.58, 0], turn: [0, 0, PI / 2] }); m.add(tube(0.04, 0.04, 0.09, 6), 0x4a7ad0, { at: [0, 0.36, 0] }); m.add(ball(0), 0x7fd0ff, { at: [0, 0.76, 0], size: 0.04 }); },
+  plasmaaxe(m) { haft(m, 0x7a86b8, 0x3a4470, 0.94); m.add(new THREE.TorusGeometry(0.24, 0.035, 5, 10, 1.7), 0xc8fff0, { low: 0x7affe0, at: [0.03, 0.6, 0], turn: [0, 0, -0.85], speck: 0 }); m.add(bit(0.23, 0.12, 0.34, 0.07), 0x4affc0, { low: 0x18b090, at: [0.03, 0.6, 0], speck: 0.02 }); m.add(bit(0.13, 0.12, 0.2, 0.07), 0xb07aff, { low: 0x6a3ac8, at: [-0.03, 0.6, 0], turn: [0, PI, 0] }); m.add(box(0.12, 0.2, 0.12), 0xc8d4ec, { low: 0x7a86b8, at: [0, 0.6, 0] }); m.add(ball(1), 0xd8a8ff, { at: [0, 0.76, 0], size: 0.05, speck: 0 }); for (const y of [0.1, 0.24, 0.38]) m.add(tube(0.04, 0.04, 0.03, 8), 0x7affc8, { at: [0, y, 0] }); },
+};

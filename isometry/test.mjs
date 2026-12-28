@@ -39,7 +39,7 @@ import { floorAt } from './js/land.js';
 import { check, parse, pack, VERSION } from './js/save.js';
 import { Game, blank, MONSTER } from './js/game.js';
 import { FIRE, CHEST, GLINT, PORTAL, BOUNCE, JUMP, spotsIn } from './js/spots.js';
-import { RES, RECIPES, NAMES, STACK, SLOTS, FOOD, ORDERS, TREASURE } from './js/items.js';
+import { RES, RECIPES, NAMES, STACK, SLOTS, FOOD, ORDERS, TREASURE, WEAPON } from './js/items.js';
 import { House, THINGS, USES, HIGH } from './js/house.js';
 import { STEP } from './js/land.js';
 {
@@ -79,7 +79,7 @@ const go = (o, secs, dx = 0, dz = 0) => { for (let i = 0; i < secs * 60; i++) { 
   console.log({ dug, items: g.s.items, treasure: g.s.treasure });
 }
 { // everything can be made, from exactly what it asks for
-  const { g } = await begin(7); for (const r of RECIPES) { assert(NAMES[r.make]); for (const k in r.need) assert(RES[k] || k === r.after, k); if (r.after) assert(!g.knows(r), 'a secret recipe stays secret'); assert(!g.can(r)); for (const [k, n] of Object.entries(g.cost(r))) g.give(k, n); assert(g.can(r), r.make); assert(g.make(r.make)); assert.equal(g.can(r), false); }
+  const { g } = await begin(7); g.bench = true; for (const r of RECIPES) { assert(NAMES[r.make]); for (const k in r.need) assert(RES[k] || k === r.after, k); if (r.after) assert(!g.knows(r), 'a secret recipe stays secret'); assert(!g.can(r)); for (const [k, n] of Object.entries(g.cost(r))) g.give(k, n); assert(g.can(r), r.make); assert(g.make(r.make)); assert.equal(g.can(r), false); }
   assert.equal(g.s.most, 6); assert.equal(g.s.weapon, 'plasmasword'); assert.equal(g.s.digger, 'stardrill'); assert.deepEqual(g.s.items, { litcandle: 1, tonic: 1 });
   g.s.hp = 1; assert(g.drink()); assert.equal(g.s.hp, 4); let left = 0; for (const k in RES) left += g.give(k, STACK * SLOTS); assert(left > 0); assert.equal(g.slots(), SLOTS, 'the pack fills up and stops');
 }
@@ -125,7 +125,7 @@ const go = (o, secs, dx = 0, dz = 0) => { for (let i = 0; i < secs * 60; i++) { 
   let near = 0; for (let seed = 1; seed <= 40; seed++) { const l = new Land(seed), one = [[1, 0], [0, 1], [-1, 0], [0, -1]].some(([a, b]) => [...spotsIn(l, a, b).values()].includes(PORTAL)); near += one; } assert.equal(near, 40, 'every first world has a portal close by'); const l = new Land(5, 'mountain', true); assert([...spotsIn(l, 0, 0).values()].includes(PORTAL), 'the way back stands at the start');
 }
 { // both worlds are saved, and a damaged one is dropped without losing the rest
-  const life = { ...blank(), been: ['plain', 'mountain'], dug: ['1,2'], link: '3,4' }, p = { x: 1, y: 0, z: 2, face: 0, walked: 5 }, back = { seed: 8, world: 'plain', door: false, player: { x: 3, y: 1, z: 4, face: 1 }, place: { dug: ['9,9'], opened: [], fires: ['7,7'], safe: { x: 1, y: 0, z: 1 }, safeId: '7,7', bags: [{ x: 1, y: 0, z: 2, items: { root: 3 } }], link: '6,6', picked: { '8,8': 40 } } }, s = pack({ seed: 2, theme: 'mountain', door: true, turn: 0, seconds: 1, p, life, back }), r = parse(JSON.stringify(s)); assert.deepEqual(r, JSON.parse(JSON.stringify(s)));
+  const life = { ...blank(), been: ['plain', 'mountain'], dug: ['1,2'], link: '3,4' }, p = { x: 1, y: 0, z: 2, face: 0, walked: 5 }, back = { seed: 8, world: 'plain', door: false, player: { x: 3, y: 1, z: 4, face: 1 }, place: { dug: ['9,9'], opened: [], fires: ['7,7'], safe: { x: 1, y: 0, z: 1 }, safeId: '7,7', bags: [{ x: 1, y: 0, z: 2, items: { root: 3 } }], link: '6,6', picked: { '8,8': 40 }, felled: { '3,3': 9 } } }, s = pack({ seed: 2, theme: 'mountain', door: true, turn: 0, seconds: 1, p, life, back }), r = parse(JSON.stringify(s)); assert.deepEqual(r, JSON.parse(JSON.stringify(s)));
   for (const bad of [{ ...back, world: 'nope' }, { ...back, world: '__proto__' }, { ...back, seed: 'x' }, { ...back, player: null }, 5, []]) { const q = parse(JSON.stringify({ ...s, back: bad })); assert.equal(q.back, null); assert.deepEqual(q.life.dug, ['1,2']); } assert.equal(parse(JSON.stringify({ ...s, world: 'moonbses' })), null);
   const v2 = check({ game: 'isometry', version: 2, saved: 1, seed: 5, world: 'plain', turn: 1, walked: 9, seconds: 9, player: { x: 1, y: 0, z: 1, face: 0 }, life: { hp: 3, most: 6, items: { root: 4 }, dug: ['1,1'], fires: ['2,2'], safe: { x: 1, y: 0, z: 1 }, safeId: '2,2', gear: ['spear'] } }); assert.equal(v2.life.items.root, 4); assert.deepEqual(v2.life.dug, ['1,1']); assert.equal(v2.life.safeId, '2,2'); assert(v2.life.gear.includes('spear')); assert.equal(v2.back, null); assert.equal(v2.door, false);
 }
@@ -245,5 +245,26 @@ const go = (o, secs, dx = 0, dz = 0) => { for (let i = 0; i < secs * 60; i++) { 
 { // a save made on the prison planet keeps both of the other worlds
   const p = { x: 32.5, y: 4, z: 54.5, face: 0 }, other = (world) => ({ seed: 5, world, door: true, player: { x: 1, y: 0, z: 2, face: 0 }, place: {} }), life = blank(); life.won = 2; life.items.litcandle = 1;
   const s = parse(JSON.stringify(pack({ seed: 1, theme: 'saturn', turn: 0, seconds: 3, door: true, p, life, back: other('city'), kept: other('moon') }))); assert.equal(s.world, 'saturn'); assert.equal(s.back.world, 'city'); assert.equal(s.kept.world, 'moon'); assert.equal(s.life.won, 2); assert.equal(s.life.items.litcandle, 1);
+}
+{ // cliffs: down any depth on a rope, up any height with the P-CAD, in every kind of world
+  let downs = 0, ups = 0, deepest = 0, highest = 0, none = 0, refused = 0; for (const theme of KINDSOF) {
+    const o = await begin(31, blank(), null, theme), { p, g, w, said } = o, land = new Land(31, theme); g.next = 1e9; g.spawn = () => {}; g.touch = () => {}; let here = 0; for (const [rx, rz] of theme === 'skyscraper' ? [[0, 0]] : [[0, 0], [1, 0], [0, 1]]) { const s = land.square(rx, rz); for (let i = 0; i < R * R && here < 40; i++) {
+      const x = i % R, z = (i / R) | 0; if (x < 3 || z < 3 || x > R - 4 || z > R - 4) continue; for (const [dx, dz] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) { const j = (z + dz) * R + x + dx, drop = s.h[i] - s.h[j]; if (drop <= 1.3 || (drop <= 3.2 && (x * 7 + z * 3) % 23) || s.shape[i] || s.shape[j] || s.kind[i] || s.kind[j] || s.built?.[i] || s.built?.[j]) continue;
+        const X = rx * R + x + 0.5, Z = rz * R + z + 0.5, clear = () => { const q = { x: p.x, z: p.z, y: p.y }; return !w.clear(q, 0.27); };
+        // up: from the foot, facing the rock
+        g.s.gear = ['sword', 'shovel', 'pcad']; p.put(X + dx * 0.85, Z + dz * 0.85, s.h[j], Math.atan2(-dx, -dz)); all(w, p); g.act = null; if (clear()) { go(o, 0.05); if (g.cliff) { const top = g.cliff.top; g.climb(); assert(p.leap?.line === 'pcad'); g.hurt(1, p.x, p.z); go(o, 9); assert(!p.leap && Math.abs(p.y - top) < 0.6 && !w.shut(p.x, p.z), 'stands at the top'); ups++; highest = Math.max(highest, drop); } else none++; }
+        // down: walking off the top
+        g.s.gear = ['sword', 'shovel']; p.put(X, Z, s.h[i], Math.atan2(dx, dz)); all(w, p); if (!clear()) continue; if (drop > p.reach) { go(o, 1.2, dx, dz); if (Math.abs(p.y - s.h[i]) > 0.3) continue; refused++; } g.give('rope'); p.put(X, Z, s.h[i], 0); g.act = null; let t = 0; while (!p.leap && t++ < 60) g.update(1 / 60, dx, dz); if (!p.leap) { none++; continue; } assert.equal(p.leap.line, 'rope'); const low = p.leap.c.low; go(o, 9); assert(!p.leap && Math.abs(p.y - low) < 0.6 && !w.shut(p.x, p.z), 'stands at the foot'); downs++; here += drop > p.reach ? 1 : 0.2; deepest = Math.max(deepest, drop);
+      } } }
+  } console.log({ downs, ups, deepest, highest, refused, none }); assert(downs > 150 && refused > 40 && ups > 150 && deepest >= 6 && none < (downs + ups) * 0.25);
+}
+{ // axes: each one better than the last, trees come down, leave wood and a stump, are remembered, and grow again
+  const line = ['flintaxe', 'copperaxe', 'ironaxe', 'obsidianaxe', 'plasmaaxe'].map((id) => WEAPON[id]); for (let i = 1; i < line.length; i++) assert(line[i].hurt > line[i - 1].hurt && line[i].chops < line[i - 1].chops);
+  const o = await begin(7), { p, g, w } = o; g.spawn = () => {}; const by = (t) => { for (let k = 0; k < 12; k++) { const x = t.x + Math.sin(k / 2) * (t.r + 0.5), z = t.z + Math.cos(k / 2) * (t.r + 0.5); if (!w.shut(x, z) && Math.abs(w.floor(x, z) - t.y) < 0.2 && !w.clear({ x, z, y: t.y }, 0.27)) { p.put(x, z, t.y); return true; } } }, trees = () => [...w.map.values()].flatMap((c) => c.trees); assert(trees().length > 20);
+  let t = trees().find((q) => !q.cut && by(q)); assert(t); go(o, 0.1); assert.equal(g.tree, null, 'no axe, nothing to chop with'); g.chop(); assert(!g.act); assert(!g.can(RECIPES.find((r) => r.make === 'flintaxe'))); g.give('flint', 4); g.give('root', 4); assert(!g.make('flintaxe'), 'only at the bench'); g.bench = true; assert(g.make('flintaxe')); g.bench = false; assert.equal(g.s.weapon, 'flintaxe');
+  const fell = () => { const had = g.s.items.wood || 0; let n = 0; while (!t.cut && n++ < 9) { g.tree = t; g.chop(); go(o, 0.6); } go(o, 2.5); return [n, (g.s.items.wood || 0) - had]; }; g.wield('sword'); go(o, 0.1); assert.equal(g.tree, t); const [n, got] = fell(); assert.equal(n, 5); assert(t.id in g.s.felled); assert(got + g.drops.filter((d) => d.id === 'wood').length >= 3); 
+  const s = parse(JSON.stringify(pack({ seed: 7, turn: 0, seconds: 1, p, life: g.s }))); assert.deepEqual(s.life.felled, g.s.felled); const b = await begin(7, s.life, p); assert([...b.w.map.values()].flatMap((c) => c.trees).find((q) => q.id === t.id).cut, 'still felled after loading');
+  g.s.time += 1300; g.regrow(); assert(t.cut, 'not while the player is close'); p.put(t.x + 16, t.z, 0); g.regrow(); assert(!t.cut && !(t.id in g.s.felled)); g.give('plasmaaxe'); assert.equal(g.axe(), 'plasmaaxe'); assert(by(t)); go(o, 0.1); assert.equal(fell()[0], 1);
+  g.wield('flintaxe'); t = trees().find((q) => !q.cut && by(q)); go(o, 0.1); g.attack(); assert.equal(g.act.tree?.cut, false, 'an axe in the hand swings at a tree when there is nothing to fight'); go(o, 0.6); const m = g.add('beetle', p.x + 0.9, p.z, true); if (m) { g.attack(); assert.equal(g.act.tree, null, 'but at a monster first'); go(o, 0.6); assert(m.hp < 6); }
 }
 console.log('All good');

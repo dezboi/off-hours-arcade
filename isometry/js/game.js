@@ -4,6 +4,7 @@ import { DEEP, LAVA, BUILT } from './land.js';
 import { FIRE, CHEST, GLINT, PORTAL, BOUNCE, JUMP, LIFT, STAIR, BOOK, LADDER, COUNTER, SPOT } from './spots.js';
 import { themeOf } from './themes.js';
 import { hash } from './noise.js';
+import { cliffAhead, dropAhead } from './cliffs.js';
 import { isIndoor, floorOf, inStore } from './rooms.js';
 import { arena, duel, echo, awake, KAIWAN } from './kaiwan.js';
 import { STACK, SLOTS, RES, TREASURE, WEAPON, DIGGER, WORN, POWER, FOOD, RECIPES, RARE, NAMES, pick } from './items.js';
@@ -47,19 +48,20 @@ export const CREATURE = {
   puffer: { fast: 1.6, slow: 0.6, shy: 1.8, r: 0.24, air: 1.2 }, hopper: { fast: 4.6, slow: 1.6, shy: 3.2, r: 0.2, hop: 2 }, grazer: { fast: 3.6, slow: 0.7, shy: 2.8, r: 0.4 }, scuttler: { fast: 4.4, slow: 1.3, shy: 2.8, r: 0.2 }, glider: { fast: 3.2, slow: 1.4, shy: 2, r: 0.2, air: 1.6 }, eel: { fast: 2.6, slow: 0.9, shy: 2.4, r: 0.2, swim: 1 },
 };
 const GROW = 600;                                    // seconds before picked fruit has grown back
+const REGROW = 1200;                                  // and before a felled tree has
 const SAFE = 7;                                       // monsters keep this far from a lit campfire
 
 // What belongs to one world and stays there: what was dug and opened, the lit campfires, dropped bags, and `link`, the portal to the other kept world.
-export const blankPlace = () => ({ dug: [], opened: [], fires: [], safe: null, safeId: null, bags: [], link: null, picked: {} });
+export const blankPlace = () => ({ dug: [], opened: [], fires: [], safe: null, safeId: null, bags: [], link: null, picked: {}, felled: {} });
 // The life of the player: what is carried, together with the place they are in now.
 export const blank = () => ({ hp: 5, most: 5, items: {}, treasure: {}, gear: ['sword', 'shovel'], weapon: 'sword', digger: 'shovel', kills: 0, time: 0, known: [], won: 0, been: ['plain'], home: { store: {}, orders: {}, parcel: {} }, ...blankPlace() });
 export const placeOf = (s) => Object.fromEntries(Object.keys(blankPlace()).map((k) => [k, s[k]]));
 
 export class Game {
-  constructor(world, p, say, seen = () => false) { Object.assign(this, { world, p, say, seen, s: blank(), beasts: [], drops: [], spots: new Map(), id: 1 }); world.arrived = (c) => this.arrive(c); world.gone = (c) => this.leave(c); world.picked = (id) => this.s.time - (this.s.picked[id] ?? -1e9) < GROW; }
+  constructor(world, p, say, seen = () => false) { Object.assign(this, { world, p, say, seen, s: blank(), beasts: [], drops: [], spots: new Map(), id: 1 }); world.arrived = (c) => this.arrive(c); world.gone = (c) => this.leave(c); world.felled = (id) => id in this.s.felled; world.picked = (id) => this.s.time - (this.s.picked[id] ?? -1e9) < GROW; }
   // a new or loaded game, or another world; `s` is the saved part, `at` the world: its seed, kind, and whether another world is kept (`back`)
   begin(s, start, at = {}) {
-    Object.assign(this, { seed: at.seed || 0, theme: at.theme || 'plain', T: themeOf(at.theme || 'plain', at.seed || 0), shield: 0, toast: 0, back: at.back || null, hold: null, warp: null, chill: 0, shots: [], s, beasts: [], drops: [], spots: new Map(), act: null, power: {}, safeT: 0, down: 0, next: 22, calm: 0, t: 0, rooms: isIndoor(at.theme), dugSet: new Set(s.dug), done: new Set(s.opened) }); this.combo = 0; this.heat = 0; Object.assign(this, { boss: null, waves: [], marks: [], fled: 0, thing: null });
+    Object.assign(this, { seed: at.seed || 0, theme: at.theme || 'plain', T: themeOf(at.theme || 'plain', at.seed || 0), shield: 0, toast: 0, back: at.back || null, hold: null, warp: null, chill: 0, shots: [], s, beasts: [], drops: [], spots: new Map(), act: null, power: {}, safeT: 0, down: 0, next: 22, calm: 0, t: 0, rooms: isIndoor(at.theme), dugSet: new Set(s.dug), done: new Set(s.opened) }); this.combo = 0; this.heat = 0; Object.assign(this, { boss: null, waves: [], marks: [], fled: 0, thing: null, cliff: null, tree: null, brink: 0, told: 0 });
     if (start) s.safe ??= { x: start.x, z: start.z, y: start.y }; Object.assign(this.p, { quick: 1, slow: 1, lock: false });
   }
   // ---- places on the map
@@ -84,10 +86,10 @@ export class Game {
   // what a recipe takes just now (each heart charm costs more than the last)
   cost(r) { const k = r.make === 'charm' ? 1 + (this.s.most - 5) : 1; return Object.fromEntries(Object.entries(r.need).map(([id, n]) => [id, n * k])); }
   owned(r) { return r.make === 'litcandle' ? !!this.s.items.litcandle : r.make === 'charm' ? this.s.most >= 10 : r.make !== 'tonic' && this.has(r.make); }
-  can(r) { return !this.owned(r) && Object.entries(this.cost(r)).every(([id, n]) => this.stock(id) >= n) && (r.make !== 'tonic' || (this.s.items.tonic || 0) % STACK || this.slots() < SLOTS); }
+  can(r) { return !this.owned(r) && (!r.bench || !!this.bench) && Object.entries(this.cost(r)).every(([id, n]) => this.stock(id) >= n) && (r.make !== 'tonic' || (this.s.items.tonic || 0) % STACK || this.slots() < SLOTS); }
   make(id) {
     const r = RECIPES.find((q) => q.make === id); if (!r || !this.can(r)) return false; for (const [k, n] of Object.entries(this.cost(r))) { const own = Math.min(n, this.s.items[k] || 0); this.less(this.s.items, k, own); this.less(this.s.home.store, k, n - own); }
-    if (id === 'charm') { this.s.most++; this.s.hp = this.s.most; } else { this.give(id); if (WEAPON[id]) this.s.weapon = id; if (DIGGER[id]) this.s.digger = id; } this.say('made', id); return true;
+    if (id === 'charm') { this.s.most++; this.s.hp = this.s.most; } else { this.give(id); if (WEAPON[id] && !(WEAPON[id].chops && WEAPON[id].hurt < WEAPON[this.s.weapon].hurt)) this.s.weapon = id; if (DIGGER[id]) this.s.digger = id; } this.say('made', id); return true;
   }
   // a recipe can stay out of sight until something has been bought
   knows(r) { return (!r.world || this.s.been.includes(r.world)) && (!r.after || !!this.s.items[r.after] || this.owned(r)); }
@@ -120,16 +122,28 @@ export class Game {
   sleep() { this.s.hp = this.s.most; }
   jump() { if (this.down || this.warp || this.act?.kind === 'dig' || this.act?.kind === 'remote') return; if (this.p.hop()) this.say('hop', this.p); }
   // fruit
-  fruitNear() { const p = this.p, cx = Math.floor(p.x / 16), cz = Math.floor(p.z / 16); let best = null, r = 9; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const f of this.world.map.get(cx + a + ',' + (cz + b))?.fruit || []) { if (f.bare) continue; const d = Math.hypot(f.x - p.x, f.z - p.z) - f.r; if (d < 0.95 && d < r && Math.abs(f.y - p.y) < 0.8) { r = d; best = f; } } return best; }
+  fruitNear() { const p = this.p, cx = Math.floor(p.x / 16), cz = Math.floor(p.z / 16); let best = null, r = 9; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const f of this.world.map.get(cx + a + ',' + (cz + b))?.fruit || []) { if (f.bare || f.gone) continue; const d = Math.hypot(f.x - p.x, f.z - p.z) - f.r; if (d < 0.95 && d < r && Math.abs(f.y - p.y) < 0.8) { r = d; best = f; } } return best; }
   pick() { const f = this.ripe; if (!f || f.bare || this.down || this.act) return; this.s.picked[f.id] = Math.round(this.s.time); this.world.strip(f, true); this.p.face = Math.atan2(f.x - this.p.x, f.z - this.p.z); this.spill(f.gives, (2 + Math.floor(rnd(f.gives === 'apple' ? 2 : 3))) * (this.has('gloves') ? 2 : 1), f.x, f.z, f.y, 1.5, f.tall ? 1.3 : 0.5); this.ripe = null; this.say('pick', f); }
-  regrow() { const s = this.s; for (const [id, t] of Object.entries(s.picked)) if (s.time - t >= GROW) delete s.picked[id]; for (const c of this.world.map.values()) for (const f of c.fruit) if (f.bare && !(f.id in s.picked)) this.world.strip(f, false); }
+  // ---- cliffs and trees
+  // Walking on over a cliff: down the rope, if there is one. Jumping off still works, and the gliding cloak needs no rope.
+  ledge(dt, dx, dz) {
+    const p = this.p, c = !p.air && !p.leap && !this.act && Math.hypot(dx, dz) > 0.5 ? dropAhead(this.world, p, dx, dz, p.floats ? 99 : this.has('rope') ? undefined : p.reach) : null; if (!c) { this.brink = 0; return; } this.brink += dt;
+    if (this.has('rope')) { if (this.brink > 0.14 || Math.abs(c.ex - p.x) + Math.abs(c.ez - p.z) < 0.42) { this.brink = 0; p.scale(c); this.say('rope', c); } } else if (this.brink > 0.7 && !(this.told > this.t)) { this.told = this.t + 60; this.say('toodeep'); }
+  }
+  climb() { const c = this.cliff; if (!c || this.down || this.act || this.warp || this.p.air || this.p.leap) return; this.cliff = null; this.p.scale(c); this.say('pcad', c); }
+  axe() { let best = null; for (const id of this.s.gear) if (WEAPON[id]?.chops && !(best && WEAPON[best].chops <= WEAPON[id].chops)) best = id; return best; }
+  treeNear() { const p = this.p, cx = Math.floor(p.x / 16), cz = Math.floor(p.z / 16); let best = null, r = 0.8; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const t of this.world.map.get(cx + a + ',' + (cz + b))?.trees || []) { if (t.cut) continue; const d = Math.hypot(t.x - p.x, t.z - p.z) - t.r; if (d < r && Math.abs(t.y - p.y) < 0.8) { r = d; best = t; } } return best; }
+  chop() { const id = this.axe(), t = id && this.treeNear(); if (t) this.attack(id, t); }
+  blow(t, w) { if (t.cut || Math.hypot(t.x - this.p.x, t.z - this.p.z) - t.r > 1.2) return; t.cuts = (t.cuts || 0) + 1; this.say('chop', t); if (t.cuts < w.chops) return; this.s.felled[t.id] = Math.round(this.s.time); this.world.fell(t, true); this.say('felled', t); this.spill('wood', 3 + Math.floor(rnd(3)), t.x, t.z, t.y, 1.5, 0.6); }
+  regrow() { const s = this.s; for (const c of this.world.map.values()) for (const t of c.trees) if (t.cut && s.time - s.felled[t.id] >= REGROW && Math.hypot(t.x - this.p.x, t.z - this.p.z) > 14) { delete s.felled[t.id]; this.world.fell(t, false); } for (const [id, t] of Object.entries(s.picked)) if (s.time - t >= GROW) delete s.picked[id]; for (const c of this.world.map.values()) for (const f of c.fruit) if (f.bare && !(f.id in s.picked)) this.world.strip(f, false); }
   wield(id) { if (!this.has(id)) return; if (WEAPON[id]) this.s.weapon = id; if (DIGGER[id]) this.s.digger = id; }
   drink() { if (!this.s.items.tonic || this.s.hp >= this.s.most || this.down) return false; if (!--this.s.items.tonic) delete this.s.items.tonic; this.heal(3); this.say('drink'); return true; }
   // something hops out onto the ground to be picked up
   spill(id, n, x, z, y, far = 1.1, up = 0.3) { for (; n > 0; n--) { let a = rnd(TAU), d = rnd(0.5, far), tx = x, tz = z; for (let k = 0; k < 8; k++, a += 0.8) { const u = x + Math.sin(a) * d, v = z + Math.cos(a) * d, h = this.world.floor(u, v); if (h !== null && !this.world.shut(u, v) && Math.abs(h - y) < 0.6) { tx = u; tz = v; break; } } this.drops.push({ n: this.id++, id, x, z, y: y + up, sx: x, sz: z, sy: y + up, tx, tz, t: 0, age: 0 }); } }
 
   // ---- buttons
-  attack() { if (this.down || this.act || this.warp || this.p.leap) return; const w = WEAPON[this.s.weapon]; this.combo = (this.combo + 1) % 2; const b = this.nearest(w.reach + 1.1); if (b) this.p.face = Math.atan2(b.x - this.p.x, b.z - this.p.z); this.act = { kind: 'swing', t: 0, time: w.time, w, id: this.s.weapon, side: this.combo, hit: new Set(), land: false }; this.say('swing', this.s.weapon); }
+  // `tree` is what an axe is swung at. An axe in the hand goes for the nearest one when there is nothing to fight.
+  attack(id = this.s.weapon, tree = null) { if (this.down || this.act || this.warp || this.p.leap) return; const w = WEAPON[id]; this.combo = (this.combo + 1) % 2; const b = tree || this.nearest(w.reach + 1.1) || (tree = w.chops ? this.treeNear() : null); if (b) this.p.face = Math.atan2(b.x - this.p.x, b.z - this.p.z); this.act = { kind: 'swing', t: 0, time: w.time, w, id, tree, side: this.combo, hit: new Set(), land: false }; this.say('swing', id); }
   nearest(r) { let best = null; for (const b of this.beasts) if (b.bad && !b.dead) { const d = Math.hypot(b.x - this.p.x, b.z - this.p.z) - b.r; if (d < r && Math.abs(b.y - this.p.y) < 1.8) { r = d; best = b; } } return best; }
   // the tile that would be dug from here
   target() {
@@ -158,8 +172,9 @@ export class Game {
     }
     p.pull = this.T.yards ? (this.world.tile(p.x, p.z)?.surf ? 1 : this.T.yards) : this.T.pull || 1; p.wades = this.has('wellies'); p.floats = this.has('cloak'); p.spring = this.has('moonboots') ? 1.36 : 1; this.shield = Math.max(0, this.shield - dt); this.chill = Math.max(0, this.chill - dt); p.quick = this.stride() * (this.power.swift ? 1.35 : 1) * (this.chill ? 0.6 : 1); p.slow = this.act ? (this.act.kind === 'swing' ? 0.5 : 0.001) : 1; p.lock = !!this.act;
     if (this.act?.kind === 'dig' && Math.hypot(dx, dz) > 0.6 && this.act.t > 0.12 && this.act.land) this.act = null; // walking off stops the digging
-    p.move(this.world, dx, dz, dt, (w, q) => this.say(w, q));
+    const line = p.leap?.line; p.move(this.world, dx, dz, dt, (w, q) => this.say(w, q)); if (line && !p.leap) this.hold = [...this.spots.values()].find((o) => Math.hypot(o.x - p.x, o.z - p.z) < 1.25) || null; this.ledge(dt, dx, dz); // a climb never ends by going straight through a portal
     this.acting(dt); if (this.rooms) this.slide(); if (this.has('medipack')) { if (s.hp >= s.most) this.mend = 0; else if ((this.mend = (this.mend || 0) + dt) > 12) { this.mend = 0; this.heal(0.5); } } this.singe(dt); this.touch(dt); this.live(dt); this.fling(dt); if (this.T.boss) arena(this, dt); else this.spawn(dt); this.thing = this.down || p.leap ? null : this.thingNear(); this.ripe = this.down || this.p.leap ? null : this.fruitNear();
+    this.cliff = this.down || p.air || p.leap || !this.has('pcad') ? null : cliffAhead(this.world, p); this.tree = this.down || p.leap || !this.axe() ? null : this.treeNear();
   }
   // doors that slide open for whoever is close: only the sound of them is made here
   slide() { const p = this.p, cx = Math.floor(p.x / 16), cz = Math.floor(p.z / 16); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const d of this.world.map.get(cx + a + ',' + (cz + b))?.doors || []) { const r = Math.hypot(d.x - p.x, d.z - p.z); if (d.open ? r > 2.3 : r < 1.9) { d.open = !d.open; this.say('slide', d); } } }
@@ -168,7 +183,7 @@ export class Game {
   acting(dt) {
     const a = this.act; if (!a) return; const p = this.p; a.t += dt;
     if (a.kind === 'swing') {
-      const k = a.t / a.time; if (k > 0.25 && k < 0.75) for (const b of this.beasts) {
+      const k = a.t / a.time; if (a.tree && !a.land && k > 0.45) { a.land = true; this.blow(a.tree, a.w); } if (k > 0.25 && k < 0.75) for (const b of this.beasts) {
         if (!b.bad || b.dead || a.hit.has(b) || b.mood === 'rouse') continue; const x = b.x - p.x, z = b.z - p.z, d = Math.hypot(x, z); if (d - b.r > a.w.reach || Math.abs(b.y - p.y) > 1.5 || (d > 0.5 && Math.abs(angle(Math.atan2(x, z) - p.face)) > a.w.arc)) continue;
         a.hit.add(b); const n = a.w.hurt * (this.power.might ? 2 : 1); b.hp -= n; b.flash = 0.16; if (b.kind.boss) { b.angry = true; if (a.w.burn) b.burn = a.w.burn; this.say('hit', { b, n }); if (b.hp <= 0) this.slay(b); continue; } b.kx = (x / (d || 1)) * a.w.shove; b.kz = (z / (d || 1)) * a.w.shove; b.mood = 'reel'; b.mt = 0.28; b.angry = true; if (a.w.cold) b.cold = a.w.cold; if (a.w.burn && !b.kind.fire) b.burn = a.w.burn; this.say('hit', { b, n }); if (b.hp <= 0) this.slay(b);
       }
@@ -183,7 +198,7 @@ export class Game {
   win(b) { const s = this.s; b.dead = 0.001; b.mood = 'fallen'; s.kills++; s.won++; s.opened.push(KAIWAN); this.done.add(KAIWAN); this.waves = []; this.marks = []; this.shots = []; this.safeT = 6; s.hp = s.most; this.say('won', b); }
   slay(b) { if (b.kind.boss) return this.win(b); b.dead = 0.001; this.s.kills++; this.say('slain', b); for (const [id, n] of Object.entries(b.kind.drop)) if (n > 1 ? rnd() < n / (n + 1) : rnd() < 0.9 || id !== 'root') this.spill(id, 1 + (rnd() < 0.2 + b.tier * 0.2 ? 1 : 0), b.x, b.z, b.y); if (rnd() < 0.2) this.spill('heart', 1, b.x, b.z, b.y); else if (rnd() < 0.05) this.spill(pick({ swift: 1, might: 1, guard: 1 }), 1, b.x, b.z, b.y); if (rnd() < 0.08 + b.tier * 0.04) this.spill('coin', 1, b.x, b.z, b.y); }
   hurt(n, x, z, fire = false) {
-    const p = this.p, s = this.s; if (this.safeT > 0 || this.down || this.warp || this.power.guard || (fire && this.has('ward'))) return false; if (this.has('belt') && !this.shield) { this.shield = 10; this.safeT = 0.8; this.say('shield', p); return false; } n *= this.has('armour') ? 1 / 3 : this.has('vest') ? 0.5 : 1; s.hp = Math.max(0, Math.round((s.hp - n) * 4) / 4); this.safeT = 1; const d = Math.hypot(p.x - x, p.z - z) || 1; p.kx = ((p.x - x) / d) * 6; p.kz = ((p.z - z) / d) * 6; this.act = null; this.say('ouch', n); if (s.hp <= 0) this.fall(); return true;
+    const p = this.p, s = this.s; if (this.safeT > 0 || this.down || this.warp || p.leap?.line || this.power.guard || (fire && this.has('ward'))) return false; if (this.has('belt') && !this.shield) { this.shield = 10; this.safeT = 0.8; this.say('shield', p); return false; } n *= this.has('armour') ? 1 / 3 : this.has('vest') ? 0.5 : 1; s.hp = Math.max(0, Math.round((s.hp - n) * 4) / 4); this.safeT = 1; const d = Math.hypot(p.x - x, p.z - z) || 1; p.kx = ((p.x - x) / d) * 6; p.kz = ((p.z - z) / d) * 6; this.act = null; this.say('ouch', n); if (s.hp <= 0) this.fall(); return true;
   }
   // down: loose resources stay here in a bag; everything else is kept
   fall() { const p = this.p, s = this.s, lost = {}; for (const k in s.items) if (RES[k]) { lost[k] = s.items[k]; delete s.items[k]; } if (Object.keys(lost).length) s.bags.push({ x: +p.x.toFixed(2), z: +p.z.toFixed(2), y: +p.y.toFixed(2), items: lost }); this.down = 0.001; this.act = null; this.power = {}; this.say('fall', lost); }

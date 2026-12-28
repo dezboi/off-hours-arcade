@@ -2,7 +2,7 @@
 export const STACK = 99, SLOTS = 60;                  // how many of one thing fit in a slot, and how many slots the pack has
 // loose resources: these are what drops when the player falls
 export const RES = {
-  root: { name: 'Tough root', from: 'Dug up, mostly under the woods' }, clay: { name: 'River clay', from: 'Dug up near water' }, flint: { name: 'Flint', from: 'Dug up in open grass' },
+  wood: { name: 'Wood', from: 'Trees, once you have an axe to fell them' }, root: { name: 'Tough root', from: 'Dug up, mostly under the woods' }, clay: { name: 'River clay', from: 'Dug up near water' }, flint: { name: 'Flint', from: 'Dug up in open grass' },
   copper: { name: 'Copper nugget', from: 'Dug up on high ground, and in chests' }, amber: { name: 'Amber', from: 'Buried where the ground glints' },
   gel: { name: 'Slime gel', from: 'Slimes' }, thorn: { name: 'Bramble thorn', from: 'Brambles' }, shell: { name: 'Beetle shell', from: 'Horned beetles' }, stinger: { name: 'Wasp stinger', from: 'Wasps' },
   iron: { name: 'Iron ore', from: 'Dug up in the mountains, and in chests there', world: 'mountain' }, crystal: { name: 'Ice crystal', from: 'Buried where mountain ground glints', world: 'mountain' }, frostgel: { name: 'Frost gel', from: 'Frost slimes in the mountains', world: 'mountain' },
@@ -32,18 +32,21 @@ export const TREASURE = {
   puzzlecube: { worth: 3, name: 'Puzzle cube', world: 'alien' }, oddkey: { worth: 4, name: 'Odd key', world: 'alien' }, spiralshell: { worth: 4, name: 'Singing shell', world: 'alien' }, hologram: { worth: 6, name: 'Tiny hologram', world: 'alien' }, thirdeye: { worth: 9, name: 'Third eye', world: 'alien' }, starengine: { worth: 20, name: 'Star engine', world: 'alien' },
 };
 // hurt: hearts taken off a monster; reach and arc: how far and how wide; time: seconds a swing takes; shove: how far it knocks them
+// chops: only axes have it, and it is how many blows bring down a tree
 export const WEAPON = {
   sword: { name: 'Simple sword', hurt: 1, reach: 1.25, arc: 1.35, time: 0.34, shove: 5 }, flintsword: { name: 'Flint-edged sword', hurt: 1.5, reach: 1.25, arc: 1.35, time: 0.34, shove: 5 },
   coppersword: { name: 'Copper sword', hurt: 2, reach: 1.35, arc: 1.4, time: 0.33, shove: 6 }, amberblade: { name: 'Amber blade', hurt: 3, reach: 1.5, arc: 1.5, time: 0.3, shove: 6 },
   spear: { name: 'Old spear', hurt: 1.5, reach: 2.1, arc: 0.55, time: 0.36, shove: 5 }, hammer: { name: 'Stone hammer', hurt: 2.5, reach: 1.25, arc: 1.7, time: 0.58, shove: 11 },
   ironsword: { name: 'Iron sword', hurt: 2.5, reach: 1.4, arc: 1.4, time: 0.32, shove: 7 }, frostblade: { name: 'Frost blade', hurt: 3.5, reach: 1.5, arc: 1.5, time: 0.3, shove: 5, cold: 2.5 },
-  goldspear: { name: 'Golden spear', hurt: 3, reach: 2.4, arc: 0.6, time: 0.32, shove: 7 }, obsidianaxe: { name: 'Obsidian axe', hurt: 5, reach: 1.45, arc: 1.75, time: 0.56, shove: 12 }, flameblade: { name: 'Flame blade', hurt: 3.5, reach: 1.5, arc: 1.5, time: 0.3, shove: 6, burn: 3 },
+  goldspear: { name: 'Golden spear', hurt: 3, reach: 2.4, arc: 0.6, time: 0.32, shove: 7 }, obsidianaxe: { name: 'Obsidian axe', hurt: 5, reach: 1.45, arc: 1.75, time: 0.56, shove: 12, chops: 2 }, flameblade: { name: 'Flame blade', hurt: 3.5, reach: 1.5, arc: 1.5, time: 0.3, shove: 6, burn: 3 },
   stopsign: { name: 'Stop sign', hurt: 5.5, reach: 1.6, arc: 1.9, time: 0.6, shove: 14 }, rake: { name: 'Garden rake', hurt: 3.5, reach: 2.75, arc: 0.7, time: 0.36, shove: 8 },
   laserlance: { name: 'Laser lance', hurt: 4.5, reach: 2.6, arc: 0.6, time: 0.34, shove: 8 }, scissors: { name: 'Golden scissors', hurt: 3.5, reach: 1.45, arc: 1.2, time: 0.2, shove: 4 },
   moonblade: { name: 'Moon blade', hurt: 4, reach: 2, arc: 1.6, time: 0.32, shove: 6 }, plasmasword: { name: 'Plasma sword', hurt: 5, reach: 1.65, arc: 1.55, time: 0.26, shove: 7 },
+  flintaxe: { name: 'Flint axe', hurt: 2, reach: 1.25, arc: 1.5, time: 0.54, shove: 9, chops: 5 }, copperaxe: { name: 'Copper axe', hurt: 3, reach: 1.3, arc: 1.6, time: 0.54, shove: 10, chops: 4 }, ironaxe: { name: 'Iron axe', hurt: 4, reach: 1.4, arc: 1.65, time: 0.54, shove: 11, chops: 3 }, plasmaaxe: { name: 'Plasma axe', hurt: 7, reach: 1.6, arc: 1.8, time: 0.52, shove: 13, chops: 1 },
 };
 export const DIGGER = { shovel: { name: 'Shovel-pick', digs: 3, luck: 0 }, copperspade: { name: 'Copper shovel-pick', digs: 2, luck: 0.12 }, amberspade: { name: 'Amber shovel-pick', digs: 1, luck: 0.25 }, ironpick: { name: 'Iron pick', digs: 1, luck: 0.38 }, stardrill: { name: 'Star drill', digs: 1, luck: 0.5 } };
-export const WORN = { vest: { name: 'Shell vest', does: 'Hits hurt half as much' }, boots: { name: 'Springy boots', does: 'Walk faster' }, finder: { name: 'Treasure finder', does: 'Points to the nearest treasure' }, armour: { name: 'Iron armour', does: 'Hits hurt a third as much' }, cloak: { name: 'Gliding cloak', does: 'Float down from any height' },
+// how: when it works, for things that aren’t simply always on
+export const WORN = { rope: { name: 'Rope', does: 'Climb down any cliff, however deep', how: 'Just walk over the edge.' }, pcad: { name: 'P-CAD', does: 'The Pneumatic Climbing Assistance Device shoots a piton to the top of any cliff and pulls you up', how: 'Face a cliff and press Climb.' }, vest: { name: 'Shell vest', does: 'Hits hurt half as much' }, boots: { name: 'Springy boots', does: 'Walk faster' }, finder: { name: 'Treasure finder', does: 'Points to the nearest treasure' }, armour: { name: 'Iron armour', does: 'Hits hurt a third as much' }, cloak: { name: 'Gliding cloak', does: 'Float down from any height' },
   striders: { name: 'Sand striders', does: 'Walk much faster' }, ward: { name: 'Ember ward', does: 'Lava and fire can’t hurt you' }, moonboots: { name: 'Moon boots', does: 'Jump up onto ledges two steps high' }, belt: { name: 'Shield belt', does: 'Stops one hit every ten seconds' },
   skates: { name: 'Roller skates', does: 'The fastest way to get about' }, umbrella: { name: 'Sturdy umbrella', does: 'Thrown and squirted things bounce off' }, wellies: { name: 'Yellow wellies', does: 'Water never slows you down' }, gloves: { name: 'Garden gloves', does: 'Pick twice as much fruit' },
   magnet: { name: 'Pocket magnet', does: 'Whatever you find flies to you from further away' }, medipack: { name: 'Medical backpack', does: 'Hearts slowly come back by themselves' }, goldbadge: { name: 'Executive badge', does: 'Every old coin you find counts as two' }, slippers: { name: 'Hotel slippers', does: 'Monsters don’t notice you until you are close' } };
@@ -61,7 +64,7 @@ for (const f of Object.values(FOOD)) f.does = `Gives back ${f.heals === 0.5 ? 'h
 // what can be sent for from the mailbox at home: how many come, and the cost in old coins
 export const ORDERS = [
   { id: 'bread', n: 2, cost: 2 }, { id: 'cheese', n: 1, cost: 2 }, { id: 'stew', n: 1, cost: 4 }, { id: 'pie', n: 1, cost: 5 },
-  { id: 'root', n: 8, cost: 3 }, { id: 'flint', n: 8, cost: 3 }, { id: 'clay', n: 8, cost: 3 }, { id: 'copper', n: 6, cost: 5 }, { id: 'amber', n: 1, cost: 8 }, { id: 'iron', n: 4, cost: 7, world: 'mountain' }, { id: 'crystal', n: 1, cost: 11, world: 'mountain' },
+  { id: 'wood', n: 8, cost: 3 }, { id: 'root', n: 8, cost: 3 }, { id: 'flint', n: 8, cost: 3 }, { id: 'clay', n: 8, cost: 3 }, { id: 'copper', n: 6, cost: 5 }, { id: 'amber', n: 1, cost: 8 }, { id: 'iron', n: 4, cost: 7, world: 'mountain' }, { id: 'crystal', n: 1, cost: 11, world: 'mountain' },
   { id: 'gold', n: 4, cost: 8, world: 'desert' }, { id: 'obsidian', n: 4, cost: 8, world: 'volcano' }, { id: 'steel', n: 4, cost: 8, world: 'city' }, { id: 'brass', n: 4, cost: 8, world: 'suburb' }, { id: 'titanium', n: 4, cost: 9, world: 'moonbase' }, { id: 'chrome', n: 4, cost: 9, world: 'skyscraper' }, { id: 'moonsilver', n: 4, cost: 9, world: 'moon' }, { id: 'alloy', n: 4, cost: 10, world: 'alien' },
 ];
 // what the secret store at the top of the skyscraper sells, in old coins
@@ -70,17 +73,20 @@ export const POWER = { swift: { name: 'Swift feather', does: 'Faster for a while
 export const NAMES = Object.assign({}, RES, TREASURE, WEAPON, DIGGER, WORN, OTHER, FOOD, POWER);
 
 const hearts = (n) => `${n} ${n === 1 ? 'heart' : 'hearts'} a hit`;
-// after: only shown once that thing has been bought
+const axe = (id) => hearts(WEAPON[id].hurt) + `, and fells a tree in ${WEAPON[id].chops === 1 ? 'one chop' : WEAPON[id].chops + ' chops'}`;
+// after: only shown once that thing has been bought. bench: can only be made at the workbench at home
 export const RECIPES = [
   { make: 'litcandle', after: 'candle', need: { candle: 1, ringshard: 1 }, does: 'Takes you to the prison planet of Saturn' },
   { make: 'tonic', need: { root: 2, gel: 1 }, does: OTHER.tonic.does }, { make: 'charm', need: { amber: 1, gel: 4, flint: 3 }, does: OTHER.charm.does },
+  { make: 'rope', bench: 1, need: { root: 6 }, does: WORN.rope.does }, { make: 'pcad', bench: 1, need: { copper: 8, wood: 6, gel: 4, flint: 4 }, does: WORN.pcad.does },
+  { make: 'flintaxe', bench: 1, need: { flint: 4, root: 4 }, does: axe('flintaxe') }, { make: 'copperaxe', bench: 1, need: { copper: 6, wood: 5, root: 2 }, does: axe('copperaxe') }, { make: 'ironaxe', bench: 1, world: 'mountain', need: { iron: 7, wood: 6, core: 1 }, does: axe('ironaxe') }, { make: 'plasmaaxe', bench: 1, world: 'alien', need: { voidgem: 2, alloy: 8, sap: 2, wood: 8 }, does: axe('plasmaaxe') },
   { make: 'flintsword', need: { flint: 4, root: 3 }, does: hearts(1.5) }, { make: 'coppersword', need: { copper: 6, clay: 4, root: 2 }, does: hearts(2) }, { make: 'amberblade', need: { amber: 3, copper: 8, stinger: 3 }, does: hearts(3) + ', longer reach' },
   { make: 'copperspade', need: { copper: 4, root: 4 }, does: 'Digs in two strikes and finds more' }, { make: 'amberspade', need: { amber: 2, copper: 6, thorn: 3 }, does: 'Digs in one strike and finds much more' },
   { make: 'vest', need: { shell: 4, thorn: 3, root: 3 }, does: WORN.vest.does }, { make: 'boots', need: { gel: 6, root: 3 }, does: WORN.boots.does }, { make: 'finder', need: { amber: 1, copper: 3, clay: 3 }, does: WORN.finder.does },
   { make: 'ironsword', world: 'mountain', need: { iron: 6, fang: 2, root: 2 }, does: hearts(2.5) }, { make: 'frostblade', world: 'mountain', need: { crystal: 3, iron: 8, frostgel: 4 }, does: hearts(3.5) + ', and slows monsters' },
   { make: 'ironpick', world: 'mountain', need: { iron: 5, core: 2, root: 3 }, does: 'Digs in one strike and finds the most of all' }, { make: 'armour', world: 'mountain', need: { iron: 8, fur: 3, core: 1 }, does: WORN.armour.does }, { make: 'cloak', world: 'mountain', need: { fur: 4, fang: 3, crystal: 1 }, does: WORN.cloak.does },
   { make: 'goldspear', world: 'desert', need: { gold: 8, sting: 2, spine: 4, turquoise: 1 }, does: hearts(3) + ', from much further away' }, { make: 'striders', world: 'desert', need: { plume: 4, scale: 2, desertglass: 3 }, does: WORN.striders.does },
-  { make: 'obsidianaxe', world: 'volcano', need: { obsidian: 8, plate: 3, root: 3 }, does: hearts(5) + ', but slow' }, { make: 'flameblade', world: 'volcano', need: { firegem: 3, obsidian: 6, ember: 4 }, does: hearts(3.5) + ', and sets monsters alight' }, { make: 'ward', world: 'volcano', need: { moltencore: 1, magmagel: 4, sulphur: 5 }, does: WORN.ward.does },
+  { make: 'obsidianaxe', world: 'volcano', need: { obsidian: 8, plate: 3, root: 3 }, does: axe('obsidianaxe') }, { make: 'flameblade', world: 'volcano', need: { firegem: 3, obsidian: 6, ember: 4 }, does: hearts(3.5) + ', and sets monsters alight' }, { make: 'ward', world: 'volcano', need: { moltencore: 1, magmagel: 4, sulphur: 5 }, does: WORN.ward.does },
   { make: 'moonblade', world: 'moon', need: { moonsilver: 8, starstone: 2, claw: 2, glimmer: 3 }, does: hearts(4) + ', long reach' }, { make: 'moonboots', world: 'moon', need: { silk: 3, stardust: 5, moonice: 4 }, does: WORN.moonboots.does },
   { make: 'stopsign', world: 'city', need: { steel: 8, bolts: 4, hinge: 2, ruby: 1 }, does: hearts(5.5) + ' and a wide swing, but slow' }, { make: 'skates', world: 'city', need: { steel: 4, sludgegel: 3, bolts: 3 }, does: WORN.skates.does }, { make: 'umbrella', world: 'city', need: { conetip: 3, filament: 3, valve: 1 }, does: WORN.umbrella.does },
   { make: 'rake', world: 'suburb', need: { brass: 8, blade: 2, marble: 1, root: 3 }, does: hearts(3.5) + ', from the furthest away' }, { make: 'wellies', world: 'suburb', need: { suds: 4, hosecoil: 1, brass: 3 }, does: WORN.wellies.does }, { make: 'gloves', world: 'suburb', need: { gnomehat: 2, newsprint: 3, seeds: 4 }, does: WORN.gloves.does },

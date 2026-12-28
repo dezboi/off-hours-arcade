@@ -6,8 +6,10 @@ const LEAP = 7.2, PULL = 22;                          // how hard a jump pushes 
 export class Player {
   constructor() { Object.assign(this, { x: 0, y: 0, z: 0, vx: 0, vz: 0, vy: 0, face: 0, pace: 0, stride: 0, air: false, wet: false, jump: true, walked: 0, kx: 0, kz: 0, quick: 1, slow: 1, pull: 1 }); }
   put(x, z, y, face = 0) { Object.assign(this, { x, y, z, vx: 0, vy: 0, vz: 0, face, pace: 0, air: false, jump: true, kx: 0, kz: 0, leap: null }); }
+  // the furthest drop that can be stepped off
+  get reach() { return this.floats ? 99 : this.pull < 1 ? DROP * 2 : DROP; }
   // can the edge of the body move to here from the height it is at?
-  free(w, x, z) { if (w.shut(x, z)) return false; const h = w.floor(x, z); return h - this.y <= (this.air ? 0.3 : STEP) && (this.air ? this.from : this.y) - h <= (this.floats ? 99 : this.pull < 1 ? DROP * 2 : DROP); }
+  free(w, x, z) { if (w.shut(x, z)) return false; const h = w.floor(x, z); return h - this.y <= (this.air ? 0.3 : STEP) && (this.air ? this.from : this.y) - h <= this.reach; }
   // how many corners of the body are clear of walls there
   fits(w, x, z) { let n = 0; for (const a of [-1, 1]) for (const b of [-1, 1]) if (this.free(w, x + a * GIRTH * 0.7, z + b * GIRTH * 0.7)) n++; return n; }
   // too narrow a gap to stand in: pushed out by one thing, straight back into another
@@ -17,7 +19,18 @@ export class Player {
   // dx, dz: which way to go in the world, up to length 1
   // thrown through the air to a set place
   throw(x, z, y) { this.leap = { t: 0, sx: this.x, sz: this.z, sy: this.y, x, z, y, up: Math.max(1.4, y - this.y + 1.5), time: 0.85 }; this.air = true; this.vx = this.vz = this.vy = this.kx = this.kz = 0; this.face = Math.atan2(x - this.x, z - this.z); }
+  // up or down a cliff on a line: `c` comes from cliffs.js. The steps are out to the rock, along it, and off at the other end.
+  scale(c) {
+    const [hx, hz] = c.hang, h = c.top - c.low, L = c.land, path = c.up ? [[this.x, this.y, this.z, 0.45], [hx, this.y + 0.25, hz, 0.15], [hx, c.top - 0.1, hz, h / 6], [L.x, L.y, L.z, 0.3]] : [[hx, c.top, hz, 0.35], [hx, L.y + 0.1, hz, h / 5.5], [L.x, L.y, L.z, 0.2]];
+    this.leap = { line: c.up ? 'pcad' : 'rope', c, t: 0, path, step: 0, k: 0, from: [this.x, this.y, this.z], turn: Math.atan2(-c.out[0], -c.out[1]) }; this.air = true; this.hopped = false; this.from = this.y; this.pace = 0; this.vx = this.vz = this.vy = this.kx = this.kz = 0;
+  }
+  climb(dt, fx) {
+    const l = this.leap; l.t += dt; l.k += dt; while (l.step < l.path.length && l.k >= l.path[l.step][3]) { l.k -= l.path[l.step][3]; l.from = l.path[l.step++]; }
+    if (l.step >= l.path.length) { const e = l.path.at(-1); this.x = e[0]; this.y = e[1]; this.z = e[2]; this.leap = null; this.air = false; fx?.('land', this); return; }
+    const e = l.path[l.step], k = l.k / e[3]; this.x = l.from[0] + (e[0] - l.from[0]) * k; this.y = l.from[1] + (e[1] - l.from[1]) * k; this.z = l.from[2] + (e[2] - l.from[2]) * k; const d = l.turn - this.face; this.face += Math.atan2(Math.sin(d), Math.cos(d)) * Math.min(1, dt * 14);
+  }
   move(w, dx, dz, dt, fx) {
+    if (this.leap?.line) { this.climb(dt, fx); return; }
     if (this.leap) { const l = this.leap, k = (l.t = Math.min(1, l.t + dt / l.time)); this.x = l.sx + (l.x - l.sx) * k; this.z = l.sz + (l.z - l.sz) * k; this.y = l.sy + (l.y - l.sy) * k + (l.up - Math.max(0, l.y - l.sy) * 0.5) * 4 * k * (1 - k); if (k === 1) { this.leap = null; this.air = false; this.y = l.y; fx?.('land', this); } return; }
     const len = Math.hypot(dx, dz), t = w.tile(this.x, this.z); if (!t) return; this.wet = t.kind > 0 && !this.air;
     const top = (this.wet && !this.wades ? WADE : WALK) * this.quick * this.slow, k = 1 - Math.exp(-dt * (len > 0.05 ? 13 : 17)); this.vx += (dx * top - this.vx) * k; this.vz += (dz * top - this.vz) * k;
