@@ -117,4 +117,9 @@ export const RECIPES = [
   { make: 'scissors', world: 'skyscraper', need: { chrome: 8, staples: 3, topaz: 1 }, does: hearts(3.5) + ', and the quickest of all' }, { make: 'goldbadge', world: 'skyscraper', need: { paperclip: 4, inkpot: 3, crispfold: 2, topaz: 1 }, does: WORN.goldbadge.does }, { make: 'slippers', world: 'skyscraper', need: { caster: 2, coffeebeans: 1, chrome: 3, inkpot: 2 }, does: WORN.slippers.does },
   { make: 'plasmasword', world: 'alien', need: { voidgem: 3, alloy: 8, lens: 1 }, does: hearts(5) + ', and quick' }, { make: 'stardrill', world: 'alien', need: { alloy: 6, circuit: 5, sap: 2 }, does: 'Digs in one strike and finds more than any other' }, { make: 'belt', world: 'alien', need: { circuit: 4, goo: 4, voidgem: 1 }, does: WORN.belt.does },
 ];
+// the groups on the Make page, in order. short: the words on its button. A new recipe finds its own group by what it makes
+export const SORTS = {
+  potions: { name: 'Potions and charms', short: 'Potions', has: (id) => OTHER[id] }, weapons: { name: 'Weapons', short: 'Weapons', has: (id) => WEAPON[id] && !WEAPON[id].chops }, axes: { name: 'Axes', short: 'Axes', has: (id) => WEAPON[id]?.chops },
+  digging: { name: 'Digging tools', short: 'Digging', has: (id) => DIGGER[id] }, climbing: { name: 'Climbing gear', short: 'Climbing', has: (id) => id === 'rope' || id === 'pcad' }, wear: { name: 'Things to wear and carry', short: 'Wear', has: (id) => WORN[id] && id !== 'rope' && id !== 'pcad' },
+};
 export const pick = (table, r = Math.random()) => { let t = 0; for (const v of Object.values(table)) t += v; r *= t; for (const [k, v] of Object.entries(table)) if ((r -= v) < 0) return k; return Object.keys(table)[0]; };
