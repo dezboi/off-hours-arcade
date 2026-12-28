@@ -12,7 +12,7 @@ import { UI } from './ui.js';
 import { House } from './house.js';
 import { HomeStage } from './homestage.js';
 import { play as sfx, unlock, hush, unhush, setSound, sound } from './audio.js';
-import { TREASURE, WEAPON, POWER, NAMES, HOMEWARE, MOVES, STALLS } from './items.js';
+import { TREASURE, WEAPON, POWER, NAMES, HOMEWARE, CLOTHES, MOVES, STALLS } from './items.js';
 import { BOOK, LADDER } from './spots.js';
 import { isIndoor, floorOf, floorZ, levelsOf, LEVELS, inStore } from './rooms.js';
 
@@ -49,6 +49,7 @@ const on = {
   secret: (o) => { sfx('secret'); view.shake = 0.25; toast('The shelf sinks into the floor. There is a ladder behind it!'); keep(); }, bought: (id) => { sfx('bought'); if (id === 'candle') { shut(); toast('A new recipe has appeared under Make'); } if (HOMEWARE[id]) toast(NAMES[id].name + ': sent to your home'); keep(); },
   vended: (id) => { sfx('vended'); ui.got(id); keep(); }, dressed: () => { view.me.dress(g.life.look); sfx('stow'); keep(); }, settle: () => sfx('sit'), rested: () => toast('Rested, with full hearts'), set: () => { sfx('setdown'); home.goods.match(g.life.home.set); keep(); }, noremote: () => { sfx('nodig'); toast('The remote does nothing while Kaiwan is awake'); },
   sold: (o) => { if (!MOVES[o.id] && o.id !== 'scrap') { sfx('vended'); ui.got(o.id, o.n); } else sfx('bought'); keep(); }, learnt: (id) => { sfx('learnt'); toast(`You learned ${MOVES[id].name}. ${MOVES[id].how}${g.life.move === id ? '' : ' Pick it in your pack.'}`); keep(); },
+  returned: (id) => { sfx('vended'); toast(`${NAMES[id].name} returned: ${CLOTHES[id].cost} coins back`); keep(); },
   scrap: ({ id, n, most }) => { sfx(n < most ? 'scrap' : 'learnt'); toast(n < most ? `A scrap of a plan: ${n} of ${most}` : `The plan is whole! ${NAMES[id].name}: look under Make`); keep(); },
   search: (u) => { sfx(u.name === 'letterbox' ? 'flap' : 'search'); view.burst(u.x, u.y0 + (u.name === 'sandpit' ? 0.2 : 0.7), u.z, { crates: 0xd8a868, sandpit: 0xf4d890, letterbox: 0xffffff }[u.name] || 0xc8d0b8, 9, 1.5, 0.08, 2.4); keep(); }, lurk: (b) => { sfx('rise'); view.shake = 0.2; view.burst(b.x, b.y + 0.3, b.z, POP[b.name], 12, 2, 0.1, 2.4); toast('Something was hiding in there!'); },
   wished: (u) => { if (!u) { sfx('nodig'); toast('You already have a lucky wish'); return; } sfx('wish'); view.burst(u.x, u.y0 + 0.7, u.z, 0xffe45a, 14, 1.8, 0.08, 3.4); view.burst(u.x, u.y0 + 0.5, u.z, 0xbdf0ff, 12, 1.6, 0.09, 3); toast('A lucky wish: better finds for a while'); keep(); }, nocoin: () => { sfx('nodig'); toast('You need an old coin for that'); },
