@@ -1,7 +1,7 @@
 // Checks the generated land, the drawn chunks and the save file. Run: node isometry/test.mjs
 import assert from 'node:assert';
 import { Land, parts, R, C, DEEP, LAND, LAVA } from './js/land.js';
-import { THEMES, WORLDS, themeOf, sortOf, others } from './js/themes.js';
+import { THEMES, WORLDS, themeOf, sortOf, others, PLACES, seedOf } from './js/themes.js';
 const KINDSOF = WORLDS, FAR = ['desert', 'volcano', 'moon', 'alien', 'city', 'suburb', 'moonbase', 'skyscraper'];
 
 let slopes = 0, stairs = 0, water = 0, squares = 0, split = 0, levels = new Set(), ms = 0, worst = 0, joinsBad = 0;
@@ -130,6 +130,10 @@ const go = (o, secs, dx = 0, dz = 0) => { for (let i = 0; i < secs * 60; i++) { 
 }
 { // the monsters far away are just as strong as the ones near the start
   const { p, g, w } = await begin(5); g.next = 1e9; const near = g.add('slime', p.x, p.z, true); p.put(p.x + 700, p.z, 0); all(w, p); const far = g.add('slime', p.x, p.z, true); assert.equal(far.hp, near.hp); assert.equal(far.r, near.r); assert.equal(far.hp, MONSTER.slime.hp);
+}
+{ // the secret menu's travel list: every kind of world once, each sort of alien world, and Saturn last, all with names and pictures of their own
+  assert.deepEqual([...new Set(PLACES.map((o) => o.world))], [...WORLDS, 'saturn']); assert.equal(PLACES.length, WORLDS.length + 3); assert.equal(PLACES.at(-1).world, 'saturn'); assert.equal(new Set(PLACES.map((o) => o.title)).size, PLACES.length); assert(PLACES.every((o) => NAMES[o.pic]));
+  for (const o of PLACES) for (let i = 0; i < 20; i++) { const s = seedOf(o.world, o.sort, () => Math.floor(Math.random() * 2 ** 31)); assert.equal(themeOf(o.world, s).title, o.title); }
 }
 { // the secret menu upstairs: coins, being invincible, and Durendal, all kept in the save
   const o = await begin(5), { p, g } = o, u = USES.find((q) => q.id === 'secret'); assert.equal(u.level, 2); g.next = 1e9; for (let i = 0; i < 12; i++) g.secret('coins'); assert.equal(g.s.treasure.coin, 12000);

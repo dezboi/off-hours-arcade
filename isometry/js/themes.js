@@ -80,3 +80,7 @@ export function themeOf(theme, seed = 0) { const T = THEMES[theme]; if (!T.sorts
 // Which kinds of world a new portal can open onto from here: any but this one, seen before or not, all as likely (the user's decision, 2026-12-28).
 export const WORLDS = Object.keys(THEMES).filter((t) => !THEMES[t].secret);
 export const others = (theme) => WORLDS.filter((t) => t !== theme);
+// Everywhere the secret menu can send the player, each sort of alien world by its own name, and Saturn last. pic: the picture beside the name.
+export const PLACES = [...WORLDS, 'saturn'].flatMap((world) => (THEMES[world].sorts || [THEMES[world]]).map((T, sort) => ({ world, sort, title: T.title, pic: world === 'saturn' ? 'ringshard' : THEMES[world].sorts ? ['alloy', 'voidgem', 'circuit'][sort] : THEMES[world].gem })));
+// a number for a new world of one sort: `roll` gives any number
+export const seedOf = (theme, sort, roll) => { let s; do s = roll(); while (sortOf(theme, s) !== sort); return s; };
