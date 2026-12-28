@@ -60,6 +60,7 @@ export const CREATURE = {
 export const FRIENDS = { rabbit: 'rabbit', deer: 'deer', fox: 'fox', goat: 'goat', marmot: 'marmot', snowhare: 'snow hare', yak: 'yak', snowfox: 'snow fox', camel: 'camel', meerkat: 'meerkat', jerboa: 'jerboa', fennec: 'fennec', roadrunner: 'roadrunner', salamander: 'salamander', cinderhare: 'cinder hare', armadillo: 'armadillo', moonrabbit: 'moon rabbit', mooncalf: 'moon calf', dustmouse: 'dust mouse' };
 const FRUIT = Object.keys(FOOD).filter((id) => FOOD[id].from.startsWith('Picked')), SHY = 75; // SHY: seconds before another animal comes for fruit
 const GROW = 600;                                    // seconds before picked fruit has grown back
+const PATCH = { cabbage: 3, carrots: 3, tomatoes: 3 }; // what the vegetable patch at home gives
 const REGROW = 1200;                                  // and before a felled tree has
 const SAFE = 7;                                       // monsters keep this far from a lit campfire
 
@@ -305,14 +306,21 @@ export class Game {
   // ---- at home, where nothing can hurt you: `house` is set while the player is there
   indoors(dt, dx, dz) {
     const p = this.p, s = this.s, a = this.act; this.t += dt; s.time += dt; p.floats = false; p.pull = 1; p.spring = 1; p.quick = this.stride(); p.slow = a ? 0.001 : 1; p.lock = !!a; this.house.goods = s.home.set; p.move(this.house, dx, dz, dt, (w, q) => w !== 'step' && this.say(w, q)); this.house.settle(p); for (const d of this.house.swing(p, dt)) this.say('door', d);
-    if (a && (a.t += dt) >= a.time) { this.act = null; this.say('remote'); } this.near = a ? null : this.house.near(p, Object.keys(s.home.parcel).length > 0, s.home.set);
+    if (a && (a.t += dt) >= a.time) { this.act = null; this.say('remote'); } this.near = a ? null : this.house.near(p, Object.keys(s.home.parcel).length > 0, s.home.set, this.grown);
     if (this.house.byFire(p)) { this.heat += dt; if (this.heat > 0.7) { this.heat = 0; if (s.hp < s.most) this.heal(0.5); } } else this.heat = 0;
   }
   sleep() { this.s.hp = this.s.most; }
   jump() { this.rise(); if (this.act?.kind === 'fish') this.reel(); if (this.down || this.warp || this.act?.kind === 'dig' || this.act?.kind === 'remote') return; if (this.p.hop()) this.say('hop', this.p); }
   // fruit
   fruitNear() { const p = this.p, cx = Math.floor(p.x / 16), cz = Math.floor(p.z / 16); let best = null, r = 9; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const f of this.world.map.get(cx + a + ',' + (cz + b))?.fruit || []) { if (f.bare || f.gone) continue; const d = Math.hypot(f.x - p.x, f.z - p.z) - f.r; if (d < 0.95 && d < r && Math.abs(f.y - p.y) < 0.8) { r = d; best = f; } } return best; }
-  pick() { const f = this.ripe; if (!f || f.bare || this.down || this.act) return; this.s.picked[f.id] = Math.round(this.s.time); this.world.strip(f, true); this.p.face = Math.atan2(f.x - this.p.x, f.z - this.p.z); this.spill(f.gives, (2 + Math.floor(rnd(f.gives === 'apple' ? 2 : 3))) * (this.has('gloves') ? 2 : 1), f.x, f.z, f.y, 1.5, f.tall ? 1.3 : 0.5); this.ripe = null; this.say('pick', f); }
+  pick() { // everything ripe on that tile is picked together, as the save remembers tiles
+    const f = this.ripe; if (!f || f.bare || this.down || this.act) return; this.s.picked[f.id] = Math.round(this.s.time); this.p.face = Math.atan2(f.x - this.p.x, f.z - this.p.z);
+    for (const q of this.world.map.get(f.chunk)?.fruit || [f]) if (q.id === f.id && !q.bare && !q.gone) { this.world.strip(q, true); this.spill(q.gives, (2 + Math.floor(rnd(q.gives === 'apple' ? 2 : 3))) * (this.has('gloves') ? 2 : 1), q.x, q.z, q.y, 1.5, q.tall ? 1.3 : 0.5); }
+    this.ripe = null; this.say('pick', f);
+  }
+  // the vegetable patch behind the home. What the pack has no room for goes to the pantry
+  get grown() { const t = this.s.home.reaped; return t === undefined || this.s.time - t >= GROW; }
+  reap() { if (!this.grown) return null; const h = this.s.home, got = {}; h.reaped = Math.round(this.s.time); for (const [id, n] of Object.entries(PATCH)) { got[id] = n * (this.has('gloves') ? 2 : 1); const left = this.give(id, got[id]); if (left) h.store[id] = (h.store[id] || 0) + left; } return got; }
   // ---- cliffs and trees
   // Walking on over a cliff: down the rope, if there is one. Jumping off still works, and the gliding cloak needs no rope.
   ledge(dt, dx, dz) {
