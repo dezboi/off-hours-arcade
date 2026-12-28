@@ -491,6 +491,51 @@
     @media (prefers-reduced-motion: reduce) {
       .mcw::after { animation: none; display: none; }
     }
+    /* ---- NOWHERE & BACK AGAIN: a portal glow crossing to the far side and back again ---- */
+    .nowhere {
+      position: relative;
+      display: inline-block;
+      overflow: hidden;
+      font-family: "Exo 2", system-ui, sans-serif;
+      font-weight: 700;
+      font-size: clamp(.7rem, 3.4vw, .95rem);
+      letter-spacing: .16em;
+      text-align: center;
+      text-transform: uppercase;
+      text-decoration: none;
+      color: #fff0c4;
+      padding: .75em 1.3em;
+      background: linear-gradient(180deg, rgba(23,80,90,.8), rgba(14,44,52,.8));
+      border: 2px solid rgba(134,207,69,.8);
+      border-radius: 10px;
+      text-shadow: 0 0 8px rgba(214,91,208,.9);
+      isolation: isolate;
+    }
+    .nowhere::after {
+      content: "";
+      position: absolute;
+      left: 0; top: 50%;
+      width: 2.4em; height: 2.4em;
+      margin-top: -1.2em;
+      border-radius: 50%;
+      background: radial-gradient(circle, #ffc766 0, rgba(214,91,208,.85) 40%, rgba(91,47,176,0) 72%);
+      animation: nowhere-trip 5s infinite ease-in-out;
+      pointer-events: none;
+      z-index: -1;
+    }
+    .nowhere:hover, .nowhere:focus-visible {
+      outline: none;
+      color: #fff;
+      background: linear-gradient(180deg, rgba(36,120,134,.9), rgba(60,30,110,.9));
+    }
+    .nowhere:hover::after, .nowhere:focus-visible::after { animation-duration: 1.8s; }
+    @keyframes nowhere-trip {
+      0%, 100% { left: 0; }
+      50% { left: calc(100% - 2.4em); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .nowhere::after { animation: none; display: none; }
+    }
   </style>
 </head>
 <body>
@@ -514,5 +559,8 @@
       </div>
     </nav>
   </div>
+  <nav aria-label="More games">
+    <a class="nowhere" href="isometry/">‽ Nowhere &amp; Back Again</a>
+  </nav>
 </body>
 </html>

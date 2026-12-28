@@ -2,7 +2,7 @@
 
 An isometric exploration game, made in steps. This is **step 5**: the open land worlds (desert, volcanic lands, moon, alien worlds) the streets worlds (the city and the suburbs) and the indoor worlds (the moon-base and the skyscraper), beside the plain and the mountains, and the ending: the secret store and Kaiwan. The folder keeps its first name, `isometry/`. `title.webp` is the lettering cut out of the user's splash picture.
 
-Plain JavaScript and [three.js](https://threejs.org) (r171, MIT licence, in `lib/`), no build step. Everything you see and hear is made in code. There is no music yet. It is not linked from the landing page, and search engines are asked to skip it.
+Plain JavaScript and [three.js](https://threejs.org) (r171, MIT licence, in `lib/`), no build step. Everything you see and hear is made in code. There is no music yet. It is on the landing page (added 2026-12-28).
 
 ## Controls
 | Touch | Keyboard | Action |
