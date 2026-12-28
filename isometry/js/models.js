@@ -2,6 +2,7 @@
 import * as THREE from '../lib/three.module.min.js';
 import { hash } from './noise.js';
 import { flora } from './flora.js';
+import { street } from './street.js';
 
 const V = new THREE.Vector3(), Q = new THREE.Quaternion(), E = new THREE.Euler(), S = new THREE.Vector3(), MX = new THREE.Matrix4(), col = new THREE.Color(), col2 = new THREE.Color();
 export class Mould {
@@ -103,7 +104,7 @@ const make = {
   crocus(m) { [[0, 0, 0.13, 0xa86aff], [0.12, 0.06, 0.1, 0xffc83a], [-0.1, 0.09, 0.11, 0xd89aff], [0.03, -0.11, 0.1, 0xa86aff]].forEach(([x, z, h, c]) => { m.add(tube(0.012, 0.014, h, 3), 0x6aa84e, { at: [x, 0, z], sway: 0.1 }); m.add(new THREE.CylinderGeometry(0.06, 0.02, 0.1, 5).translate(0, 0.05, 0), c, { at: [x, h, z], sway: 0.1 }); m.add(ball(0), 0xffa02a, { at: [x, h + 0.09, z], size: 0.02, sway: 0.1 }); }); },
   scree(m) { [[0, 0, 0.1], [0.24, 0.1, 0.08], [-0.2, 0.16, 0.12], [0.06, -0.24, 0.07], [-0.24, -0.12, 0.06]].forEach(([x, z, r], i) => m.add(new THREE.TetrahedronGeometry(1, 0), i % 2 ? 0xd4d0da : 0xb5b0bc, { low: 0x9a94a2, at: [x, r * 0.4, z], size: r * 1.3, turn: [i, i * 2, i * 0.7] })); },
 };
-export const shapeOf = (name, i, bare = false) => { const m = new Mould(i * 37 + 5); m.bare = bare; (make[name] || flora[name])(m); return m.done(); };
+export const shapeOf = (name, i, bare = false) => { const m = new Mould(i * 37 + 5); m.bare = bare; (make[name] || flora[name] || street[name])(m); return m.done(); };
 
 // The explorer. Legs, arms and head are separate so they can move.
 export function explorer(material) {

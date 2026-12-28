@@ -1,5 +1,5 @@
 // Keeps the land around the player loaded, and answers "how high is the ground here?" and "is something in the way?"
-import { C, DEEP, DUG, floorAt } from './land.js';
+import { C, DEEP, BUILT, DUG, floorAt } from './land.js';
 import { KINDS, K } from './kinds.js';
 import { FIRE, CHEST, SPOT } from './spots.js';
 

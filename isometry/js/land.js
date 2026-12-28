@@ -3,10 +3,11 @@
 // so the player can always get back up from wherever they drop down to.
 import { hash, noise, fbm, clamp, smooth } from './noise.js';
 import { sortOf } from './themes.js';
+import { makeTown, isTown } from './town.js';
 
 export const R = 64, C = 16;                       // tiles in a square of land, tiles in a drawn chunk
 export const DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]];
-export const LAND = 0, STREAM = 1, SHALLOW = 2, DEEP = 3, LAVA = 4; // DEEP and up can't be walked into
+export const LAND = 0, STREAM = 1, SHALLOW = 2, DEEP = 3, LAVA = 4, BUILT = 5; // DEEP and up can't be walked into; BUILT is under a building, and only `world.js` sees it
 export const NONE = -99;                             // `under` where there is no bridge
 export const DUG = 0.28;                             // how deep a dug hole is
 export const BED = 0.35, WATER = 0.13, STEP = 0.5; // how far a stream bed and the water's surface sit below the bank; highest step the player walks up
@@ -69,20 +70,20 @@ export class Land {
   constructor(seed, theme = 'plain', door = false) { this.seed = seed | 0; this.theme = theme; this.door = door; this.squares = new Map(); this.dug = new Set(); }
   square(rx, rz) {
     const id = rx + ',' + rz; let s = this.squares.get(id);
-    if (!s) { s = makeSquare(this.seed, rx, rz, this.theme); this.squares.set(id, s); if (this.squares.size > 40) this.squares.delete(this.squares.keys().next().value); }
+    if (!s) { s = isTown(this.theme) ? makeTown(this.seed, rx, rz, this.theme) : makeSquare(this.seed, rx, rz, this.theme); this.squares.set(id, s); if (this.squares.size > 40) this.squares.delete(this.squares.keys().next().value); }
     return s;
   }
   // everything about one tile, written into `o`
   tile(x, z, o = {}) {
     const rx = Math.floor(x / R), rz = Math.floor(z / R), s = this.square(rx, rz), i = (z - rz * R) * R + x - rx * R;
-    o.h = s.h[i]; o.shape = s.shape[i]; o.kind = s.kind[i]; o.keep = s.keep[i]; o.under = s.under ? s.under[i] : NONE; o.dug = this.dug.has(x + ',' + z); if (o.dug) o.h -= DUG; return o;
+    o.h = s.h[i]; o.shape = s.shape[i]; o.kind = s.kind[i]; o.keep = s.keep[i]; o.under = s.under ? s.under[i] : NONE; o.surf = s.surf ? s.surf[i] : 0; o.built = s.built ? s.built[i] : 0; o.dug = this.dug.has(x + ',' + z); if (o.dug) o.h -= DUG; return o;
   }
   // a dry, flat, open tile near the middle of the first square
   start() {
     const t = {};
     for (let r = 0; r < 30; r++) for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) {
       if (Math.max(Math.abs(a), Math.abs(b)) !== r) continue; const x = 32 + a, z = 32 + b; let ok = true, h = this.tile(x, z, t).h;
-      for (let i = -1; i <= 1 && ok; i++) for (let j = -1; j <= 1 && ok; j++) { this.tile(x + i, z + j, t); ok = t.h === h && !t.shape && t.kind === LAND; }
+      for (let i = -1; i <= 1 && ok; i++) for (let j = -1; j <= 1 && ok; j++) { this.tile(x + i, z + j, t); ok = t.h === h && !t.shape && t.kind === LAND && !(t.keep && isTown(this.theme)); }
       if (ok) return { x: x + 0.5, z: z + 0.5, y: h };
     }
     return { x: 32.5, z: 32.5, y: this.tile(32, 32, t).h };
@@ -94,7 +95,7 @@ const RISE = [[0, 1, 1, 0], [0, 0, 1, 1], [1, 0, 0, 1], [1, 1, 0, 0]];
 export function corner(h, shape, c) { return shape ? h + 0.5 * RISE[(shape - 1) & 3][c] : h; }
 // Walking height at a point inside a tile
 export function floorAt(t, u, v) {
-  if (t.kind) return t.h - BED; if (!t.shape) return t.h;
+  if (t.kind && t.kind !== BUILT) return t.h - BED; if (!t.shape) return t.h;
   const d = (t.shape - 1) & 3; return t.h + 0.5 * (d === 0 ? u : d === 1 ? v : d === 2 ? 1 - u : 1 - v);
 }
 
@@ -189,7 +190,7 @@ const at = (x, z) => z * R + x, inside = (x, z) => x >= 0 && z >= 0 && x < R && 
 // Can you walk between two neighbouring tiles, both ways?
 const EDGE = [[[1, 2], [0, 3]], [[3, 2], [0, 1]], [[0, 3], [1, 2]], [[0, 1], [3, 2]]];
 function open(s, a, b, d) {
-  if (s.kind[a] >= DEEP || s.kind[b] >= DEEP) return false;
+  if (s.kind[a] >= DEEP || s.kind[b] >= DEEP || s.built?.[a] || s.built?.[b]) return false;
   const da = s.kind[a] ? BED : 0, db = s.kind[b] ? BED : 0, [ea, eb] = EDGE[d];
   for (let k = 0; k < 2; k++) if (Math.abs(corner(s.h[a], s.shape[a], ea[k]) - da - corner(s.h[b], s.shape[b], eb[k]) + db) > 0.4) return false;
   return true;
@@ -197,7 +198,7 @@ function open(s, a, b, d) {
 export function parts(s) {
   const id = new Int16Array(R * R).fill(-1), sizes = [], q = [];
   for (let i = 0; i < R * R; i++) {
-    if (id[i] >= 0 || s.kind[i] >= DEEP) continue; const n = sizes.length; let size = 0; id[i] = n; q.push(i);
+    if (id[i] >= 0 || s.kind[i] >= DEEP || s.built?.[i]) continue; const n = sizes.length; let size = 0; id[i] = n; q.push(i);
     while (q.length) { const a = q.pop(), x = a % R, z = (a / R) | 0; size++; for (let d = 0; d < 4; d++) { const u = x + DIRS[d][0], v = z + DIRS[d][1]; if (!inside(u, v)) continue; const b = at(u, v); if (id[b] < 0 && open(s, a, b, d)) { id[b] = n; q.push(b); } } }
     sizes.push(size);
   }
