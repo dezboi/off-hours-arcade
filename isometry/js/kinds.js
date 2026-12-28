@@ -31,7 +31,7 @@ const list = {
   fence: { r: 0.1, top: 0.6, half: 0.4, cast: 1 }, hedge: { r: 0.2, top: 0.65, half: 0.36, cast: 1 }, letterbox: { r: 0.1, top: 0.7, cast: 1 }, gardengnome: { r: 0.14, top: 0.55, cast: 1 }, flamingo: { r: 0.08, top: 0.75, cast: 1 }, birdbath: { r: 0.24, top: 0.65, cast: 1 }, barbecue: { r: 0.26, top: 0.8, cast: 1 }, washline: { r: 0.12, half: 0.85, cast: 1 }, doghouse: { r: 0.4, top: 0.85, cast: 1 }, paddlingpool: { r: 0.58, top: 0.45, cast: 1 }, scarecrow: { r: 0.14, cast: 1 }, wateringcan: { r: 0, cast: 1 }, swings: { r: 0.3, half: 0.75, cast: 1 }, slide: { r: 0.32, half: 0.7, cast: 1 }, roundabout: { r: 0.75, top: 0.5, cast: 1 }, seesaw: { r: 0.18, top: 0.6, half: 0.7, cast: 1 }, sandpit: { r: 0 },
   // buildings. The land knows which tiles they stand on, so they need no `r`
   ...Object.fromEntries([...Object.values(STORES).flat(), ...Object.values(CIVIC).flat(), ...CORNER, ...HOMES].map((n) => [n, { r: 0, cast: 1 }])),
-  // walls and doors of the indoor worlds. `wall` means it sinks into the floor when it stands in front of the explorer. The land knows where they stand
+  // walls and doors of the indoor worlds. `wall` means it is drawn with the shader that slides doors open. The land knows where they stand
   ...Object.fromEntries([...[0, 1, 2, 3].flatMap((n) => ['mwall', 'mwin', 'mhalf', 'mpost'].map((w) => w + n)), ...[0, 1, 2, 3, 4].flatMap((n) => ['twall', 'twin', 'thalf', 'tpost'].map((w) => w + n)), 'painting1', 'painting2', 'painting3', 'liftsign', 'signup', 'signdown', ...[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => 'num' + n)].map((n) => [n, { r: 0, cast: 1, wall: 1 }])),
   mdoor: { r: 0, cast: 1, wall: 1, door: 1 }, airlock: { r: 0, cast: 1, wall: 1, door: 1 }, tdoor: { r: 0, cast: 1, wall: 1, door: 1 }, liftdoor: { r: 0, cast: 1, wall: 1, door: 1 },
   // the moon-base
@@ -48,5 +48,12 @@ for (const [name, o] of Object.entries(list)) if (o.fruit) list[name + 'Bare'] =
 Object.assign(list, Object.fromEntries(['swall0', 'swin0', 'shalf0', 'spost0'].map((n) => [n, { r: 0, cast: 1, wall: 1 }])), { cot: { r: 0.4, top: 0.5, half: 0.5, cast: 1 }, shackles: { r: 0, cast: 1 }, chainpillar: { r: 0.5, cast: 1 }, starlamp: { r: 0.26, cast: 1 }, ringrock1: { r: 0 }, ringrock2: { r: 0 } }); // the prison planet
 // rides without their moving parts, which stage.js draws while someone is on them
 export const RIDES = ['swings', 'seesaw', 'roundabout', 'paddlingpool', 'slide']; for (const n of RIDES) list[n + 'On'] = { ...list[n] };
+// The wild worlds: what sites.js puts there. A new kind always goes at the very end, so that the others keep their numbers
+Object.assign(list, { tradertent: { r: 1, cast: 1 }, hotspring: { r: 1.05, top: 0.5, cast: 1 }, ruincolumns: { r: 0.32, half: 1.15, cast: 1 }, scrollstand: { r: 0.3, top: 0.9, cast: 1 }, claypot: { r: 0.27, top: 0.65, cast: 1 }, potshards: { r: 0 }, oldforge: { r: 0.55, half: 0.4, cast: 1 }, crashedprobe: { r: 0.7, half: 0.35, cast: 1 } });
+// the free-standing rocks that a pickaxe breaks, and what is left of each. What they give is MINERALS in items.js
+for (const [left, names] of Object.entries({ pebbles: 'boulder rocks mossrock slab', scree: 'crag greyrocks snowrock icecrystal', sandstones: 'sandrock redrock hoodoo', cinders: 'basalt lavarock obsidianshard', moonstones: 'moonrock moonboulder moonspire bluecrystal pinkcrystal meteorite', alienstones: 'spiretall alienrock floatrock' })) for (const n of names.split(' ')) list[n].rubble = left;
+// Trees and bushes that show flowers or fruit can all be picked (the user's decision, 2026-12-28). These came later, so what they look like when bare is at the very end
+export const BLOOMS = { petals: 'blossom flowerbush rhodo rosebush hydrangea streetcherry', hollyberries: 'holly', desertbloom: 'saguaro bloomcactus barrelcactus ocotillo aloe drybush', coconut: 'palm', emberbuds: 'ashtree cinderbush', moonbloom: 'silverbush puffball', lanternfruit: 'lanterntree', oddbloom: 'coraltree coralbush sporepod', sunbubbles: 'bubbletree tendril' };
+for (const [gives, names] of Object.entries(BLOOMS)) for (const n of names.split(' ')) { list[n].fruit = gives; list[n + 'Bare'] = { ...list[n], fruit: undefined, of: n }; }
 export const KINDS = Object.entries(list).map(([name, o]) => ({ name, ...o }));
 export const K = Object.fromEntries(KINDS.map((k, i) => [k.name, i]));
