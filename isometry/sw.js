@@ -8,6 +8,7 @@ const FILES = [
   'guide/axes.webp',
   'guide/climbing-gear.webp',
   'guide/gear-that-is-always-on.webp',
+  'guide/gems-and-upgrades-in-weapons.webp',
   'guide/monsters-of-the-alien-worlds.webp',
   'guide/monsters-of-the-city.webp',
   'guide/monsters-of-the-desert.webp',
