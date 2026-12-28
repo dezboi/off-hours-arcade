@@ -1,4 +1,5 @@
 // Everything that can be found, carried, made or worn. Each new world adds its own things here.
+export const PURSE = 999999, GIFT = 1000;            // the most of one treasure a save keeps, and the coins the secret menu gives at a time
 export const STACK = 99, SLOTS = 60;                  // how many of one thing fit in a slot, and how many slots the pack has
 // loose resources: these are what drops when the player falls
 export const RES = {
@@ -43,6 +44,7 @@ export const WEAPON = {
   laserlance: { name: 'Laser lance', hurt: 4.5, reach: 2.6, arc: 0.6, time: 0.34, shove: 8 }, scissors: { name: 'Golden scissors', hurt: 3.5, reach: 1.45, arc: 1.2, time: 0.2, shove: 4 },
   moonblade: { name: 'Moon blade', hurt: 4, reach: 2, arc: 1.6, time: 0.32, shove: 6 }, plasmasword: { name: 'Plasma sword', hurt: 5, reach: 1.65, arc: 1.55, time: 0.26, shove: 7 },
   flintaxe: { name: 'Flint axe', hurt: 2, reach: 1.25, arc: 1.5, time: 0.54, shove: 9, chops: 5 }, copperaxe: { name: 'Copper axe', hurt: 3, reach: 1.3, arc: 1.6, time: 0.54, shove: 10, chops: 4 }, ironaxe: { name: 'Iron axe', hurt: 4, reach: 1.4, arc: 1.65, time: 0.54, shove: 11, chops: 3 }, plasmaaxe: { name: 'Plasma axe', hurt: 7, reach: 1.6, arc: 1.8, time: 0.52, shove: 13, chops: 1 },
+  durendal: { name: 'Durendal the Super Sword', hurt: 100, reach: 1.7, arc: 1.6, time: 0.3, shove: 8 }, // only from the secret menu at home
 };
 export const DIGGER = { shovel: { name: 'Shovel-pick', digs: 3, luck: 0 }, copperspade: { name: 'Copper shovel-pick', digs: 2, luck: 0.12 }, amberspade: { name: 'Amber shovel-pick', digs: 1, luck: 0.25 }, ironpick: { name: 'Iron pick', digs: 1, luck: 0.38 }, stardrill: { name: 'Star drill', digs: 1, luck: 0.5 } };
 // how: when it works, for things that aren’t simply always on

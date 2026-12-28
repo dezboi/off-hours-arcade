@@ -2,17 +2,17 @@
 const KEY = 'isometry.save'; export const VERSION = 5;
 import { blank, blankPlace } from './game.js';
 import { THEMES } from './themes.js';
-import { RES, OTHER, FOOD, TREASURE, WEAPON, DIGGER, WORN, STACK, SLOTS } from './items.js';
+import { RES, OTHER, FOOD, TREASURE, WEAPON, DIGGER, WORN, STACK, SLOTS, PURSE } from './items.js';
 const num = (v) => typeof v === 'number' && Number.isFinite(v);
-const counts = (o, ...lists) => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).filter(([k, n]) => lists.some((l) => Object.hasOwn(l, k)) && Number.isInteger(n) && n > 0).map(([k, n]) => [k, Math.min(n, STACK * SLOTS)]));
+const counts = (o, ...lists) => tally(o, STACK * SLOTS, lists), tally = (o, most, lists) => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).filter(([k, n]) => lists.some((l) => Object.hasOwn(l, k)) && Number.isInteger(n) && n > 0).map(([k, n]) => [k, Math.min(n, most)]));
 const tiles = (a) => (Array.isArray(a) ? [...new Set(a.filter((t) => typeof t === 'string' && /^-?\d{1,7},-?\d{1,7}$/.test(t)))] : []);
 const spot = (o) => o && [o.x, o.y, o.z].every(num);
 // What the player carries and has done. Saves from step 1 have none of this and start fresh.
 function carried(q) {
-  const s = blank(); if (!q || typeof q !== 'object') return s; s.most = num(q.most) ? Math.max(5, Math.min(10, Math.round(q.most))) : 5; s.hp = num(q.hp) && q.hp > 0 ? Math.min(s.most, q.hp) : s.most; s.items = counts(q.items, RES, OTHER, FOOD); delete s.items.charm; s.treasure = counts(q.treasure, TREASURE);
+  const s = blank(); if (!q || typeof q !== 'object') return s; s.most = num(q.most) ? Math.max(5, Math.min(10, Math.round(q.most))) : 5; s.hp = num(q.hp) && q.hp > 0 ? Math.min(s.most, q.hp) : s.most; s.items = counts(q.items, RES, OTHER, FOOD); delete s.items.charm; s.treasure = tally(q.treasure, PURSE, [TREASURE]);
   if (Array.isArray(q.gear)) s.gear = [...new Set([...s.gear, ...q.gear.filter((g) => typeof g === 'string' && [WEAPON, DIGGER, WORN].some((l) => Object.hasOwn(l, g)))])]; if (WEAPON[q.weapon] && s.gear.includes(q.weapon)) s.weapon = q.weapon; if (DIGGER[q.digger] && s.gear.includes(q.digger)) s.digger = q.digger;
   s.known = [...new Set([...(Array.isArray(q.known) ? q.known.filter((k) => typeof k === 'string' && Object.hasOwn(TREASURE, k)) : []), ...Object.keys(s.treasure)])]; s.time = num(q.time) ? Math.max(0, q.time) : 0; for (const k of ['store', 'orders', 'parcel']) { s.home[k] = counts(q.home?.[k], RES, OTHER, FOOD); delete s.home[k].charm; }
-  s.won = num(q.won) ? Math.max(0, Math.round(q.won)) : 0; s.kills = num(q.kills) ? Math.max(0, Math.round(q.kills)) : 0; if (Array.isArray(q.been)) s.been = [...new Set(['plain', ...q.been.filter(theme)])]; return Object.assign(s, placed(q));
+  s.unhurt = q.unhurt === true; s.won = num(q.won) ? Math.max(0, Math.round(q.won)) : 0; s.kills = num(q.kills) ? Math.max(0, Math.round(q.kills)) : 0; if (Array.isArray(q.been)) s.been = [...new Set(['plain', ...q.been.filter(theme)])]; return Object.assign(s, placed(q));
 }
 // What belongs to one world.
 function placed(q) {

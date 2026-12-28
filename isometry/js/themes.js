@@ -77,6 +77,6 @@ export const sortOf = (theme, seed) => (THEMES[theme].sorts ? (seed >>> 0) % THE
 // everything about one world, once its number is known
 const known = new Map();
 export function themeOf(theme, seed = 0) { const T = THEMES[theme]; if (!T.sorts) return T; const k = theme + sortOf(theme, seed); if (!known.has(k)) known.set(k, { ...T, ...T.sorts[sortOf(theme, seed)] }); return known.get(k); }
-// Which kinds of world a new portal can open onto from here. Kinds never seen before come first.
+// Which kinds of world a new portal can open onto from here: any but this one, seen before or not, all as likely (the user's decision, 2026-12-28).
 export const WORLDS = Object.keys(THEMES).filter((t) => !THEMES[t].secret);
-export const others = (theme, been = []) => { const all = WORLDS.filter((t) => t !== theme), fresh = all.filter((t) => !been.includes(t)); return fresh.length ? fresh : all; };
+export const others = (theme) => WORLDS.filter((t) => t !== theme);
