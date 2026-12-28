@@ -55,5 +55,8 @@ for (const [left, names] of Object.entries({ pebbles: 'boulder rocks mossrock sl
 // Trees and bushes that show flowers or fruit can all be picked (the user's decision, 2026-12-28). These came later, so what they look like when bare is at the very end
 export const BLOOMS = { petals: 'blossom flowerbush rhodo rosebush hydrangea streetcherry', hollyberries: 'holly', desertbloom: 'saguaro bloomcactus barrelcactus ocotillo aloe drybush', coconut: 'palm', emberbuds: 'ashtree cinderbush', moonbloom: 'silverbush puffball', lanternfruit: 'lanterntree', oddbloom: 'coraltree coralbush sporepod', sunbubbles: 'bubbletree tendril' };
 for (const [gives, names] of Object.entries(BLOOMS)) for (const n of names.split(' ')) { list[n].fruit = gives; list[n + 'Bare'] = { ...list[n], fruit: undefined, of: n }; }
+// What grows in the gardens, beds and pots can be picked as well (the user's request, 2026-12-28)
+export const CROPS = { pumpkin: 'pumpkin', cabbage: 'cabbage', carrots: 'carrots', petals: 'sunflower planter moonpot', moonlettuce: 'hydrobed' };
+for (const [gives, names] of Object.entries(CROPS)) for (const n of names.split(' ')) { list[n].fruit = gives; list[n + 'Bare'] = { ...list[n], fruit: undefined, of: n }; }
 export const KINDS = Object.entries(list).map(([name, o]) => ({ name, ...o }));
 export const K = Object.fromEntries(KINDS.map((k, i) => [k.name, i]));
