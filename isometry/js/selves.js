@@ -9,16 +9,16 @@ export const TINTS = { black: ['Black', 0x2a2230], darkbrown: ['Dark brown', 0x4
 export const EYES = { dark: ['Dark', 0x2a2030], brown: ['Brown', 0x7a4322], hazel: ['Hazel', 0xa8822e], green: ['Green', 0x3a9a4c], blue: ['Blue', 0x2f84dc], gray: ['Gray', 0x7f92a6] };
 export const BEARDS = { none: 'None', mustache: 'Mustache', goatee: 'Goatee', short: 'Short beard', full: 'Full beard' };
 export const DYES = { white: ['White', 0xf4f0e8], black: ['Black', 0x3a3646], gray: ['Gray', 0x8f95a4], brown: ['Brown', 0x8a5a38], red: ['Red', 0xdc4238], orange: ['Orange', 0xf58a32], yellow: ['Yellow', 0xf8cc3a], green: ['Green', 0x55ac4a], teal: ['Teal', 0x2aa89e], blue: ['Blue', 0x3a78d0], purple: ['Purple', 0x7e54be], pink: ['Pink', 0xf080b0] };
+// The explorer's name, the same in every game (the user's decision, 2026-12-29). It is shown on the title, pause and winning pages
+export const HERO = 'Morgan';
 // `dye` is the color of the plain clothes on each part that has some
-export const SELF = { name: '', body: '', skin: 'sand', hair: 'short', tint: 'brown', eyes: 'dark', beard: 'none', dye: { hat: 'yellow', top: 'teal', legs: 'blue', feet: 'brown' } };
-// a name may be left out. Longer ones are cut, and so is anything that isn't a letter, a mark or the like
-export const LONGEST = 16, named = (t) => (typeof t === 'string' ? [...t.replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, ' ').replace(/\s+/g, ' ').trim()].slice(0, LONGEST).join('').trim() : '');
+export const SELF = { body: '', skin: 'sand', hair: 'short', tint: 'brown', eyes: 'dark', beard: 'none', dye: { hat: 'yellow', top: 'teal', legs: 'blue', feet: 'brown' } };
 const LISTS = { body: BODIES, skin: SKINS, hair: HAIRS, tint: TINTS, eyes: EYES, beard: BEARDS };
 export const fresh = () => ({ ...SELF, dye: { ...SELF.dye } });
 // a clean copy of what a save says, with anything unknown left as it was before there was a choice
 export function sane(q) {
   const s = fresh(); if (!q || typeof q !== 'object') return s; const good = (list, v) => typeof v === 'string' && Object.hasOwn(list, v);
-  s.name = named(q.name); for (const k in LISTS) if (good(LISTS[k], q[k])) s[k] = q[k]; for (const k in s.dye) if (good(DYES, q.dye?.[k])) s.dye[k] = q.dye[k]; return s;
+  for (const k in LISTS) if (good(LISTS[k], q[k])) s[k] = q[k]; for (const k in s.dye) if (good(DYES, q.dye?.[k])) s.dye[k] = q.dye[k]; return s;
 }
 // Someone new, by chance: { self, look }. `has` says which clothes may be used.
 export function anyone(has = (id) => !CLOTHES[id].cost, rnd = Math.random) {
