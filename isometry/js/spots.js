@@ -10,7 +10,6 @@ export const FIRE = 1, CHEST = 2, GLINT = 3, PORTAL = 4, BOUNCE = 5, JUMP = 6, L
 export const doorAt = (start) => [Math.floor(start.x) - 1, Math.floor(start.z) - 1];
 // the square beside the first that always has a portal
 const sureOf = (seed, theme) => (theme === 'skyscraper' ? [0, 2] : [[1, 0], [0, 1], [-1, 0], [0, -1]][Math.floor(hash(seed, 5, 5, 400) * 4)]);
-export const onward = (seed, theme, x, z) => { const [rx, rz] = sureOf(seed, theme); return Math.floor(x / R) === rx && Math.floor(z / R) === rz; };
 const cache = new WeakMap();
 export function spotsIn(land, rx, rz) {
   let all = cache.get(land); if (!all) cache.set(land, (all = new Map())); const id = rx + ',' + rz; if (all.has(id)) return all.get(id);

@@ -1,7 +1,7 @@
 // Checks the generated land, the drawn chunks and the save file. Run: node isometry/test.mjs
 import assert from 'node:assert';
 import { Land, parts, R, C, DEEP, LAND, LAVA } from './js/land.js';
-import { THEMES, WORLDS, themeOf, sortOf, others, PLACES, seedOf } from './js/themes.js';
+import { THEMES, WORLDS, themeOf, sortOf, others, PLACES, seedOf, TRAIL, nextPlace, placeId, mark } from './js/themes.js';
 const KINDSOF = WORLDS, FAR = ['desert', 'volcano', 'moon', 'alien', 'city', 'suburb', 'moonbase', 'skyscraper'];
 
 let slopes = 0, stairs = 0, water = 0, squares = 0, split = 0, levels = new Set(), ms = 0, worst = 0, joinsBad = 0;
@@ -121,8 +121,15 @@ const go = (o, secs, dx = 0, dz = 0) => { for (let i = 0; i < secs * 60; i++) { 
     assert(first >= 2); }
 }
 { // where portals lead: only new worlds at first; the linked one leads back once another world is kept
-  const life = blank(), o = await begin(9, life); for (const s of o.g.spots.values()) if (s.type === PORTAL) assert.equal(s.leads, 'new'); life.link = '5,5'; o.g.back = { seed: 4, world: 'mountain' }; assert.equal(o.g.leads('5,5', 5, 5), 'back'); let back = 0; for (let i = 0; i < 400; i++) back += o.g.leads(i + ',0', i, 0) === 'back'; assert(back > 60 && back < 140);
+  const life = blank(), o = await begin(9, life); for (const s of o.g.spots.values()) if (s.type === PORTAL) assert.equal(s.leads, 'new'); life.link = '5,5'; o.g.back = { seed: 4, world: 'mountain' }; assert.equal(o.g.leads('5,5', 5, 5), 'back'); let back = 0; for (let i = 0; i < 400; i++) back += o.g.leads(i + ',0', i, 0) === 'back'; assert(back === 0, 'every other portal leads somewhere new');
   let near = 0; for (let seed = 1; seed <= 40; seed++) { const l = new Land(seed), one = [[1, 0], [0, 1], [-1, 0], [0, -1]].some(([a, b]) => [...spotsIn(l, a, b).values()].includes(PORTAL)); near += one; } assert.equal(near, 40, 'every first world has a portal close by'); const l = new Land(5, 'mountain', true); assert([...spotsIn(l, 0, 0).values()].includes(PORTAL), 'the way back stands at the start');
+}
+{ // new portals leave no world out: every one is met before any comes round again, and the last few never come straight back
+  let most = 0; for (let run = 0; run < 300; run++) { const trail = ['plain:0'], went = ['plain:0']; let at = 'plain'; for (let i = 0; i < 60; i++) { const q = nextPlace(trail, at), id = q.world + ':' + q.sort; assert(q.world !== at && q.world !== 'saturn'); assert(!went.slice(-4).includes(id), 'too soon'); mark(trail, id); went.push(id); at = q.world; } assert.equal(new Set(went.slice(0, 14)).size, TRAIL.length); for (const id of TRAIL) { let gap = 0; for (const w of went) { gap = w === id ? 0 : gap + 1; most = Math.max(most, gap); } } }
+  console.log({ places: TRAIL.length, longestWait: most }); assert(most <= 24);
+  for (let i = 0; i < 9; i++) assert.equal(placeId('alien', seedOf('alien', i % 3, () => Math.floor(Math.random() * 1e6))), 'alien:' + (i % 3));
+  // the list is saved; an older save starts it from the kinds of world it has seen
+  const life = { ...blank(), been: ['plain', 'moon', 'alien'], trail: ['moon:0', 'alien:2', 'plain:0'] }, s = JSON.parse(JSON.stringify(pack({ seed: 1, theme: 'plain', turn: 0, seconds: 1, p: { x: 1, y: 0, z: 1, face: 0, walked: 0 }, life }))); assert.deepEqual(check(s).life.trail, life.trail); delete s.life.trail; assert.deepEqual(check(s).life.trail, ['plain:0', 'moon:0']); s.life.trail = ['nowhere', 3, 'moon:0', 'moon:0']; assert.deepEqual(check(s).life.trail, ['moon:0']);
 }
 { // there is always a way on: one portal near the start of every world leads somewhere new, whatever the player has done
   let sites = 0, there = 0; for (const theme of KINDSOF) for (let seed = 1; seed <= 12; seed++) { const land = new Land(seed, theme, true), g = new Game({}, {}, () => {}); g.begin(blank(), null, { seed, theme, back: { seed: 1, world: 'plain' } }); let found = 0; for (const [rx, rz] of theme === 'skyscraper' ? [[0, 2]] : [[1, 0], [0, 1], [-1, 0], [0, -1]]) for (const [i, type] of spotsIn(land, rx, rz)) { const x = rx * R + (i % R), z = rz * R + Math.floor(i / R); if (type === PORTAL && g.leads(x + ',' + z, x, z) === 'new') found = 1; } sites++; there += found; if (!found) console.log('no way on beside the start of', theme, seed); }

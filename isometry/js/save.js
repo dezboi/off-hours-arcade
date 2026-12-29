@@ -1,7 +1,7 @@
 // The saved game: kept in this browser, and written to or read from a file to move it to another machine.
 const KEY = 'isometry.save'; export const VERSION = 7;
 import { blank, blankPlace } from './game.js';
-import { THEMES } from './themes.js';
+import { THEMES, TRAIL } from './themes.js';
 import { WIDE, LONG, inTheWay } from './house.js';
 import { GEMS } from './arms.js';
 import { suits } from './powers.js';
@@ -23,7 +23,8 @@ function carried(q) {
   // the alchemy table came later: whatever stood in its place is waiting to be put down again
   const back = s.home.set.filter(inTheWay); s.home.set = s.home.set.filter((o) => !back.includes(o));
   let room = ROOMFUL - s.home.set.length; for (const [k, n] of Object.entries(tally(q.home?.goods, ROOMFUL, [HOMEWARE]))) { const m = Math.min(n, room); if (m) s.home.goods[k] = m; room -= m; } for (const o of back) if (room-- > 0) s.home.goods[o.id] = (s.home.goods[o.id] || 0) + 1;
-  s.unhurt = q.unhurt === true; s.won = num(q.won) ? Math.max(0, Math.round(q.won)) : 0; s.kills = num(q.kills) ? Math.max(0, Math.round(q.kills)) : 0; if (Array.isArray(q.been)) s.been = [...new Set(['plain', ...q.been.filter(theme)])]; return Object.assign(s, placed(q));
+  // `trail`: older saves have none, so it starts from the kinds of world they have seen. They don't say which alien world that was
+  s.unhurt = q.unhurt === true; s.won = num(q.won) ? Math.max(0, Math.round(q.won)) : 0; s.kills = num(q.kills) ? Math.max(0, Math.round(q.kills)) : 0; if (Array.isArray(q.been)) s.been = [...new Set(['plain', ...q.been.filter(theme)])]; s.trail = [...new Set(Array.isArray(q.trail) ? q.trail.filter((k) => TRAIL.includes(k)) : s.been.filter((k) => k !== 'alien').map((k) => k + ':0').filter((k) => TRAIL.includes(k)))]; return Object.assign(s, placed(q));
 }
 // What belongs to one world.
 function placed(q) {

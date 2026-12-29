@@ -5,7 +5,7 @@ import { Player } from './player.js';
 import { Controls } from './controls.js';
 import * as save from './save.js';
 import { Game, FRIENDS, blank, blankPlace, placeOf } from './game.js';
-import { THEMES, themeOf, others, seedOf } from './themes.js';
+import { THEMES, themeOf, seedOf, nextPlace, placeId, mark } from './themes.js';
 import { Stage } from './stage.js';
 import { doorAt } from './spots.js';
 import { UI } from './ui.js';
@@ -157,7 +157,7 @@ async function reach(o) {
 }
 async function cross(o) {
   g.live = false; game.gather(); const p2 = { x: +p.x.toFixed(3), y: +p.y.toFixed(3), z: +p.z.toFixed(3), face: +(p.face + Math.PI).toFixed(3) }, life = g.life, from = { seed: g.seed, world: g.theme, door: g.door, player: p2, place: placeOf(life) }; let to = null;
-  if (o.leads === 'back') { to = g.back; Object.assign(life, blankPlace(), to.place); } else { const kinds = others(g.theme), world = kinds[Math.floor(Math.random() * kinds.length)]; from.place.link = o.id; to = { seed: newSeed(), world, door: true }; Object.assign(life, blankPlace()); if (!life.been.includes(world)) life.been.push(world); }
+  if (o.leads === 'back') { to = g.back; Object.assign(life, blankPlace(), to.place); } else { const { world, sort } = nextPlace(life.trail, g.theme); from.place.link = o.id; to = { seed: seedOf(world, sort, newSeed), world, door: true }; mark(life.trail, placeId(world, to.seed)); Object.assign(life, blankPlace()); if (!life.been.includes(world)) life.been.push(world); }
   g.back = from; g.seed = to.seed; g.theme = to.world; g.door = to.door; await pass('portal', o.leads === 'back' ? `Back to ${here().mine}…` : here().load, to.player || null); toast(o.leads === 'back' ? `Back in ${here().mine}` : `${here().title}. The stone doorway leads back.`);
 }
 // From the secret menu at home: a new world of the kind that was picked, or the prison planet. The same two worlds are kept as with a portal; from the prison planet, the one left for it stays.
@@ -165,7 +165,7 @@ async function hop({ world, sort }) {
   if (g.state !== 'pack') return; if (world === 'saturn') return voyage(); const off = here().boss, lost = off ? g.kept : g.back;
   if (lost) { g.state = 'ask'; const yes = await askNew(off ? `${there().mine}, which you left for the prison planet` : `${here().mine}, where you are now`, lost); g.state = 'pack'; if (!yes) return; }
   show('pack', false); const life = g.life; g.live = false; game.gather(); if (off) { gleanings(life); g.kept = null; } else g.back = left();
-  Object.assign(life, blankPlace()); if (!life.been.includes(world)) life.been.push(world); Object.assign(g, { seed: seedOf(world, sort, newSeed), theme: world, door: true });
+  Object.assign(life, blankPlace()); if (!life.been.includes(world)) life.been.push(world); Object.assign(g, { seed: seedOf(world, sort, newSeed), theme: world, door: true }); mark(life.trail, placeId(world, g.seed));
   await pass('portal', here().load, null, () => { if (g.out) { g.out = null; outdoors(); } }); toast(`${here().title}. The stone doorway leads back.`);
 }
 // behind a veil, open the world that `g` now names
@@ -182,7 +182,7 @@ async function settle(at) {
 
 async function enter(s) {
   g.state = 'loading'; g.live = false; show('title', false); show('menu', false); show('hud', false); show('loading', true); controls.on = false;
-  g.seed = s ? s.seed : args.has('seed') ? +args.get('seed') | 0 : newSeed(); g.theme = s ? s.world : THEMES[args.get('world')] ? args.get('world') : 'plain'; g.door = !!s?.door; g.back = s?.back || null; g.kept = s?.kept || null; g.turn = s ? s.turn : 0; g.yaw = Math.PI / 4 + g.turn * QUARTER; g.seconds = s ? s.seconds : 0; p.walked = s ? s.walked : 0; g.life = s ? s.life : blank(); if (!THEMES[g.theme].secret && !g.life.been.includes(g.theme)) g.life.been.push(g.theme);
+  g.seed = s ? s.seed : args.has('seed') ? +args.get('seed') | 0 : newSeed(); g.theme = s ? s.world : THEMES[args.get('world')] ? args.get('world') : 'plain'; g.door = !!s?.door; g.back = s?.back || null; g.kept = s?.kept || null; g.turn = s ? s.turn : 0; g.yaw = Math.PI / 4 + g.turn * QUARTER; g.seconds = s ? s.seconds : 0; p.walked = s ? s.walked : 0; g.life = s ? s.life : blank(); if (!THEMES[g.theme].secret && !g.life.been.includes(g.theme)) g.life.been.push(g.theme); for (const [t, n] of [...(g.kept ? [[g.kept.world, g.kept.seed]] : []), ...(g.back ? [[g.back.world, g.back.seed]] : []), [g.theme, g.seed]]) if (!g.life.trail.includes(placeId(t, n))) mark(g.life.trail, placeId(t, n));
   $('loading').textContent = here().load; $('veil').classList.remove('on'); view.me.dress(g.life.look); await stage.warm(home); g.out = null; outdoors(); await settle(s?.player || null); if (s?.home) { g.out = { x: p.x, y: p.y, z: p.z, face: p.face }; indoors(s.home); } show('loading', false); show('hud', true); begun();
 }
 function play() { g.state = 'play'; game.held = game.charging = 0; controls.on = true; controls.letGo(); last = 0; pace.reset(); }
