@@ -278,7 +278,7 @@ const go = (o, secs, dx = 0, dz = 0) => { for (let i = 0; i < secs * 60; i++) { 
   for (const [k, list] of Object.entries({ body: S.BODIES, skin: S.SKINS, hair: S.HAIRS, tint: S.TINTS, eyes: S.EYES, beard: S.BEARDS })) assert.equal(seen[k].size, Object.keys(list).length, k);
   g.become({ self: S.SELF, look: { ...LOOK, top: 'tshirt', hat: 'tophat' } }); assert.equal(g.s.look.top, 'tshirt'); assert.notEqual(g.s.look.hat, 'tophat', 'only what is owned'); g.give('coin', 50); g.clothe('starjacket'); g.s = again(); g.before = {}; assert.equal(g.s.look.top, 'starjacket'); assert(g.giveBack('starjacket')); assert.equal(g.s.look.top, 'tshirt', 'back to the starting clothes, also after loading');
   for (const q of [null, 5, 'x', { body: 'constructor', skin: 7, hair: '__proto__', dye: { top: 'nope' } }, { dye: null }]) assert.deepEqual(S.sane(q), S.SELF); assert.deepEqual(S.sane({ body: 'two', dye: { top: 'red' } }), { ...S.SELF, body: 'two', dye: { ...S.SELF.dye, top: 'red' } });
-  for (const [t, w] of [['  Pippa ', 'Pippa'], ['Zoë\n\tQ', 'Zoë Q'], ['x'.repeat(40), 'x'.repeat(16)], ['🦊'.repeat(20), '🦊'.repeat(16)], [7, ''], [undefined, '']]) assert.equal(S.sane({ name: t }).name, w);
+  assert.deepEqual(S.sane({ name: 'Pippa', body: 'two' }), { ...S.SELF, body: 'two' }, 'a name typed when there was a box for it is dropped');
   assert(!/\b(male|female|man|woman|boy|girl|gender|he|she|his|her)\b/i.test([S.BODIES, S.SKINS, S.HAIRS, S.TINTS, S.EYES, S.BEARDS, S.DYES].map((o) => JSON.stringify(o)).join(' ')), 'no words about gender');
 }
 { // clothes that were bought can be returned for the full price
