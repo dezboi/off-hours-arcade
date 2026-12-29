@@ -12,6 +12,7 @@ import { GEMS, FITTINGS, price } from './arms.js';
 import { fitted, suits, volley, might, landed, ail, steer } from './powers.js';
 import { guard, reach } from './guard.js';
 import { arena, duel, echo, awake, KAIWAN } from './kaiwan.js';
+import { fresh, sane } from './selves.js';
 import { GIFT, STACK, SLOTS, RES, TREASURE, WEAPON, DIGGER, WORN, POWER, FOOD, RECIPES, RARE, NAMES, SNACKS, CLOTHES, LOOK, HOMEWARE, ROOMFUL, MOVES, PLANS, STALLS, PRIZES, SEARCH, LOOT, PLANNED, GIFTS, COOKING, TOOL, POTION, LESSONS, MINERALS, GEMMED, FISHING, pick } from './items.js';
 
 const KICK = {}, fists = (w) => ({ hurt: Math.max(1, Math.round((w.hurt / w.time) * 0.78) / 4), reach: 1.05, arc: 1.3, time: 0.17, shove: 3 }); // iron fists are as strong as the weapon that was put away, and a little more
@@ -68,11 +69,11 @@ const SAFE = 7;                                       // monsters keep this far 
 
 // What belongs to one world and stays there: what was dug and opened, the lit campfires, dropped bags, and `link`, the portal to the other kept world.
 export const blankPlace = () => ({ dug: [], opened: [], fires: [], safe: null, safeId: null, bags: [], link: null, picked: {}, felled: {}, broken: [] });
-// `clothes`: what has been bought, `look`: what is worn on each part. `home.goods`: things for the home that wait to be put down, `home.set`: where the others stand.
+// `clothes`: what has been bought, `look`: what is worn on each part, `base`: the last free thing worn there, `self`: the body, hair and so on (selves.js). `home.goods`: things for the home that wait to be put down, `home.set`: where the others stand.
 // `moves`: the abilities that have been learned, `move`: the one in use. `scraps`: how many scraps of each plan have been found. `brews`: the potions that have been learned. `fit`: the gem and the upgrade in each weapon, such as { sword: { gem: 'ruby', part: 'silkwrap' } }.
 // `been`: every kind of world seen so far. `trail`: the places seen this time round, which new portals leave out (see `nextPlace` in themes.js).
 // The life of the player: what is carried, together with the place they are in now.
-export const blank = () => ({ hp: 5, most: 5, items: {}, treasure: {}, gear: ['sword', 'shovel'], weapon: 'sword', digger: 'shovel', kills: 0, time: 0, known: [], won: 0, unhurt: false, been: ['plain'], trail: [], clothes: [], look: { ...LOOK }, moves: [], move: null, scraps: {}, brews: [], fit: {}, home: { store: {}, orders: {}, parcel: {}, goods: {}, set: [] }, ...blankPlace() });
+export const blank = () => ({ hp: 5, most: 5, items: {}, treasure: {}, gear: ['sword', 'shovel'], weapon: 'sword', digger: 'shovel', kills: 0, time: 0, known: [], won: 0, unhurt: false, been: ['plain'], trail: [], clothes: [], look: { ...LOOK }, base: { ...LOOK }, self: fresh(), moves: [], move: null, scraps: {}, brews: [], fit: {}, home: { store: {}, orders: {}, parcel: {}, goods: {}, set: [] }, ...blankPlace() });
 export const placeOf = (s) => Object.fromEntries(Object.keys(blankPlace()).map((k) => [k, s[k]]));
 
 export class Game {
@@ -124,9 +125,11 @@ export class Game {
   owns(id) { return !CLOTHES[id].cost || this.s.clothes.includes(id); }
   // new clothes are put on at once
   clothe(id) { if (!CLOTHES[id] || this.owns(id) || !this.pays(CLOTHES[id].cost)) return false; const k = CLOTHES[id].part; this.before[k] = this.s.look[k]; this.s.clothes.push(id); this.say('bought', id); this.wear(id); return true; }
-  wear(id) { if (!CLOTHES[id] || !this.owns(id)) return false; this.s.look[CLOTHES[id].part] = id; this.say('dressed', id); return true; }
+  wear(id) { if (!CLOTHES[id] || !this.owns(id)) return false; this.s.look[CLOTHES[id].part] = id; if (!CLOTHES[id].cost) this.s.base[CLOTHES[id].part] = id; this.say('dressed', id); return true; }
   // taking a thing off puts back what was worn there before it was bought, or else the first outfit
-  takeOff(id) { const k = CLOTHES[id]?.part, was = this.before[k]; if (!k || this.s.look[k] !== id || id === LOOK[k]) return false; return this.wear(was && was !== id && this.owns(was) ? was : LOOK[k]); }
+  takeOff(id) { const k = CLOTHES[id]?.part, was = this.before[k]; if (!k || this.s.look[k] !== id || id === this.s.base[k]) return false; return this.wear(was && was !== id && this.owns(was) ? was : this.s.base[k]); }
+  // someone new to look at, from the New Game page or the mirror
+  become({ self, look }) { this.s.self = sane(self); for (const id of Object.values(look)) if (CLOTHES[id] && this.owns(id)) { this.s.look[CLOTHES[id].part] = id; if (!CLOTHES[id].cost) this.s.base[CLOTHES[id].part] = id; } this.before = {}; this.say('dressed'); }
   // a store takes back clothes that were bought, for the full price
   giveBack(id) { const s = this.s, i = s.clothes.indexOf(id); if (i < 0) return false; this.takeOff(id); s.clothes.splice(i, 1); this.give('coin', CLOTHES[id].cost); this.say('returned', id); return true; }
   get crowd() { const h = this.s.home; return h.set.length + Object.values(h.goods).reduce((a, n) => a + n, 0); }

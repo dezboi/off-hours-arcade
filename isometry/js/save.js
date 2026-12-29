@@ -1,8 +1,9 @@
 // The saved game: kept in this browser, and written to or read from a file to move it to another machine.
-const KEY = 'isometry.save'; export const VERSION = 7;
+const KEY = 'isometry.save'; export const VERSION = 8;
 import { blank, blankPlace } from './game.js';
 import { THEMES, TRAIL } from './themes.js';
 import { WIDE, LONG, inTheWay } from './house.js';
+import { sane } from './selves.js';
 import { GEMS } from './arms.js';
 import { suits } from './powers.js';
 import { RES, OTHER, FOOD, TREASURE, WEAPON, DIGGER, WORN, STACK, SLOTS, PURSE, CLOTHES, HOMEWARE, ROOMFUL, MOVES, PLANS, TOOL, LESSONS } from './items.js';
@@ -15,7 +16,7 @@ function carried(q) {
   const s = blank(); if (!q || typeof q !== 'object') return s; s.most = num(q.most) ? Math.max(5, Math.min(10, Math.round(q.most))) : 5; s.hp = num(q.hp) && q.hp > 0 ? Math.min(s.most, q.hp) : s.most; s.items = counts(q.items, RES, OTHER, FOOD); delete s.items.charm; s.treasure = tally(q.treasure, PURSE, [TREASURE]);
   if (Array.isArray(q.gear)) s.gear = [...new Set([...s.gear, ...q.gear.filter((g) => typeof g === 'string' && [WEAPON, DIGGER, WORN, TOOL].some((l) => Object.hasOwn(l, g)))])]; if (WEAPON[q.weapon] && s.gear.includes(q.weapon)) s.weapon = q.weapon; if (DIGGER[q.digger] && s.gear.includes(q.digger)) s.digger = q.digger;
   s.known = [...new Set([...(Array.isArray(q.known) ? q.known.filter((k) => typeof k === 'string' && Object.hasOwn(TREASURE, k)) : []), ...Object.keys(s.treasure)])]; s.time = num(q.time) ? Math.max(0, q.time) : 0; for (const k of ['store', 'orders', 'parcel']) { s.home[k] = counts(q.home?.[k], RES, OTHER, FOOD); delete s.home[k].charm; }
-  if (Array.isArray(q.clothes)) s.clothes = [...new Set(q.clothes.filter((k) => typeof k === 'string' && Object.hasOwn(CLOTHES, k) && CLOTHES[k].cost))]; for (const k in s.look) { const c = q.look?.[k]; if (typeof c === 'string' && Object.hasOwn(CLOTHES, c) && CLOTHES[c].part === k && (!CLOTHES[c].cost || s.clothes.includes(c))) s.look[k] = c; }
+  if (Array.isArray(q.clothes)) s.clothes = [...new Set(q.clothes.filter((k) => typeof k === 'string' && Object.hasOwn(CLOTHES, k) && CLOTHES[k].cost))]; for (const k in s.look) { const c = q.look?.[k]; if (typeof c === 'string' && Object.hasOwn(CLOTHES, c) && CLOTHES[c].part === k && (!CLOTHES[c].cost || s.clothes.includes(c))) s.look[k] = c; const b = q.base?.[k] ?? s.look[k]; if (typeof b === 'string' && Object.hasOwn(CLOTHES, b) && CLOTHES[b].part === k && !CLOTHES[b].cost) s.base[k] = b; } s.self = sane(q.self);
   if (Array.isArray(q.moves)) s.moves = [...new Set(q.moves.filter((k) => typeof k === 'string' && Object.hasOwn(MOVES, k)))]; if (s.moves.includes(q.move)) s.move = q.move; if (Array.isArray(q.brews)) s.brews = LESSONS.filter((k) => q.brews.includes(k)); for (const [k, most] of Object.entries(PLANS)) { const n = q.scraps?.[k]; if (Number.isInteger(n) && n > 0) s.scraps[k] = Math.min(n, most); }
   for (const id of s.gear) { const o = q.fit?.[id]; if (!WEAPON[id] || !o || typeof o !== 'object') continue; const f = {}; if (typeof o.gem === 'string' && Object.hasOwn(GEMS, o.gem)) f.gem = o.gem; if (typeof o.part === 'string' && Object.hasOwn(OTHER, o.part) && suits(o.part, WEAPON[id])) f.part = o.part; if (f.gem || f.part) s.fit[id] = f; }
   if (num(q.home?.reaped)) s.home.reaped = Math.min(s.time, q.home.reaped);
