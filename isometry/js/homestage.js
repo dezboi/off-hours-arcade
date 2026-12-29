@@ -10,7 +10,7 @@ import { hash } from './noise.js';
 import { Goods } from './homeware.js';
 
 const ROW = 0.36, ROWS = 8, SILL = 3, HEAD = 6, LOW = 0.4, KEEN = Math.SQRT1_2;      // boards in a wall; windows sit between the sill and the head
-const TALL = { fireplace: 3, books: 2.4, pantry: 2.2, stove: 2.8, counter: 1.9, workbench: 2.2, alchemy: 1.75, shelves: 1.9, wardrobe: 2.3, coats: 1.85, lamp: 1.7, basin: 1.95, lanternpost: 1.75, bed: 1.25, crates: 0.95, line: 1.5, line2: 1.5, post: 1.45 };
+const TALL = { fireplace: 3, books: 2.4, pantry: 2.2, stove: 2.8, counter: 1.9, workbench: 2.2, alchemy: 1.75, shelves: 1.9, wardrobe: 2.3, lookingglass: 1.95, coats: 1.85, lamp: 1.7, basin: 1.95, lanternpost: 1.75, bed: 1.25, crates: 0.95, line: 1.5, line2: 1.5, post: 1.45 };
 const TREES = { blossom: 2.9, appletree: 2.8, maple: 3, birch: 3.2, pine: 2.9 };
 // pictures: storey, wall (which way it runs, where), place along it, middle height, width, height, which painting
 const PICS = [[1, 'z', 0, 5.12, 1.75, 0.2, 0.26, 3], [1, 'z', 0, 7.5, 1.95, 0.24, 0.2, 0], [1, 'z', 0, 7.48, 1.55, 0.2, 0.26, 1], [1, 'z', 0, 3.8, 1.7, 0.18, 0.22, 2], [1, 'x', 9, 3.4, 1.75, 0.26, 0.2, 1], [1, 'x', 9, 3.75, 1.7, 0.18, 0.24, 3], [1, 'x', 9, 6.3, 1.7, 0.3, 0.24, 0], [1, 'x', 9, 6.8, 1.75, 0.2, 0.28, 2], [1, 'x', 0, 8.3, 1.7, 0.3, 0.24, 1], [1, 'x', 0, 8.75, 1.75, 0.18, 0.24, 0], [1, 'z', 12, 3.1, 1.75, 0.32, 0.26, 0], [1, 'z', 12, 3.6, 1.7, 0.2, 0.24, 3], [1, 'x', 0, 6.1, 1.7, 0.22, 0.28, 0], [1, 'x', 0, 6.5, 1.75, 0.18, 0.2, 2],

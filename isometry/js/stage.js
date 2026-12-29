@@ -5,7 +5,9 @@ import { FIRE, CHEST, PORTAL, BOUNCE, JUMP, LIFT, STAIR, BOOK } from './spots.js
 import { EndStage, ENDSHAPES } from './endstage.js';
 import { GearStage } from './gear.js';
 import { Beams } from './beams.js';
-import { explorer } from './explorer.js';
+import { explorer, headShape, dyedShape } from './explorer.js';
+import { SELF } from './selves.js';
+import { Mould, tube } from './models.js';
 import { POWER, TREASURE, NAMES, CLOTHES, HOMEWARE } from './items.js';
 import { MONSTER, CREATURE, like } from './game.js';
 import { WORLDS } from './themes.js';
@@ -162,15 +164,25 @@ export class Stage {
     await home.build(pause); this.v.r.compile(home.scene, this.v.cam);
   }
   // a small picture of a thing, for the pack
-  icon(name) {
-    this.icons ??= new Map(); if (this.icons.has(name)) return this.icons.get(name); const N = 128, r = this.v.r;
+  // plain clothes are shown in the color that is picked for them, or in `dye`
+  icon(name, dye = CLOTHES[name]?.dye && (this.g.s?.self || SELF).dye[CLOTHES[name].part], skin = (this.g.s?.self || SELF).skin) {
+    this.icons ??= new Map(); const key = dye ? `${name}:${dye}:${skin}` : name; if (this.icons.has(key)) return this.icons.get(key); const N = 128, r = this.v.r;
     if (!this.lab) { const s = new THREE.Scene(), l = new THREE.DirectionalLight(0xffffff, 2.4); l.position.set(-2, 4, 5); s.add(new THREE.HemisphereLight(0xffffff, 0xb8a890, 2), l); this.lab = { s, c: new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 10), rt: new THREE.WebGLRenderTarget(N, N, { samples: 4 }), m: new THREE.MeshLambertMaterial({ vertexColors: true }), px: new Uint8Array(N * N * 4) }; }
-    const L = this.lab, g = beastShape(name), o = new THREE.Mesh(g, L.m); g.computeBoundingBox(); const b = g.boundingBox, stands = !!HOMEWARE[name] || !!CLOTHES[name], tall = !stands && b.max.y - b.min.y > 0.65; o.position.copy(b.min).add(b.max).multiplyScalar(-0.5); const h = new THREE.Group(); if (name === 'pickaxe') { o.rotation.y = Math.PI / 2; o.position.x = o.position.z = 0; } h.add(o); h.rotation.set(tall ? 0 : stands ? 0.2 : 0.35, tall ? 0 : -0.45, tall ? -0.75 : 0);
-    const box = new THREE.Box3().setFromObject(h), k = Math.max(box.max.x, box.max.y, -box.min.x, -box.min.y) * 1.08, url = this.snap(h, k, N, L.rt); this.icons.set(name, url); return url;
+    const L = this.lab, g = dye ? dyedShape(name, dye, skin) : beastShape(name), o = new THREE.Mesh(g, L.m); g.computeBoundingBox(); const b = g.boundingBox, stands = !!HOMEWARE[name] || !!CLOTHES[name], tall = !stands && b.max.y - b.min.y > 0.65; o.position.copy(b.min).add(b.max).multiplyScalar(-0.5); const h = new THREE.Group(); if (name === 'pickaxe') { o.rotation.y = Math.PI / 2; o.position.x = o.position.z = 0; } h.add(o); h.rotation.set(tall ? 0 : stands ? 0.2 : 0.35, tall ? 0 : -0.45, tall ? -0.75 : 0);
+    const box = new THREE.Box3().setFromObject(h), k = Math.max(box.max.x, box.max.y, -box.min.x, -box.min.y) * 1.08, url = this.snap(h, k, N, L.rt); this.icons.set(key, url); if (dye) g.dispose(); return url;
   }
   // a picture of the explorer in these clothes, for the stores and the wardrobe
-  portrait(look) {
-    this.icon('coin'); const L = this.lab, me = (L.me ??= explorer(L.m)), h = (L.pose ??= new THREE.Group()); if (!me.root.parent) { h.add(me.root); me.root.position.y = -0.74; h.rotation.set(0.12, -0.42, 0); me.arms.forEach((o, i) => (o.rotation.z = i ? 0.22 : -0.22)); L.big = new THREE.WebGLRenderTarget(256, 256, { samples: 4 }); } me.dress(look); return this.snap(h, 0.86, 256, L.big);
+  portrait(look, self) {
+    this.icon('coin'); const L = this.lab, me = (L.me ??= explorer(L.m)), h = (L.pose ??= new THREE.Group()); if (!me.root.parent) { h.add(me.root); me.root.position.y = -0.74; h.rotation.set(0.12, -0.42, 0); me.arms.forEach((o, i) => (o.rotation.z = i ? 0.22 : -0.22)); L.big = new THREE.WebGLRenderTarget(256, 256, { samples: 4 }); } me.dress(look, self); return this.snap(h, 0.86, 256, L.big);
+  }
+  // a head by itself, for the hair and the beards on the New Game page
+  headshot(look, self, back = false) { this.icon('coin'); const g = headShape(look, self), o = new THREE.Mesh(g, this.lab.m), h = new THREE.Group(); o.position.y = -0.2; h.add(o); h.rotation.set(0.1, back ? -0.75 : -0.3, 0); const url = this.snap(h, back ? 0.42 : 0.35, 128, this.lab.rt); g.dispose(); return url; }
+  // The New Game page and the mirror: the explorer alone on a round stand, drawn straight to the screen and seen in the part of it that is `box` (left, top, width and height in css pixels)
+  showroom(box, look, self, turn, t) {
+    this.icon('coin'); const L = this.lab, r = this.v.r; if (!L.room) { const s = (L.room = new THREE.Scene()), l = new THREE.DirectionalLight(0xffffff, 2.4), m = new Mould(5); l.position.set(-2, 4, 5); s.add(new THREE.HemisphereLight(0xffffff, 0xb8a890, 2), l); m.add(tube(0.62, 0.66, 0.1, 28), 0xdba262, { low: 0xb9793f, at: [0, -0.1, 0] }); m.add(tube(0.52, 0.52, 0.012, 28), 0xfff1d6, {}); L.who = explorer(L.m); L.who.root.position.y = 0.012; L.spin = new THREE.Group(); L.spin.add(L.who.root, new THREE.Mesh(m.done(), L.m)); L.tilt = new THREE.Group(); L.tilt.rotation.x = 0.16; L.tilt.add(L.spin); s.add(L.tilt); }
+    const me = L.who, breath = Math.sin(t * 2.2); me.dress(look, self); me.body.position.y = breath * 0.006; me.arms.forEach((o, i) => (o.rotation.z = (i ? 1 : -1) * (0.16 + breath * 0.015))); me.tail.rotation.x = -0.15 + Math.sin(t * 3) * 0.05; L.spin.rotation.y = turn;
+    const { w, h } = this.v, k = Math.max(1.95 / box.height, 1.5 / box.width), c = L.c, x = (box.left + box.width / 2) * k, y = (box.top + box.height / 2) * k; c.left = -x; c.right = w * k - x; c.top = 0.72 + y; c.bottom = 0.72 + y - h * k; c.position.z = 5; c.updateProjectionMatrix();
+    const col = r.getClearColor(new THREE.Color()).clone(), al = r.getClearAlpha(), sh = r.shadowMap.autoUpdate; r.shadowMap.autoUpdate = false; r.setClearColor(0x2c6b75, 1); r.setRenderTarget(null); r.clear(); r.render(L.room, c); r.setClearColor(col, al); r.shadowMap.autoUpdate = sh;
   }
   snap(h, k, N, rt) {
     const L = this.lab, r = this.v.r, px = N === 128 ? L.px : (L.px2 ??= new Uint8Array(N * N * 4)); L.s.add(h); L.c.left = L.c.bottom = -k; L.c.right = L.c.top = k; L.c.position.z = 5; L.c.updateProjectionMatrix(); const col = r.getClearColor(new THREE.Color()).clone(), al = r.getClearAlpha(), sh = r.shadowMap.autoUpdate; r.shadowMap.autoUpdate = false;
