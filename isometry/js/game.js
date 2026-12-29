@@ -1,7 +1,7 @@
 // The rules: what is carried, digging, fighting, monsters, creatures, treasure, campfires and coming back.
 // Nothing here draws. It tells the rest of the game what happened through `say`.
 import { DEEP, LAVA, BUILT } from './land.js';
-import { onward, FIRE, CHEST, GLINT, PORTAL, BOUNCE, JUMP, LIFT, STAIR, BOOK, LADDER, COUNTER, SPOT } from './spots.js';
+import { FIRE, CHEST, GLINT, PORTAL, BOUNCE, JUMP, LIFT, STAIR, BOOK, LADDER, COUNTER, SPOT } from './spots.js';
 import { themeOf } from './themes.js';
 import { hash } from './noise.js';
 import { cliffAhead, dropAhead } from './cliffs.js';
@@ -70,8 +70,9 @@ const SAFE = 7;                                       // monsters keep this far 
 export const blankPlace = () => ({ dug: [], opened: [], fires: [], safe: null, safeId: null, bags: [], link: null, picked: {}, felled: {}, broken: [] });
 // `clothes`: what has been bought, `look`: what is worn on each part. `home.goods`: things for the home that wait to be put down, `home.set`: where the others stand.
 // `moves`: the abilities that have been learned, `move`: the one in use. `scraps`: how many scraps of each plan have been found. `brews`: the potions that have been learned. `fit`: the gem and the upgrade in each weapon, such as { sword: { gem: 'ruby', part: 'silkwrap' } }.
+// `been`: every kind of world seen so far. `trail`: the places seen this time round, which new portals leave out (see `nextPlace` in themes.js).
 // The life of the player: what is carried, together with the place they are in now.
-export const blank = () => ({ hp: 5, most: 5, items: {}, treasure: {}, gear: ['sword', 'shovel'], weapon: 'sword', digger: 'shovel', kills: 0, time: 0, known: [], won: 0, unhurt: false, been: ['plain'], clothes: [], look: { ...LOOK }, moves: [], move: null, scraps: {}, brews: [], fit: {}, home: { store: {}, orders: {}, parcel: {}, goods: {}, set: [] }, ...blankPlace() });
+export const blank = () => ({ hp: 5, most: 5, items: {}, treasure: {}, gear: ['sword', 'shovel'], weapon: 'sword', digger: 'shovel', kills: 0, time: 0, known: [], won: 0, unhurt: false, been: ['plain'], trail: [], clothes: [], look: { ...LOOK }, moves: [], move: null, scraps: {}, brews: [], fit: {}, home: { store: {}, orders: {}, parcel: {}, goods: {}, set: [] }, ...blankPlace() });
 export const placeOf = (s) => Object.fromEntries(Object.keys(blankPlace()).map((k) => [k, s[k]]));
 
 export class Game {
@@ -83,9 +84,9 @@ export class Game {
     if (start) s.safe ??= { x: start.x, z: start.z, y: start.y }; Object.assign(this.p, { quick: 1, slow: 1, lock: false });
   }
   // ---- places on the map
-  arrive(c) { for (let i = 0; i < c.spots.length; i += SPOT) { const [type, x, z, y, tx, tz, ty] = c.spots.slice(i, i + SPOT), id = x + ',' + z; if (type === GLINT && this.done.has(id)) continue; const o = { id, type, x: x + 0.5, z: z + 0.5, y, on: type === FIRE ? this.s.fires.includes(id) : this.done.has(id), to: { x: tx + 0.5, z: tz + 0.5, y: ty } }; if (type === PORTAL) o.leads = this.leads(id, x, z); this.spots.set(id, o); this.say('spot', o); } }
-  // a portal goes to the other world that is kept, or to a completely new one. The one near every start is always new, so there is always a way on.
-  leads(id, x, z) { return this.back && (this.T.boss || id === this.s.link || (hash(this.seed, x, z, 420) < 0.25 && !onward(this.seed, this.theme, x, z))) ? 'back' : 'new'; }
+  arrive(c) { for (let i = 0; i < c.spots.length; i += SPOT) { const [type, x, z, y, tx, tz, ty] = c.spots.slice(i, i + SPOT), id = x + ',' + z; if (type === GLINT && this.done.has(id)) continue; const o = { id, type, x: x + 0.5, z: z + 0.5, y, on: type === FIRE ? this.s.fires.includes(id) : this.done.has(id), to: { x: tx + 0.5, z: tz + 0.5, y: ty } }; if (type === PORTAL) o.leads = this.leads(id); this.spots.set(id, o); this.say('spot', o); } }
+  // the portal that joins the two kept worlds leads back, and every other one leads to a completely new world
+  leads(id) { return this.back && (this.T.boss || id === this.s.link) ? 'back' : 'new'; }
   leave(c) { for (const [id, o] of this.spots) if (Math.floor(o.x / 16) === c.cx && Math.floor(o.z / 16) === c.cz) { this.spots.delete(id); this.say('unspot', o); } }
   nearFire(x, z, r = SAFE) { for (const o of this.spots.values()) if (o.type === FIRE && o.on && Math.hypot(o.x - x, o.z - z) < r) return o; return null; }
 

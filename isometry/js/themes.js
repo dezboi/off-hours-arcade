@@ -78,10 +78,22 @@ export const sortOf = (theme, seed) => (THEMES[theme].sorts ? (seed >>> 0) % THE
 // everything about one world, once its number is known
 const known = new Map();
 export function themeOf(theme, seed = 0) { const T = THEMES[theme]; if (!T.sorts) return T; const k = theme + sortOf(theme, seed); if (!known.has(k)) known.set(k, { ...T, ...T.sorts[sortOf(theme, seed)] }); return known.get(k); }
-// Which kinds of world a new portal can open onto from here: any but this one, seen before or not, all as likely (the user's decision, 2026-12-28).
+// Which kinds of world a new portal can open onto from here: any but this one.
 export const WORLDS = Object.keys(THEMES).filter((t) => !THEMES[t].secret);
 export const others = (theme) => WORLDS.filter((t) => t !== theme);
 // Everywhere the secret menu can send the player, each sort of alien world by its own name, and Saturn last. pic: the picture beside the name.
 export const PLACES = [...WORLDS, 'saturn'].flatMap((world) => (THEMES[world].sorts || [THEMES[world]]).map((T, sort) => ({ world, sort, title: T.title, pic: world === 'saturn' ? 'ringshard' : THEMES[world].sorts ? ['alloy', 'voidgem', 'circuit'][sort] : THEMES[world].gem })));
+// Each place's name in `trail`, the list of places seen this time round, the latest last.
+export const placeId = (world, seed) => world + ':' + sortOf(world, seed);
+const ALL = PLACES.filter((q) => q.world !== 'saturn'), idOf = (q) => q.world + ':' + q.sort;
+export const TRAIL = ALL.map(idOf);
+export const mark = (trail, id) => { if (!TRAIL.includes(id)) return; const i = trail.indexOf(id); if (i >= 0) trail.splice(i, 1); trail.push(id); };
+// Where a new portal leads: by chance, but only to places not seen yet, until every one has been seen (the user wants to get to them all, 2026-12-29).
+// Then it starts over, still leaving out the last few. If all that is left is of the kind the player is in, the place seen longest ago fills in.
+export function nextPlace(trail, theme, roll = Math.random) {
+  const kinds = others(theme), can = ALL.filter((q) => kinds.includes(q.world)), fresh = () => can.filter((q) => !trail.includes(idOf(q)));
+  if (TRAIL.every((id) => trail.includes(id))) trail.splice(0, trail.length - 4);
+  const pool = fresh(); return pool.length ? pool[Math.floor(roll() * pool.length)] : can.reduce((a, b) => (trail.indexOf(idOf(b)) < trail.indexOf(idOf(a)) ? b : a));
+}
 // a number for a new world of one sort: `roll` gives any number
 export const seedOf = (theme, sort, roll) => { let s; do s = roll(); while (sortOf(theme, s) !== sort); return s; };
