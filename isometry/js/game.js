@@ -274,9 +274,11 @@ export class Game {
   get temperable() { return !WEAPON[this.s.weapon].shoots && this.s.move !== 'ironfists'; }
   // The old forge: for a few minutes the weapon that was heated hits harder and sets monsters alight. Only one that is swung can be heated
   temper(u) { if (this.down || this.act) return false; const id = this.s.weapon; if (!this.temperable) { this.say('noheat'); return false; } this.p.face = Math.atan2(u.x - this.p.x, u.z - this.p.z); this.hot = id; this.boost('heated'); this.say('heated', u); return true; }
-  // ---- the pickaxe, and rocks
+  // ---- the pickaxe, the iron pick and the star drill, and rocks
+  // the one that breaks a rock in the fewest blows; between equals, the one in use for digging
+  breaker() { let best = null, n = 0; for (const id of [this.s.digger, ...this.s.gear]) { const b = (DIGGER[id] || TOOL[id])?.breaks; if (b && !(best && n <= b)) { best = id; n = b; } } return best; }
   rockNear() { const p = this.p, cx = Math.floor(p.x / 16), cz = Math.floor(p.z / 16); let best = null, r = 0.8; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const t of this.world.map.get(cx + a + ',' + (cz + b))?.rocks || []) { if (t.gone) continue; const d = Math.hypot(t.x - p.x, t.z - p.z) - t.r; if (d < r && Math.abs(t.y - p.y) < 0.8) { r = d; best = t; } } if (best) best.d = r; return best; }
-  mine() { const t = this.has('pickaxe') && this.rockNear(); if (t) this.attack('pickaxe', t); }
+  mine() { const id = this.breaker(), t = id && this.rockNear(); if (t) this.attack(id, t); }
   crack(t, w) {
     if (t.gone || Math.hypot(t.x - this.p.x, t.z - this.p.z) - t.r > 1.2) return; t.cuts = (t.cuts || 0) + 1; this.say('crack', t); if (t.cuts < w.breaks) return; this.rubble.add(t.id); this.s.broken.push(t.id); this.world.smash(t, t.left); this.say('broken', t);
     const M = { ...MINERALS[t.left] }, gem = Object.keys(M)[1]; if (GEMMED[t.rock]) M[gem] *= 5; if (this.power.lucky) { M[gem] *= 2; M.heartquartz *= 2; } const id = pick(M); this.spill(id, id === gem || id === 'heartquartz' ? 1 : 2 + (rnd() < 0.35 ? 1 : 0), t.x, t.z, t.y, 1.2, 0.5);
@@ -371,7 +373,7 @@ export class Game {
   // ---- buttons
   // `tree` is what an axe is swung at. An axe in the hand goes for the nearest one when there is nothing to fight.
   attack(id = this.s.weapon, tree = null) {
-    this.rise(); if (this.act?.kind === 'fish') { this.reel(); return; } if (this.down || this.act || this.warp || this.p.leap) return; const move = tree ? null : this.s.move; let w = WEAPON[id] ? this.arm(id) : TOOL[id], spin = false; if (move === 'flyingkick' && this.p.air && !this.kicked) { this.kick(w); return; } if (move === 'groundpound' && this.p.air) { this.act = { kind: 'pound', t: 0, w }; this.p.vy = Math.max(this.p.vy, 2.5); this.say('plunge', this.p); return; }
+    this.rise(); if (this.act?.kind === 'fish') { this.reel(); return; } if (this.down || this.act || this.warp || this.p.leap) return; const move = tree ? null : this.s.move; let w = WEAPON[id] ? this.arm(id) : TOOL[id] || DIGGER[id], spin = false; if (move === 'flyingkick' && this.p.air && !this.kicked) { this.kick(w); return; } if (move === 'groundpound' && this.p.air) { this.act = { kind: 'pound', t: 0, w }; this.p.vy = Math.max(this.p.vy, 2.5); this.say('plunge', this.p); return; }
     if (move === 'ironfists') { w = fists(WEAPON[id] || w); id = 'ironfists'; } if (move === 'spinstrike' && this.held > 0.55 && (this.nearest(2.6) || !(w.shoots || (w.chops && this.treeNear())))) { spin = true; this.held = 0; w = { ...w, hurt: w.hurt * 1.5, reach: (w.shoots ? 1.2 : w.reach) + 0.35, arc: 4, time: 0.5, shove: w.shove + 3 }; } else if (w.shoots) { this.shoot(id, w); return; }
     this.combo = (this.combo + 1) % 2; const b = tree || this.nearest(w.reach + 1.1) || (tree = w.chops ? this.treeNear() : null); if (b) this.p.face = Math.atan2(b.x - this.p.x, b.z - this.p.z); this.act = { kind: 'swing', t: 0, time: w.time, w, id, tree, spin, side: this.combo, hit: new Set(), land: false }; this.say(spin ? 'spin' : 'swing', id);
   }
@@ -437,7 +439,7 @@ export class Game {
     if (this.act?.kind === 'dig' && Math.hypot(dx, dz) > 0.6 && this.act.t > 0.12 && this.act.land) this.act = null; // walking off stops the digging
     const line = p.leap?.line; p.move(this.world, dx, dz, dt, (w, q) => this.say(w, q)); if (line && !p.leap) this.hold = [...this.spots.values()].find((o) => Math.hypot(o.x - p.x, o.z - p.z) < 1.25) || null; this.ledge(dt, dx, dz); // a climb never ends by going straight through a portal
     if (!p.air) this.kicked = false; this.acting(dt); if (this.rooms) this.slide(); if (this.has('medipack')) { if (s.hp >= s.most) this.mend = 0; else if ((this.mend = (this.mend || 0) + dt) > 12) { this.mend = 0; this.heal(0.5); } } if (this.power.mend && (this.glad = (this.glad || 0) + dt) > 4) { this.glad = 0; if (s.hp < s.most) this.heal(0.5); } this.singe(dt); this.touch(dt); this.live(dt); this.fling(dt); if (this.T.boss) arena(this, dt); else this.spawn(dt); if (this.act?.kind === 'fish') { this.fishing(dt, Math.hypot(dx, dz)); this.ripe = this.cliff = this.tree = this.rock = this.water = null; return; } this.thing = this.down || p.leap ? null : this.thingNear(); this.ripe = this.down || this.p.leap ? null : this.fruitNear(); if (this.ripe && this.thing?.use && Math.hypot(this.ripe.x - p.x, this.ripe.z - p.z) - this.ripe.r < this.thing.d) this.thing = null;
-    this.cliff = this.down || p.air || p.leap || !this.has('pcad') ? null : cliffAhead(this.world, p); this.tree = this.down || p.leap || !this.axe() ? null : this.treeNear(); this.rock = this.down || p.leap || !this.has('pickaxe') ? null : this.rockNear();
+    this.cliff = this.down || p.air || p.leap || !this.has('pcad') ? null : cliffAhead(this.world, p); this.tree = this.down || p.leap || !this.axe() ? null : this.treeNear(); this.rock = this.down || p.leap || !this.breaker() ? null : this.rockNear();
     if (this.rock && this.tree) { if (this.rock.d < Math.hypot(this.tree.x - p.x, this.tree.z - p.z) - this.tree.r) this.tree = null; else this.rock = null; } this.water = this.down || p.leap || this.thing || this.ripe || this.cliff || this.tree || this.rock ? null : this.waterNear();
   }
   // doors that slide open for whoever is close: only the sound of them is made here
