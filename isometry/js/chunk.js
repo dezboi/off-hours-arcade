@@ -22,7 +22,7 @@ export function buildChunk(land, cx, cz) {
   const high = land.theme === 'mountain', L = lookOf(land), town = !!L?.tone, seed = land.seed, X0 = cx * C, Z0 = cz * C, T = new Array(P * P);
   for (let z = 0; z < P; z++) for (let x = 0; x < P; x++) { const t = (T[z * P + x] = land.tile(X0 + x - 2, Z0 + z - 2, {})); t.spot = spotAt(land, X0 + x - 2, Z0 + z - 2); }
   const tile = (x, z) => T[(z + 2) * P + x + 2];     // x, z counted from the chunk's own corner
-  const pos = [], nor = [], col = [], idx = [], wp = [], wi = [], wd = [];
+  const pos = [], nor = [], col = [], idx = [], wp = [], wi = [], wd = [], ep = [], ec = [], ed = [], eo = [], ee = [];
 
   // Corners of the grid are nudged so ledges curve instead of running in dead straight lines.
   const nudged = new Map();
@@ -71,6 +71,7 @@ export function buildChunk(land, cx, cz) {
     if (t.shape > 4) stairs(t, pts); else face([pts[0], pts[3], pts[2], pts[1]], [cols[0], cols[3], cols[2], cols[1]], !t.shape);
     // the drop on each side
     for (let d = 0; d < 4; d++) {
+      brink(t, tile(x + DIRS[d][0], z + DIRS[d][1]), pts, cols, d, x, z);
       const o = tile(x + DIRS[d][0], z + DIRS[d][1]), [c0, c1] = [[1, 2], [2, 3], [3, 0], [0, 1]][d], [o0, o1] = [[0, 3], [1, 0], [2, 1], [3, 2]][d], od = o.kind ? BED : 0;
       const a = pts[c0], b = pts[c1], la = corner(o.h, o.shape, o0) - od, lb = corner(o.h, o.shape, o1) - od;
       if (t.under !== NONE) { if (o.kind === LAVA) wall(a, b, a[1] - 0.42, b[1] - 0.42, t, gx, gz, d); continue; } // a bridge is a slab with the lava going by beneath it
@@ -93,6 +94,15 @@ export function buildChunk(land, cx, cz) {
       }
       wi.push(n, n + 3, n + 2, n, n + 2, n + 1);
     }
+  }
+  // Where the ground drops away from the eye the wall can't be seen, and the land below runs on in the same colour. So every drop
+  // carries a standing strip along its top: a pale line, and a soft shade above it that falls over the land beyond. view.js shows it only from behind.
+  function brink(t, o, pts, cols, d, x, z) {
+    if ((L?.face && o.surf === VOID) || t.under !== NONE || o.under !== NONE || t.kind === LAVA) return; const ends = [[1, 2], [2, 3], [3, 0], [0, 1]][d], over = [[0, 3], [1, 0], [2, 1], [3, 2]][d], wet = t.kind ? BED - WATER : 0;
+    const y = ends.map((c) => pts[c][1] + wet), drop = y.map((v, i) => v - (corner(o.h, o.shape, over[i]) - (o.kind ? WATER : 0))); if (Math.max(...drop) < 0.45) return;
+    // whether the drop carries on past each end, when seen with the side to the right also turned away, and with the side to the left; if not, the shade fades out there
+    const on = ends.map((c, n) => { const i = x + CX[c], j = z + CZ[c], q = [tile(i - 1, j - 1), tile(i, j - 1), tile(i, j), tile(i - 1, j)], hs = q.map((e, k) => corner(e.h, e.shape, (k + 2) & 3)), r = [0, 0]; for (let k = 0; k < 4; k++) { const m = (k + 1) & 3, u = hs[k] - hs[m]; if (Math.abs(u) < 0.45 || Math.max(hs[k], hs[m]) < y[n] - wet - 0.3 || (q[k] === t && q[m] === o) || (q[k] === o && q[m] === t)) continue; const e = ((u > 0 ? k : k + 2) - d) & 3; if (e < 2) r[0] = 1; if (e === 0 || e === 3) r[1] = 1; } return r; });
+    for (const [i, up] of [[0, 0], [1, 0], [1, 1], [0, 1]]) { const c = ends[i], k = cols[c]; ep.push(pts[c][0], y[i], pts[c][2]); ec.push(k[0], k[1], k[2]); ed.push(up, Math.max(0, drop[i])); eo.push(...DIRS[d]); ee.push(...on[i]); }
   }
   function lavaBy(x, z) { for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (tile(x + a, z + b).kind === LAVA) return true; return false; }
   function wall(a, b, la, lb, t, gx, gz, d) {
@@ -205,6 +215,6 @@ export function buildChunk(land, cx, cz) {
   // what the player needs to know to walk on it
   const h = new Float32Array(C * C), shape = new Uint8Array(C * C), kind = new Uint8Array(C * C), firm = new Uint8Array(C * C), surf = new Uint8Array(C * C);
   for (let z = 0; z < C; z++) for (let x = 0; x < C; x++) { const t = tile(x, z), i = z * C + x; h[i] = t.h; shape[i] = t.shape; kind[i] = t.built ? BUILT : t.kind; surf[i] = t.surf; firm[i] = t.built || (town && !soft(t.surf)) || t.shape || t.keep || t.under !== NONE || t.kind || (t.spot && t.spot !== 3) ? 1 : t.dug ? 2 : 0; }
-  return { cx, cz, pos: new Float32Array(pos), nor: new Float32Array(nor), col: new Float32Array(col), idx: new Uint32Array(idx), wp: new Float32Array(wp), wd: new Float32Array(wd), wi: new Uint32Array(wi), inst: new Float32Array(inst), h, shape, kind, firm, surf, spots };
+  return { cx, cz, pos: new Float32Array(pos), nor: new Float32Array(nor), col: new Float32Array(col), idx: new Uint32Array(idx), wp: new Float32Array(wp), wd: new Float32Array(wd), wi: new Uint32Array(wi), ep: new Float32Array(ep), ec: new Float32Array(ec), ed: new Float32Array(ed), eo: new Float32Array(eo), ee: new Float32Array(ee), inst: new Float32Array(inst), h, shape, kind, firm, surf, spots };
 }
-export const buffers = (c) => [c.pos, c.nor, c.col, c.idx, c.wp, c.wd, c.wi, c.inst, c.h, c.shape, c.kind, c.firm, c.surf].map((a) => a.buffer);
+export const buffers = (c) => [c.pos, c.nor, c.col, c.idx, c.wp, c.wd, c.wi, c.ep, c.ec, c.ed, c.eo, c.ee, c.inst, c.h, c.shape, c.kind, c.firm, c.surf].map((a) => a.buffer);

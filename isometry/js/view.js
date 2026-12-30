@@ -14,7 +14,7 @@ export class View {
     this.sky = new THREE.HemisphereLight(0xdff3ff, 0x9a8f62, 1.55); this.scene.add(this.sky); this.sun = new THREE.DirectionalLight(0xfff0d0, 2.35); this.sun.castShadow = true; this.sun.shadow.bias = -0.0006; this.sun.shadow.normalBias = 0.035; this.sun.shadow.radius = 2.5; this.scene.add(this.sun, this.sun.target);
     this.u = { time: { value: 0 }, shallow: { value: new THREE.Vector3(0.16, 0.72, 0.78) }, deep: { value: new THREE.Vector3(0.03, 0.28, 0.55) }, foam: { value: new THREE.Vector3(0.93, 1, 1) } };
     this.quality = 0; this.zoom = 1; this.dpr = Math.min(devicePixelRatio || 1, 2); this.chunks = new Map(); this.busy = [];
-    this.ground = this.paint(new THREE.MeshLambertMaterial({ vertexColors: true }), 'ground'); this.u.me = { value: new THREE.Vector3() }; this.leaf = this.paint(new THREE.MeshLambertMaterial({ vertexColors: true }), 'plant'); this.wall = this.paint(new THREE.MeshLambertMaterial({ vertexColors: true }), 'wall'); this.wallShade = this.paint(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), 'wall'); this.water = this.wet();
+    this.ground = this.paint(new THREE.MeshLambertMaterial({ vertexColors: true }), 'ground'); this.u.me = { value: new THREE.Vector3() }; this.leaf = this.paint(new THREE.MeshLambertMaterial({ vertexColors: true }), 'plant'); this.wall = this.paint(new THREE.MeshLambertMaterial({ vertexColors: true }), 'wall'); this.wallShade = this.paint(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), 'wall'); this.water = this.wet(); this.brink = this.edge();
     this.kinds = KINDS.map((k, i) => { const cap = 128, m = new THREE.InstancedMesh(k.of ? shapeOf(k.of, K[k.of], true) : shapeOf(k.name, i), k.wall ? this.wall : this.leaf, cap); if (k.wall) m.customDepthMaterial = this.wallShade; m.count = 0; m.frustumCulled = false; m.castShadow = !!k.cast; m.receiveShadow = true; m.setColorAt(0, new THREE.Color(1, 1, 1)); this.scene.add(m); return { mesh: m, cap }; });
     // a speck of water out of sight, so the water is made ready before the first stream comes along
     const w = new THREE.BufferGeometry(); for (const n of ['position', 'normal', 'wet']) w.setAttribute(n, new THREE.BufferAttribute(new Float32Array(9), 3)); const drip = new THREE.Mesh(w, this.water); drip.frustumCulled = false; drip.receiveShadow = true; this.scene.add(drip); this.shown = new Set();
@@ -65,6 +65,17 @@ export class View {
     };
     return m;
   }
+  // the strip along the top of every drop (see `brink` in chunk.js): a pale line and a shade beyond it, only where the ground falls away from the eye
+  edge() {
+    return new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, vertexShader: `attribute vec3 tone; attribute vec2 fall, out2, more; varying vec3 vTone; varying float vUp, vAway, vTall, vDrop, vOn;
+        void main() { vTone = tone; vDrop = smoothstep(.2, .8, fall.y); vTall = .6 + .25 * min(fall.y, 4.); vUp = fall.x * vTall; vec3 eye = vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]); vAway = smoothstep(.1, .5, -dot(normalize(eye.xz), out2)); vOn = mix(more.x, more.y, step(0., dot(eye.xz, vec2(-out2.y, out2.x))));
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position + vec3(0., fall.x * vTall, 0.), 1.); }`,
+      fragmentShader: `varying vec3 vTone; varying float vUp, vAway, vTall, vDrop, vOn;
+        void main() { float line = 1. - smoothstep(.07, .1, vUp), k = 1. - clamp(vUp / vTall, 0., 1.); vec3 pale = mix(vTone, vec3(1.), .42), dark = vTone * vec3(.1, .1, .16);
+          gl_FragColor = vec4(mix(dark, pale, line), mix(k * k * .8 * vOn, .9, line) * vAway * vDrop);
+          #include <colorspace_fragment>
+        }` });
+  }
   // little puffs of dust and splashes
   puffs() {
     const N = (this.pn = 90), m = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshLambertMaterial(), N); m.frustumCulled = false; m.setColorAt(0, new THREE.Color()); this.puff = m; this.pp = Array.from({ length: N }, () => ({ t: 1, life: 1, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, s: 0 })); this.pi = 0; this.scene.add(m);
@@ -83,8 +94,9 @@ export class View {
   add(c) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(c.pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(c.nor, 3)); g.setAttribute('color', new THREE.BufferAttribute(c.col, 3)); g.setIndex(new THREE.BufferAttribute(c.idx, 1)); g.computeBoundingSphere();
     const land = new THREE.Mesh(g, this.ground); land.position.set(c.cx * 16, 0, c.cz * 16); land.castShadow = land.receiveShadow = true; land.matrixAutoUpdate = false; land.updateMatrix(); this.scene.add(land); let wet = null;
-    if (c.wi.length) { const w = new THREE.BufferGeometry(); w.setAttribute('position', new THREE.BufferAttribute(c.wp, 3)); w.setAttribute('wet', new THREE.BufferAttribute(c.wd, 3)); w.setIndex(new THREE.BufferAttribute(c.wi, 1)); w.computeVertexNormals(); wet = new THREE.Mesh(w, this.water); wet.receiveShadow = true; wet.position.copy(land.position); this.scene.add(wet); }
-    this.chunks.set(c.cx + ',' + c.cz, { land, wet, inst: c.inst, lots: this.sort(c.inst), x: c.cx * 16 + 8, z: c.cz * 16 + 8 });
+    if (c.wi.length) { const w = new THREE.BufferGeometry(); w.setAttribute('position', new THREE.BufferAttribute(c.wp, 3)); w.setAttribute('wet', new THREE.BufferAttribute(c.wd, 3)); w.setIndex(new THREE.BufferAttribute(c.wi, 1)); w.computeVertexNormals(); wet = new THREE.Mesh(w, this.water); wet.receiveShadow = true; wet.position.copy(land.position); wet.renderOrder = -2; this.scene.add(wet); }
+    let brink = null; if (c.ep.length) { const n = c.ep.length / 12, b = new THREE.BufferGeometry(), i = new Uint32Array(n * 6); for (let k = 0; k < n; k++) i.set([0, 1, 2, 0, 2, 3].map((v) => v + k * 4), k * 6); for (const [name, a, size] of [['position', c.ep, 3], ['tone', c.ec, 3], ['fall', c.ed, 2], ['out2', c.eo, 2], ['more', c.ee, 2]]) b.setAttribute(name, new THREE.BufferAttribute(a, size)); b.setIndex(new THREE.BufferAttribute(i, 1)); b.computeBoundingSphere(); b.boundingSphere.radius += 2; brink = new THREE.Mesh(b, this.brink); brink.position.copy(land.position); brink.renderOrder = -1; this.scene.add(brink); }
+    this.chunks.set(c.cx + ',' + c.cz, { land, wet, brink, inst: c.inst, lots: this.sort(c.inst), x: c.cx * 16 + 8, z: c.cz * 16 + 8 });
   }
   // plants sorted into one batch for each kind
   sort(inst) {
@@ -109,7 +121,7 @@ export class View {
     }
   }
   grow(K, n) { const o = K.mesh; while (K.cap < n) K.cap *= 2; const m = new THREE.InstancedMesh(o.geometry, o.material, K.cap); if (o.customDepthMaterial) m.customDepthMaterial = o.customDepthMaterial; m.setColorAt(0, new THREE.Color(1, 1, 1)); m.frustumCulled = false; m.castShadow = o.castShadow; m.receiveShadow = true; this.scene.remove(o); o.dispose(); this.scene.add(m); K.mesh = m; }
-  drop(id) { const c = this.chunks.get(id); if (!c) return; this.scene.remove(c.land); c.land.geometry.dispose(); if (c.wet) { this.scene.remove(c.wet); c.wet.geometry.dispose(); } this.chunks.delete(id); }
+  drop(id) { const c = this.chunks.get(id); if (!c) return; this.scene.remove(c.land); c.land.geometry.dispose(); if (c.wet) { this.scene.remove(c.wet); c.wet.geometry.dispose(); } if (c.brink) { this.scene.remove(c.brink); c.brink.geometry.dispose(); } this.chunks.delete(id); }
   clear() { for (const id of [...this.chunks.keys()]) this.drop(id); }
 
   // ---- size and quality
