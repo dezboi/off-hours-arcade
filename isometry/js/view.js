@@ -110,6 +110,10 @@ export class View {
   }
   grow(K, n) { const o = K.mesh; while (K.cap < n) K.cap *= 2; const m = new THREE.InstancedMesh(o.geometry, o.material, K.cap); if (o.customDepthMaterial) m.customDepthMaterial = o.customDepthMaterial; m.setColorAt(0, new THREE.Color(1, 1, 1)); m.frustumCulled = false; m.castShadow = o.castShadow; m.receiveShadow = true; this.scene.remove(o); o.dispose(); this.scene.add(m); K.mesh = m; }
   drop(id) { const c = this.chunks.get(id); if (!c) return; this.scene.remove(c.land); c.land.geometry.dispose(); if (c.wet) { this.scene.remove(c.wet); c.wet.geometry.dispose(); } this.chunks.delete(id); }
+  probe(x, y, z, dx, dy, dz, far) {
+    const r = (this.ray ||= new THREE.Raycaster()); r.ray.origin.set(x, y, z); r.ray.direction.set(dx, dy, dz); r.near = 0; r.far = far; const near = new Set(); for (const a of [-1, 1]) for (const b of [-1, 1]) { const c = this.chunks.get(Math.floor((x + a) / 16) + ',' + Math.floor((z + b) / 16)); if (c) near.add(c.land); }
+    return r.intersectObjects([...near], false)[0]?.distance ?? null;
+  }
   clear() { for (const id of [...this.chunks.keys()]) this.drop(id); }
 
   // ---- size and quality
