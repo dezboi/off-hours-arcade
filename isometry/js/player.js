@@ -21,7 +21,7 @@ export class Player {
   throw(x, z, y) { this.leap = { t: 0, sx: this.x, sz: this.z, sy: this.y, x, z, y, up: Math.max(1.4, y - this.y + 1.5), time: 0.85 }; this.air = true; this.vx = this.vz = this.vy = this.kx = this.kz = 0; this.face = Math.atan2(x - this.x, z - this.z); }
   // up or down a cliff on a line: `c` comes from cliffs.js. The steps are out to the rock, along it, and off at the other end.
   scale(c) {
-    const [hx, hz] = c.hang, h = c.top - c.low, L = c.land, path = c.up ? [[this.x, this.y, this.z, 0.45], [hx, this.y + 0.25, hz, 0.15], [hx, c.top - 0.1, hz, h / 6], [L.x, L.y, L.z, 0.3]] : [[hx, c.top, hz, 0.35], [hx, L.y + 0.1, hz, h / 5.5], [L.x, L.y, L.z, 0.2]];
+    const [hx, hz] = c.hang, h = c.top - c.low, L = c.land, path = c.up ? [[hx, this.y, hz, 0.15], [hx, this.y, hz, 0.3], [hx, this.y + 0.25, hz, 0.15], [hx, c.top - 0.1, hz, h / 6], [L.x, L.y, L.z, 0.3]] : [[hx, c.top, hz, 0.35], [hx, L.y + 0.1, hz, h / 5.5], [L.x, L.y, L.z, 0.2]];
     this.leap = { line: c.up ? 'pcad' : 'rope', c, t: 0, path, step: 0, k: 0, from: [this.x, this.y, this.z], turn: Math.atan2(-c.out[0], -c.out[1]) }; this.air = true; this.hopped = false; this.from = this.y; this.pace = 0; this.vx = this.vz = this.vy = this.kx = this.kz = 0;
   }
   climb(dt, fx) {

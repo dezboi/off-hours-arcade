@@ -4,7 +4,7 @@ import { DEEP, LAVA, BUILT } from './land.js';
 import { FIRE, CHEST, GLINT, PORTAL, BOUNCE, JUMP, LIFT, STAIR, BOOK, LADDER, COUNTER, SPOT } from './spots.js';
 import { themeOf } from './themes.js';
 import { hash } from './noise.js';
-import { cliffAhead, dropAhead } from './cliffs.js';
+import { hug, cliffAhead, dropAhead } from './cliffs.js';
 import { isIndoor, inStore } from './rooms.js';
 import { isTown } from './town.js';
 import { isWild } from './sites.js';
@@ -355,9 +355,9 @@ export class Game {
   // Walking on over a cliff: down the rope, if there is one. Jumping off still works, and the gliding cloak needs no rope.
   ledge(dt, dx, dz) {
     const p = this.p, c = !p.air && !p.leap && !this.act && Math.hypot(dx, dz) > 0.5 ? dropAhead(this.world, p, dx, dz, p.floats ? 99 : this.has('rope') ? undefined : p.reach) : null; if (!c) { this.brink = 0; return; } this.brink += dt;
-    if (this.has('rope')) { if (this.brink > 0.14 || Math.abs(c.ex - p.x) + Math.abs(c.ez - p.z) < 0.42) { this.brink = 0; p.scale(c); this.say('rope', c); } } else if (this.brink > 0.7 && !(this.told > this.t)) { this.told = this.t + 60; this.say('toodeep'); }
+    if (this.has('rope')) { if (this.brink > 0.14 || Math.abs(c.ex - p.x) + Math.abs(c.ez - p.z) < 0.42) { this.brink = 0; p.scale(hug(c, (...a) => this.world.probe(...a))); this.say('rope', c); } } else if (this.brink > 0.7 && !(this.told > this.t)) { this.told = this.t + 60; this.say('toodeep'); }
   }
-  climb() { const c = this.cliff; if (!c || this.down || this.act || this.warp || this.p.air || this.p.leap) return; this.cliff = null; this.p.scale(c); this.say('pcad', c); }
+  climb() { const c = this.cliff; if (!c || this.down || this.act || this.warp || this.p.air || this.p.leap) return; this.cliff = null; this.p.scale(hug(c, (...a) => this.world.probe(...a))); this.say('pcad', c); }
   axe() { let best = null; for (const id of this.s.gear) if (WEAPON[id]?.chops && !(best && WEAPON[best].chops <= WEAPON[id].chops)) best = id; return best; }
   treeNear() { const p = this.p, cx = Math.floor(p.x / 16), cz = Math.floor(p.z / 16); let best = null, r = 0.8; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const t of this.world.map.get(cx + a + ',' + (cz + b))?.trees || []) { if (t.cut) continue; const d = Math.hypot(t.x - p.x, t.z - p.z) - t.r; if (d < r && Math.abs(t.y - p.y) < 0.8) { r = d; best = t; } } return best; }
   chop() { const id = this.axe(), t = id && this.treeNear(); if (t) this.attack(id, t); }
