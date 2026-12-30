@@ -3,7 +3,6 @@ import * as THREE from '../lib/three.module.min.js';
 import { ball, tube, cone, box } from './models.js';
 import { towerrooms } from './towershapes.js';
 import { beastShape } from './beasts.js';
-import { HOMEWARE } from './items.js';
 
 const PI = Math.PI, tor = (r, t, n = 16) => new THREE.TorusGeometry(r, t, 5, n), W = 1.5, D = 0.54, Y0 = 0.56, H = 0.82; // the tank: how wide, how deep, where it starts and how high
 const FISH = [[0xff8a3a, 0xffffff, 1.15], [0xffe04a, 0x4a9af0, 0.95], [0xff5a9a, 0xffc0dc, 0.85], [0x9a5af0, 0x5af0d0, 1], [0x4ac8f0, 0xffe04a, 0.8]];
@@ -34,7 +33,7 @@ export class Goods {
     const h = this.h; for (const [o, q] of this.list) if (!set.includes(o)) { q.g.removeFromParent(); this.list.delete(o); }
     for (const o of set) {
       let q = this.list.get(o); if (!q) {
-        const g = new THREE.Group(), kind = HOMEWARE[o.id], tank = o.id === 'aquarium', main = h.add(beastShape(tank ? 'tank' : o.id), g); q = { g, main, r: Math.max(...kind.half) + 0.05, h: kind.tall, l: o.level, live: null };
+        const g = new THREE.Group(), tank = o.id === 'aquarium'; h.add(beastShape(tank ? 'tank' : o.id), g); q = { g, l: o.level, live: null };
         if (tank) { this.bright ??= new THREE.MeshBasicMaterial({ vertexColors: true }); const live = (q.live = new THREE.Group()); q.fish = [0, 1, 2, 3, 4].map((i) => { const f = h.add(beastShape('petfish' + i), live); f.castShadow = f.receiveShadow = false; f.material = this.bright; f.scale.setScalar(1.45); return f; }); h.add(beastShape('tanktop'), g).castShadow = false; this.bead ??= new THREE.IcosahedronGeometry(0.016, 0); this.air ??= new THREE.MeshBasicMaterial({ color: 0xffffff }); q.beads = [0, 1, 2, 3].map(() => { const b = new THREE.Mesh(this.bead, this.air); live.add(b); return b; }); this.water ??= new THREE.MeshBasicMaterial({ color: 0x58ccf4, transparent: true, opacity: 0.26, depthWrite: false }); this.pane ??= new THREE.BoxGeometry(W - 0.01, H - 0.02, D - 0.04); const glass = new THREE.Mesh(this.pane, this.water); glass.position.set(0, Y0 + H / 2, 0.02); live.add(glass); g.add(live); }
         if (o.id === 'talllamp') { const p = new THREE.Mesh(h.st.disc, h.st.glow); p.position.y = 0.1; p.scale.setScalar(3.4); g.add(p); }
         this.list.set(o, q);
@@ -42,10 +41,9 @@ export class Goods {
       if (q.g.parent !== h.levels[o.level].things) h.levels[o.level].things.add(q.g); q.l = o.level; q.g.position.set(o.x, (o.level - 1) * 3, o.z); q.g.rotation.y = (o.turn * PI) / 2;
     }
   }
-  // `hides` says whether a thing stands between the explorer and the viewer, and is cut low for it. The aquarium is not: it is glass, so the explorer and the fish both stay in sight
-  draw(dt, level, hides) {
+  draw(dt, level) {
     const t = (this.t += dt); for (const q of this.list.values()) {
-      if (q.l !== level) continue; const cut = !q.live && hides({ o: q.g, l: q.l, h: q.h, r: q.r }); q.main.material = cut ? this.h.cut[q.l] : this.h.mat; if (!q.live) continue;
+      if (q.l !== level || !q.live) continue;
       q.fish.forEach((f, i) => { const a = t * (0.34 + i * 0.07) + i * 2.4, wide = 0.53 - i * 0.03, x = Math.sin(a) * wide, go = Math.cos(a); f.position.set(x, Y0 + 0.3 + i * 0.09 + Math.sin(t * 0.8 + i * 1.9) * 0.045, 0.02 + Math.sin(a * 0.5 + i) * 0.12); f.rotation.y = (PI / 2) * (1 - Math.max(-1, Math.min(1, go * 4))) + Math.sin(t * (5 + i)) * 0.14; });
       q.beads.forEach((b, i) => { const k = (t * 0.28 + i / 4) % 1; b.position.set(-0.02 + Math.sin(k * 9 + i) * 0.02, Y0 + 0.32 + k * 0.45, 0.05); });
     }
