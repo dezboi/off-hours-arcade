@@ -30,6 +30,15 @@ let dice = 20261227; Math.random = () => { dice = (dice + 0x6d2b79f5) | 0; let t
   console.log({ chunkMs: +(t / n).toFixed(1), slowest: +slow.toFixed(1), trianglesPerChunk: Math.round(tris / n), mostThings: most, kindsSeen: Object.keys(seen).length, of: KINDS.length }); console.log(seen); }
 }
 
+// every drop of a level or more on dry land carries an edge strip (see `brink` in chunk.js), and level ground carries none
+{
+  for (const theme of ['plain', 'moon', 'city']) { const land = new Land(5, theme); let drops = 0; for (let cx = 0; cx < 4; cx++) for (let cz = 0; cz < 4; cz++) {
+    const c = buildChunk(land, cx, cz), dry = (t) => !t.kind && !t.shape && t.under === -99; assert(c.ep.length / 12 === c.ec.length / 12 && c.ed.length / 8 === c.ep.length / 12 && c.eo.length === c.ed.length && c.ee.length === c.ed.length);
+    const have = []; for (let q = 0; q < c.ep.length / 12; q++) { const at = (n) => (c.ep[q * 12 + n] + c.ep[q * 12 + 3 + n]) / 2; have.push([at(0), at(2), c.eo[q * 8], c.eo[q * 8 + 1]]); }
+    for (let x = 0; x < 16; x++) for (let z = 0; z < 16; z++) for (const [a, b] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) { const t = land.tile(cx * 16 + x, cz * 16 + z, {}), o = land.tile(cx * 16 + x + a, cz * 16 + z + b, {}); if (!dry(t) || !dry(o)) continue; const want = t.h - o.h > 0.45; drops += want; assert.equal(have.some((e) => e[2] === a && e[3] === b && Math.hypot(e[0] - x - 0.5 - a / 2, e[1] - z - 0.5 - b / 2) < 0.45), want, theme + ' edge at ' + [cx, cz, x, z, a, b]); }
+  } assert(drops > 20); }
+}
+
 // a stand-in for worker.js
 const makeWorker = () => { let land, run; const k = { postMessage(m) { if (m.seed !== undefined) { run = m.run; land = new Land(m.seed, m.theme, m.door); for (const d of m.dug || []) land.dug.add(d); queueMicrotask(() => k.onmessage({ data: { ready: run, start: land.start() } })); return; } if (m.dig) land.dug.add(m.dig); const c = buildChunk(land, m.cx, m.cz); c.run = run; c.redo = !!m.redo; k.onmessage({ data: c }); } }; return k; };
 // Walk a tireless explorer about through the real loading and movement code.
