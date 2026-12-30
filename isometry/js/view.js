@@ -122,7 +122,7 @@ export class View {
   // how much of the world fits on the screen: `zoom` is 1 as the game starts, more is closer
   setZoom(z) { this.zoom = z; this.frame(); }
   frame() {
-    const a = this.w / this.h, whole = clamp(12.5 / a, 13.5, 24), far = (t) => Math.hypot((t * a) / 2, t / 2 / Math.sin(TILT)) + 2, tall = whole / this.zoom, wide = tall * a, c = this.cam; c.left = -wide / 2; c.right = wide / 2; c.top = tall / 2; c.bottom = -tall / 2; c.updateProjectionMatrix(); this.tall = tall; this.wide = wide;
+    const a = this.w / this.h, whole = clamp(12.5 / a, 13.5, 24), far = (t) => Math.hypot((t * a) / 2, t / 2 / Math.sin(TILT)) + 2, tall = whole / this.zoom, wide = tall * a, c = this.cam; c.left = -wide / 2; c.right = wide / 2; c.top = tall / 2; c.bottom = -tall / 2; c.updateProjectionMatrix(); this.tall = tall; this.wide = wide; document.documentElement.style.setProperty('--unit', this.h / tall + 'px');
     this.reach = far(tall); this.land = Math.max(this.reach, far(whole)); // zooming in keeps the land around loaded
     const s = this.sun.shadow.camera, d = this.reach + 2; s.left = s.bottom = -d; s.right = s.top = d; s.near = 1; s.far = 110; s.updateProjectionMatrix();
   }

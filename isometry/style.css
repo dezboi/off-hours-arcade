@@ -59,7 +59,8 @@ h2 { margin: 0; font-size: 30px; font-weight: 700; line-height: 1.1; }
 .go:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--edge); }
 .pair { display: flex; gap: 12px; }
 .plain { min-height: 44px; background: none; border: 0; font-size: 17px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
-#toast { position: fixed; left: 50%; bottom: calc(282px + env(safe-area-inset-bottom)); width: max-content; translate: -50% 12px; max-width: min(92vw, 420px); margin: 0; padding: 12px 18px; border-radius: 16px; background: var(--ink); text-align: center; font-size: 16px; overflow-wrap: anywhere; opacity: 0; transition: opacity .2s, translate .2s; pointer-events: none; z-index: 6; }
+/* just above the player's head; the player stands mid-screen, and --unit is how tall one step of the world is drawn (view.js) */
+#toast { position: fixed; left: 50%; bottom: calc(50% + 8px + 1.35 * var(--unit, 35px)); width: max-content; translate: -50% 12px; max-width: min(92vw, 420px); margin: 0; padding: 12px 18px; border-radius: 16px; background: var(--ink); text-align: center; font-size: 16px; overflow-wrap: anywhere; opacity: 0; transition: opacity .2s, translate .2s; pointer-events: none; z-index: 6; }
 #toast.on { opacity: 1; translate: -50% 0; }
 @media (prefers-reduced-motion: reduce) { #toast { transition: none; } }
 .tall { width: min(480px, 100%); height: min(720px, 100%); padding: 14px; gap: 10px; }
