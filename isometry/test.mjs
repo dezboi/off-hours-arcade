@@ -420,6 +420,11 @@ const go = (o, secs, dx = 0, dz = 0) => { for (let i = 0; i < secs * 60; i++) { 
       } } }
   } console.log({ downs, ups, deepest, highest, refused, none }); assert(downs > 150 && refused > 40 && ups > 150 && deepest >= 6 && none < (downs + ups) * 0.25);
 }
+{ // a climb is lined up with the rock as drawn: the rim 0.3 further out than the line between the tiles, or cut away at a corner
+  const { hug, OUT } = await import('./js/cliffs.js'), c = { up: true, ex: 5.1, ez: 8, top: 4, low: 1, out: [0, 1], hang: [5.1, 8 + OUT], land: { x: 5.1, z: 7.5, y: 4 } }, near = (a, b) => assert(Math.abs(a - b) < 1e-9, a + ' is not ' + b);
+  const probe = (edge, from) => (x, y, z, dx, dy, dz, far) => { const d = dy ? y - (z < edge ? 4 : 1) : x < from || y > 4 ? Infinity : z - edge; return d <= far ? d : null; };
+  assert.equal(hug(c, null), c); assert.equal(hug(c, () => null), c); const a = hug(c, probe(8.3, 0)); near(a.ez, 8.3); near(a.ex, 5.1); near(a.hang[1], 8.3 + OUT); near(a.lip, 4); near(a.peg, 4); near(a.foot, 1); const b = hug(c, probe(7.8, 5.25)); near(b.ez, 7.8); near(b.ex, 5.3); near(b.hang[0], 5.3); assert.equal(c.ez, 8);
+}
 { // axes: each one better than the last, trees come down, leave wood and a stump, are remembered, and grow again
   const line = ['flintaxe', 'copperaxe', 'ironaxe', 'obsidianaxe', 'plasmaaxe'].map((id) => WEAPON[id]); for (let i = 1; i < line.length; i++) assert(line[i].hurt > line[i - 1].hurt && line[i].chops < line[i - 1].chops);
   const o = await begin(7), { p, g, w } = o; g.spawn = () => {}; const by = (t) => { for (let k = 0; k < 12; k++) { const x = t.x + Math.sin(k / 2) * (t.r + 0.5), z = t.z + Math.cos(k / 2) * (t.r + 0.5); if (!w.shut(x, z) && Math.abs(w.floor(x, z) - t.y) < 0.2 && !w.clear({ x, z, y: t.y }, 0.27)) { p.put(x, z, t.y); return true; } } }, trees = () => [...w.map.values()].flatMap((c) => c.trees); assert(trees().length > 20);

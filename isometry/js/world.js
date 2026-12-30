@@ -79,6 +79,8 @@ export class World {
   // the sliding door that stands here, if there is one
   door(x, z) { const cx = Math.floor(x / C), cz = Math.floor(z / C); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const d of this.map.get(key(cx + a, cz + b))?.doors || []) if (Math.abs(x - d.x) < (d.along ? 1 : 0.5) && Math.abs(z - d.z) < (d.along ? 0.5 : 1)) return d; return null; }
   floor(x, z) { const t = this.tile(x, z); return t ? floorAt(t, x - Math.floor(x), z - Math.floor(z)) : null; }
+  // how far off the ground as drawn is, looking from x, y, z along dx, dy, dz; null if there is none within `far`
+  probe(...a) { return this.view.probe ? this.view.probe(...a) : null; }
   // ground the player may not enter: too deep, not loaded yet
   shut(x, z) { const t = this.tile(x, z); return !t || t.kind >= DEEP; }
   // 0 can be dug, 1 too firm, 2 already dug, 3 something is standing on it
