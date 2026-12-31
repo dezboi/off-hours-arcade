@@ -113,6 +113,7 @@ const go = (o, secs, dx = 0, dz = 0) => { for (let i = 0; i < secs * 60; i++) { 
 }
 { // a save from step 1 still opens
   const s = check({ game: 'isometry', version: 1, saved: 1, seed: 5, world: 'plain', turn: 1, walked: 9, seconds: 9, player: { x: 1, y: 0, z: 1, face: 0 } }); assert.deepEqual(s.life, blank()); assert.equal(s.back, null); assert.equal(VERSION, 8); assert.equal(s.kept, null); assert.equal(s.life.won, 0); assert.equal(s.home, null);
+  { const o = (life) => check({ game: 'isometry', version: 8, seed: 5, player: { x: 1, y: 0, z: 1, face: 0 }, world: 'plain', life }).life.unfound; assert.equal(o({}), false); assert.equal(o({ unfound: true }), true); assert.equal(o({ unfound: 'x' }), false); } // the treasure finder stays off
   const junk = check({ game: 'isometry', version: 2, seed: 5, player: { x: 1, y: 0, z: 1, face: 0 }, life: { hp: 'x', most: 1e9, items: { root: -4, gel: 1.5, nope: 3, clay: 1e12 }, gear: ['nope', 'spear', '__proto__'], weapon: 'nope', dug: [5, 'a', '1,2'], bags: [{ x: 1 }], safe: 4 } }).life; assert.deepEqual(junk.items, { clay: STACK * SLOTS }); assert.deepEqual(junk.gear, ['sword', 'shovel', 'spear']); assert.equal(junk.most, 10); assert.deepEqual(junk.dug, ['1,2']); assert.equal(junk.weapon, 'sword'); assert.equal(junk.bags.length, 0);
 }
 { // the mountains: springy caps land you by their chest, rings lead to each other, portals are where they should be
