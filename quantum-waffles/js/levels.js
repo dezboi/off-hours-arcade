@@ -25,6 +25,12 @@ class Level {
   floor(x, y) { while (y < this.h && !this.at(x, y)) y++; return y * CELL; }
 }
 
+// Slides everything from column x onwards to the right, to make room (the ship needs a wide landing place).
+function widen(l, x, n) {
+  const w = l.w + n, grow = (a) => { const b = new Uint8Array(w * l.h); for (let r = 0; r < l.h; r++) for (let c = 0; c < w; c++) b[r * w + c] = a[r * l.w + (c < x ? c : c < x + n ? x : c - n)]; return b; }, slide = (list) => list.map((e) => { const o = [...e], i = typeof o[0] === 'string' ? 1 : 0; if (o[i] >= x) o[i] += n; return o; });
+  l.cells = grow(l.cells); l.back = grow(l.back); l.top = Array.from({ length: w }, (_, c) => l.top[c < x ? c : c < x + n ? x : c - n]); l.w = w; for (const k of ['ore', 'crates', 'foes', 'artifacts', 'signs']) l[k] = slide(l[k]); l.ship = x + n / 2; if (l.diner) l.diner += n; return l;
+}
+
 function one() {
   const l = new Level(122, 64, [[0, 16], [6, 16], [7, 36], [44, 36], [52, 32], [58, 28], [72, 28], [78, 33], [100, 33], [108, 30], [112, 30], [113, 14], [122, 14]]);
   l.room(76, 100, 38, 48, 4); l.room(80, 84, 33, 44, 0); l.ledge(80, 84, 33);
@@ -56,7 +62,7 @@ function two() {
     artifacts: [[115, 74, 'jump'], [80, 10, 'ray']],
   });
 }
-export const WORLDS = [one(), two()];
+export const WORLDS = [widen(one(), 25, 30), widen(two(), 24, 30)];
 
 export const GOODS = { copper: { name: 'Copper ore', price: 5, color: '#d98a4a' }, blue: { name: 'Blue crystal', price: 12, color: '#58c9d6' }, red: { name: 'Red gem', price: 30, color: '#e2504a' }, supplies: { name: 'Supplies', price: 8, color: '#c9a56a' } };
 export const ARTIFACTS = { jump: { name: 'JUMP ARTIFACT', does: 'Press JUMP again in the air for a second jump.' }, ray: { name: 'RAY ARTIFACT', does: 'Your ray pistol now hits twice as hard.' } };

@@ -15,7 +15,7 @@ One-thumb arcade games for phones held upright, made alongside Interrobang. This
 | **POP PALOOZA** | `pop-palooza/` | not there (off-hour-studios.com only) | A 3D platform game: suck up monsters with a vacuum and throw them as bouncing balls, through ten places from Moscow to the Moon. Uses three.js. |
 | **Morgan and Charlie's Walk** (M&CW) | `mcw/` | not there (off-hour-studios.com only) | A 3D bubble platform game: trap the Cave's creatures in bubbles and pop them, through 100 levels, to rescue Charlie. Uses three.js. |
 | **Nowhere & Back Again** | `isometry/` | not there (off-hour-studios.com only) | Still being made. An isometric exploration game: walk freshly generated plains and mountains, dig, fight monsters, find treasure, make better gear, cross between worlds by portal and go home to a house in its own bubble universe. Uses three.js. |
-| **The Entangled Superposition of Quantum Waffles** | `quantum-waffles/` | not there (off-hour-studios.com only) | First playable version, not on the landing page yet. A side-scrolling adventure: walk a rocket ship, fly between worlds where gravity flips halfway, mine, fight, and find a diner. Canvas 2D, no libraries. |
+| **The Entangled Superposition of Quantum Waffles** | `quantum-waffles/` | not there (off-hour-studios.com only) | First playable version, not on the landing page yet. A side-scrolling adventure: walk a rocket ship, fly between worlds where gravity flips halfway, mine, fight, and find a diner. Played side-on, with 3D models (three.js). |
 
 Each game's own README has its controls and details.
 

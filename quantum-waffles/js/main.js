@@ -1,22 +1,24 @@
 // Starts the game, moves between the four views, and runs the menus.
-import { loadArt, art } from './art.js';
+import { THREE, paint, scrap } from './kit.js';
+import { stage } from './stage.js';
+import { loadPeople } from './people.js';
 import { Planet, save } from './planet.js';
 import { Ship } from './ship.js';
-import { Space, stars } from './space.js';
+import { Space, titleScene } from './space.js';
 import { Diner } from './diner.js';
 import { GOODS, MEALS } from './levels.js';
 import { input, readInput, clearHits, letGo } from './input.js';
 import { wake, play, engine, soundOn, setSound } from './audio.js';
-const $ = (id) => document.getElementById(id), cv = $('game'), g = cv.getContext('2d', { alpha: false }), KEY = 'quantum-waffles-v1', SCENES = { planet: Planet, ship: Ship, space: Space, diner: Diner };
-let W = 0, H = 0, dpr = 1, zoom = 1, mid = .5, mode = 'loading', jolt = 0, last = 0, clock = 0, veil = 0, going = null, toastFor = 0;
+const $ = (id) => document.getElementById(id), cv = $('game'), over = $('over'), g = over.getContext('2d'), KEY = 'quantum-waffles-v1', SCENES = { planet: Planet, ship: Ship, space: Space, diner: Diner };
+let W = 0, H = 0, dpr = 1, mode = 'loading', jolt = 0, last = 0, clock = 0, veil = 0, going = null, toastFor = 0;
 const fresh = JSON.stringify(save), show = (id, v) => $(id).classList.toggle('hidden', !v);
-function size() { W = innerWidth; H = innerHeight; dpr = Math.min(3, devicePixelRatio || 1); if (W * H * dpr * dpr > 5.2e6) dpr = Math.max(1, Math.sqrt(5.2e6 / W / H)); cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); zoom = Math.max(.9, Math.min(2.7, W / 330, H / 262)); mid = H > W ? .46 : .55; }
-addEventListener('resize', size); size();
+function size() { W = innerWidth; H = innerHeight; dpr = Math.min(3, devicePixelRatio || 1); over.width = Math.round(W * dpr); over.height = Math.round(H * dpr); stage.size(W, H, dpr); }
+let glOK = true; try { stage.start(cv); addEventListener('resize', size); size(); } catch (e) { glOK = false; console.error(e); }
 
 export const game = {
   scene: null, place: '',
   go(name, opt = {}) { if (going) return; going = { name, opt, t: 0, len: opt.slow ? .9 : .28 }; },
-  enter(name, opt) { this.scene = new SCENES[name](this, name === 'planet' ? opt.from : opt); this.place = name; letGo(); document.body.dataset.place = name; opt.then?.(); this.hud(); this.keep(); $('jump').classList.toggle('hidden', name === 'space'); $('fire').classList.toggle('hidden', name === 'ship' || name === 'diner'); if (name !== 'space') engine(0); },
+  enter(name, opt) { this.scene?.leave?.(); this.scene = new SCENES[name](this, name === 'planet' ? opt.from : opt); this.place = name; letGo(); document.body.dataset.place = name; opt.then?.(); this.hud(); this.keep(); $('jump').classList.toggle('hidden', name === 'space'); $('fire').classList.toggle('hidden', name === 'ship' || name === 'diner'); if (name !== 'space') engine(0); },
   shake(n) { jolt = Math.max(jolt, n); },
   toast(s, small) { $('toast').textContent = s; $('toast').classList.add('on'); toastFor = small ? 1.1 : 3; },
   keep() { try { localStorage.setItem(KEY, JSON.stringify({ save, place: this.place })); } catch {} },
@@ -50,9 +52,12 @@ $('cont').onclick = () => { const p = stored.place; begin(p === 'space' ? 'space
 let stored = null; try { stored = JSON.parse(localStorage.getItem(KEY)); if (stored && stored.save && 'cash' in stored.save) Object.assign(save, stored.save); else stored = null; } catch { stored = null; }
 
 let label = null, goal = null;
+// If the phone can't keep up, draw with fewer dots, then without cast shadows.
+let slow = 0, count = 0;
+function pace(raw) { if (raw > .25 || mode !== 'play') return; slow += raw; if (++count < 90) return; const mean = slow / count; slow = count = 0; if (mean < .023) return; if (stage.quality > .55) { stage.quality -= .2; stage.size(W, H, dpr); } else stage.plain = true; }
 function frame(now) {
-  requestAnimationFrame(frame); const dt = Math.min(.034, (now - last) / 1000 || 0); last = now; clock += dt; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.imageSmoothingQuality = 'high';
-  if (mode === 'title') { g.fillStyle = '#0d0a09'; g.fillRect(0, 0, W, H); g.globalAlpha = .55; stars(g, W, H, clock * 60, 0, 0, 1); g.globalAlpha = 1; const w = Math.min(W * .62, H * .5), x = ((clock * 46) % (W + w * 2)) - w, y = H * (H > W ? .72 : .84) + Math.sin(clock) * 8; g.save(); g.translate(x, y); g.rotate(Math.sin(clock * .7) * .04 - .05); g.drawImage(art['ship-fly'], -w / 2, -w * .26, w, w * 440 / 837); g.restore(); return; }
+  requestAnimationFrame(frame); pace((now - last) / 1000 || 0); const dt = Math.min(.034, (now - last) / 1000 || 0); last = now; clock += dt; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+  if (mode === 'title') { titleScene(W, H, clock); return; }
   if (mode === 'loading' || !game.scene) return;
   if (mode === 'play') {
     readInput();
@@ -60,12 +65,14 @@ function frame(now) {
     clearHits(); if (toastFor > 0 && (toastFor -= dt) <= 0) $('toast').classList.remove('on');
   }
   const s = game.scene, p = s.prompt || ''; if (p !== label) { label = p; $('act').classList.toggle('off', !p); $('actword').textContent = p; } const q = s.goal(); if (q !== goal) { goal = q; $('goal').textContent = q; }
-  jolt = Math.max(0, jolt - dt * 26); g.save(); if (jolt) g.translate((Math.random() - .5) * jolt, (Math.random() - .5) * jolt); s.draw(g, W, H, zoom, dpr, mid); g.restore();
-  if (veil > 0) { const r = Math.hypot(W, H) * .56 * (1 - veil); g.fillStyle = '#0d0a09'; g.beginPath(); g.rect(-20, -20, W + 40, H + 40); g.arc(W / 2, H * mid, Math.max(0, r), 0, 7, true); g.fill(); }
+  jolt = Math.max(0, jolt - dt * 26); cv.style.transform = jolt ? `translate(${(Math.random() - .5) * jolt}px, ${(Math.random() - .5) * jolt}px)` : ''; s.draw(g, W, H, mode === 'play' ? dt : 0);
+  if (veil > 0) { const r = Math.hypot(W, H) * .56 * (1 - veil); g.fillStyle = '#0d0a09'; g.beginPath(); g.rect(0, 0, W, H); g.moveTo(W / 2 + Math.max(0, r), H * stage.mid); g.arc(W / 2, H * stage.mid, Math.max(0, r), 0, Math.PI * 2); g.fill('evenodd'); }
 }
-requestAnimationFrame(frame);
+if (glOK) requestAnimationFrame(frame);
 try {
-  await Promise.all([loadArt((v) => { $('bar').style.width = v * 100 + '%'; }), document.fonts ? Promise.all([document.fonts.load("600 20px 'Oswald'"), document.fonts.load("600 20px 'Barlow Condensed'")]).catch(() => {}) : 0]);
+  if (!glOK) throw new Error('no WebGL');
+  const bar = (v) => { $('bar').style.width = v * 100 + '%'; }, load = new THREE.TextureLoader();
+  await Promise.all([loadPeople(bar), ...['hull', 'panels'].map((k) => load.loadAsync(`art/${k}.webp`).then((t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; stage[k] = t; })), document.fonts ? Promise.all([document.fonts.load("600 20px 'Oswald'"), document.fonts.load("600 20px 'Barlow Condensed'")]).catch(() => {}) : 0]);
   show('loading', false); show('title', true); show('cont', !!stored); $('start').textContent = stored ? 'New game' : 'Start'; mode = 'title';
-} catch (e) { $('loadtext').textContent = 'The pictures did not load. Check the connection and open the page again.'; console.error(e); }
-if (location.hash === '#test') Object.assign(window, { game, save, input, begin });
+} catch (e) { $('loadtext').textContent = glOK ? 'The pictures did not load. Check the connection and open the page again.' : 'This browser could not start 3D graphics, which the game needs. Try another browser, or close other tabs and open the page again.'; console.error(e); }
+if (location.hash === '#test') Object.assign(window, { game, save, input, begin, stage, still: () => { veil = 0; } });

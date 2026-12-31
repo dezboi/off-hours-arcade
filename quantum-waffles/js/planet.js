@@ -1,13 +1,24 @@
-// Out on the ground: walking, jumping, mining and fighting. Scrolls sideways and up and down.
+// Out on the ground: walking, jumping, mining and fighting. Scrolls sideways and up and down. Moves are worked out on a flat plane; everything seen is a 3D model.
 import { CELL, WORLDS, GOODS, ARTIFACTS } from './levels.js';
-import { art, frankie, stand, walk, walker, winged, text, box, ink, hatch, HEAD, INK, dice } from './art.js';
-import { Terrain, backdrop } from './terrain.js';
+import { text, box, HEAD } from './art.js';
+import { THREE, Bits, build, scrap, GLOW } from './kit.js';
+import { stage, lights } from './stage.js';
+import { world } from './terrain.js';
+import { shipModel, AXIS } from './shipmodel.js';
+import { mineral, crate, nugget, relic, post, dinerOutside, pile } from './props.js';
+import { Person, pistol, pickaxe, stand, walk, leap } from './people.js';
 import { input } from './input.js';
 import { play } from './audio.js';
 export const GRAVITY = 900, JUMP = 432, HALF = 11, HIGH = 80;
-const terrains = new Map();
+const sets = new Map(), INK = '#1d1a20', RIGHT = 1.2;
 export const save = { world: 0, cash: 0, goods: {}, hp: 5, max: 5, has: {}, ate: {}, taken: {}, beaten: {}, been: {} };
 
+// The set: ground, ranges, ship and diner are built once per world and kept. People and loose things are built on each visit.
+export function setting(id) {
+  let s = sets.get(id); if (s) return s; const l = WORLDS[id], dx = l.diner * CELL; s = { scene: new THREE.Scene(), land: world(l, WORLDS[1 - id]), x: l.ship * CELL, y: l.top[l.ship] * CELL }; const S = s.scene; S.add(s.land); S.background = s.land.sky; S.fog = new THREE.Fog(l.look.sky[2], 2200, 17500); s.light = lights(S);
+  s.ship = shipModel(stage.hull, { gear: true }); s.ship.position.set(s.x, -s.y + AXIS, -200); S.add(s.ship); if (dx) { s.diner = dinerOutside(); s.diner.position.set(dx, -l.top[l.diner] * CELL, -178); S.add(s.diner); }
+  for (const [cx, cy, words] of l.signs) { const p = post(words); p.position.set(cx * CELL, -l.floor(cx, cy), -44); S.add(p); } s.lamp = new THREE.PointLight('#ffd9a0', 0, 620, .55); S.add(s.lamp); sets.set(id, s); return s;
+}
 // Moves a body through the grid. Small steps are climbed without a jump.
 export function move(l, b, dt, down) {
   const hit = (x, y) => { for (let cy = Math.floor((y - b.high + 1) / CELL); cy <= Math.floor((y - 1) / CELL); cy++) for (let cx = Math.floor((x - b.half) / CELL); cx <= Math.floor((x + b.half) / CELL); cx++) if (l.at(cx, cy) === 1) return true; return false; };
@@ -25,14 +36,13 @@ export function move(l, b, dt, down) {
 export class Planet {
   constructor(game, from = 'ship') {
     this.g = game; this.id = save.world; const l = this.l = WORLDS[this.id]; save.been[this.id] = true;
-    if (!terrains.has(this.id)) terrains.set(this.id, new Terrain(l)); this.ground = terrains.get(this.id);
-    this.shipX = l.ship * CELL; this.shipY = l.top[l.ship] * CELL; this.dinerX = l.diner * CELL; this.dinerY = l.diner ? l.top[l.diner] * CELL : 0;
-    const x = from === 'diner' ? this.dinerX : this.shipX + 34; this.p = { x, y: l.top[Math.floor(x / CELL)] * CELL, vx: 0, vy: 0, half: HALF, high: HIGH, floor: true, face: 1, t: 0, phase: 0, cool: 0, safe: 0, aim: 0, shot: 0, jumps: 0, coyote: 0, wish: 0, down: 0 };
+     this.shipX = l.ship * CELL; this.shipY = l.top[l.ship] * CELL; this.dinerX = l.diner * CELL; this.dinerY = l.diner ? l.top[l.diner] * CELL : 0;
+    const x = from === 'diner' ? this.dinerX : this.shipX + 60; this.p = { x, y: l.top[Math.floor(x / CELL)] * CELL, vx: 0, vy: 0, half: HALF, high: HIGH, floor: true, face: 1, t: 0, phase: 0, cool: 0, safe: 0, aim: 0, shot: 0, jumps: 0, coyote: 0, wish: 0, down: 0 };
     this.ore = l.ore.map(([cx, cy, kind], i) => ({ id: `${this.id}o${i}`, x: (cx + .5) * CELL, y: l.floor(cx, cy), kind, left: kind === 'red' ? 2 : 3, work: 0, seed: i })).filter((o) => !save.taken[o.id]);
     this.crates = l.crates.map(([cx, cy], i) => ({ id: `${this.id}c${i}`, x: (cx + .5) * CELL, y: l.floor(cx, cy) })).filter((o) => !save.taken[o.id]);
     this.finds = l.artifacts.map(([cx, cy, kind]) => ({ x: (cx + .5) * CELL, y: l.floor(cx, cy), kind })).filter((o) => !save.has[o.kind]);
     this.foes = l.foes.map(([kind, cx, cy], i) => { const y = kind === 'flyer' ? cy * CELL : l.floor(cx, cy); return { id: `${this.id}f${i}`, kind, x: (cx + .5) * CELL, y, hx: (cx + .5) * CELL, hy: y, vx: 0, vy: 0, half: kind === 'brute' ? 24 : 13, high: kind === 'brute' ? 104 : 84, hp: { soldier: 3, flyer: 2, brute: 9 }[kind], face: -1, t: i * 1.3, wait: 1, hurt: 0, wind: 0 }; }).filter((f) => !save.beaten[f.id]);
-    this.shots = []; this.bits = []; this.loot = []; this.cam = { x: this.p.x, y: this.p.y - 50 }; this.t = 0; this.back = null; this.prompt = null; this.dark = 0;
+    this.shots = []; this.bits = []; this.loot = []; this.cam = { x: this.p.x, y: this.p.y - 50 }; this.t = 0; this.prompt = null; this.dark = 0; this.stage();
   }
   under(x, y) { const c = Math.floor(x / CELL); return c >= 0 && c < this.l.w && y / CELL > this.l.top[c] + 1; }
   near() {
@@ -40,8 +50,8 @@ export class Planet {
     if (o = this.finds.find((f) => close(f))) return ['TAKE', () => this.take(o)];
     if (o = this.crates.find((f) => close(f))) return ['OPEN', () => this.open(o)];
     if (o = this.ore.find((f) => close(f))) return ['MINE', null, o];
-    if (Math.abs(p.x - this.shipX) < 60 && Math.abs(p.y - this.shipY) < 30) return ['BOARD', () => { play('door'); this.g.go('ship', { at: 'airlock' }); }];
-    if (this.dinerX && Math.abs(p.x - this.dinerX) < 40 && Math.abs(p.y - this.dinerY) < 30) return ['ENTER', () => { play('door'); this.g.go('diner'); }];
+    if (Math.abs(p.x - this.shipX) < 70 && Math.abs(p.y - this.shipY) < 30) return ['BOARD', () => { play('door'); this.g.go('ship', { at: 'airlock' }); }];
+    if (this.dinerX && Math.abs(p.x - this.dinerX) < 55 && Math.abs(p.y - this.dinerY) < 30) return ['ENTER', () => { play('door'); this.g.go('diner'); }];
     return null;
   }
   take(o) { this.finds.splice(this.finds.indexOf(o), 1); save.has[o.kind] = true; play('found'); this.burst(o.x, o.y - 40, '#7fe3e0', 26); this.g.card(ARTIFACTS[o.kind].name, ARTIFACTS[o.kind].does); this.g.keep(); }
@@ -102,49 +112,38 @@ export class Planet {
     this.shots = this.shots.filter((s) => { s.x += s.vx * dt; s.y += s.vy * dt; s.t -= dt; if (l.at(Math.floor(s.x / CELL), Math.floor(s.y / CELL)) === 1) { this.burst(s.x, s.y, s.mine ? '#8ff0ea' : '#ffb36b', 5); return false; } if (s.mine) { const f = this.foes.find((f) => Math.abs(s.x - f.x) < f.half + 9 && s.y > f.y - f.high && s.y < f.y); if (f) { this.hitFoe(f, save.has.ray ? 2 : 1, Math.sign(s.vx)); return false; } } else if (Math.abs(s.x - p.x) < 15 && s.y > p.y - 82 && s.y < p.y) { this.hurt(1, s.x - s.vx); return false; } return s.t > 0; });
     this.loot = this.loot.filter((o) => { o.t += dt; const dx = p.x - o.x, dy = p.y - 40 - o.y, d = Math.hypot(dx, dy); if (o.t > .45 && d < 90) { o.x += dx / d * 340 * dt; o.y += dy / d * 340 * dt; if (d < 20) { save.goods[o.kind] = (save.goods[o.kind] || 0) + 1; play('pick'); this.g.toast(`${GOODS[o.kind].name} +1`, true); this.g.hud(); this.g.keep(); return false; } } else { move(l, o, dt, false); if (o.floor) o.vx *= Math.exp(-dt * 8); } return true; });
     this.bits = this.bits.filter((b) => { b.t -= dt; b.vy += 300 * dt; b.x += b.vx * dt; b.y += b.vy * dt; return b.t > 0; });
-    const tx = p.x + p.face * 34, ty = p.y - 46 + (input.y > .6 && !p.thin && !p.vx ? 90 : 0) + Math.max(-50, Math.min(90, p.vy * .14)); this.cam.x += (tx - this.cam.x) * Math.min(1, dt * 4.5); this.cam.y += (ty - this.cam.y) * Math.min(1, dt * 6);
+    const tx = p.x + p.face * 60, ty = p.y - 62 + (input.y > .6 && !p.thin && !p.vx ? 150 : 0) + Math.max(-50, Math.min(90, p.vy * .14)); this.cam.x += (tx - this.cam.x) * Math.min(1, dt * 4.5); this.cam.y += (ty - this.cam.y) * Math.min(1, dt * 6);
     this.dark += ((this.under(p.x, p.y - 40) ? 1 : 0) - this.dark) * Math.min(1, dt * 3);
   }
   goal() {
     if (!this.dinerX) return !save.been[1] ? (Object.values(save.goods).some(Boolean) ? 'Board the ship, sit at the wheel and fly up' : 'Mine what you can, then fly to World 2') : 'Fly back to World 2 for the diner';
     if (!save.ate.breakfast) return 'Find the diner: sell your haul and order breakfast'; if (!save.has.jump) return 'There is an artifact deep under the mesa'; if (!save.has.ray) return 'Another artifact lies high above the mesa'; return 'Two artifacts found. Lunch and dinner next?';
   }
-  draw(g, W, H, zoom, dpr, mid) {
-    const l = this.l, L = l.look, p = this.p, z = zoom, ground = l.top[l.ship] * CELL, half = W / 2 / z; const cx = Math.max(half - 40, Math.min(l.w * CELL - half + 40, this.cam.x)), cy = this.cam.y; if (!this.back || this.backZ !== z) { this.back = backdrop(l, z * dpr); this.backZ = z; }
-    this.back.behind(g, W, H, cx, cy, z, ground, this.t, WORLDS[1 - this.id]);
-    g.save(); g.translate(W / 2, H * mid); g.scale(z, z); g.translate(-cx, -cy); const x0 = cx - half, x1 = cx + half, y0 = cy - H * mid / z, y1 = cy + H * (1 - mid) / z, on = (x, r = 60) => x > x0 - r && x < x1 + r;
-    if (on(this.shipX, 330)) { g.drawImage(art['ship-land'], this.shipX - 290, this.shipY - 283, 580, 285); box(g, this.shipX - 22, this.shipY - 128, 44, 74, '#d49a58', 9, 2.4); g.beginPath(); g.arc(this.shipX, this.shipY - 92, 9, 0, 7); g.moveTo(this.shipX - 9, this.shipY - 92); g.lineTo(this.shipX + 9, this.shipY - 92); ink(g, 1.8); g.beginPath(); for (const s of [-15, 15]) { g.moveTo(this.shipX + s, this.shipY - 54); g.lineTo(this.shipX + s, this.shipY); } for (let y = 8; y < 54; y += 10) { g.moveTo(this.shipX - 15, this.shipY - y); g.lineTo(this.shipX + 15, this.shipY - y); } ink(g, 2.6); }
-    if (this.dinerX && on(this.dinerX, 260)) diner(g, this.dinerX, this.dinerY, this.t);
-    for (const [cx, cy, s] of l.signs) { const x = cx * CELL, y = l.floor(cx, cy); if (!on(x)) continue; box(g, x - 3, y - 66, 6, 66, '#7a5236'); g.beginPath(); g.moveTo(x - 36, y - 80); g.lineTo(x + 28, y - 80); g.lineTo(x + 44, y - 67); g.lineTo(x + 28, y - 54); g.lineTo(x - 36, y - 54); g.closePath(); g.fillStyle = '#f0dcae'; g.fill(); ink(g, 2.2); text(g, s, x, y - 66.5, 18, { font: HEAD }); }
-    this.ground.draw(g, x0, y0, x1, y1, Math.min(2.2, Math.max(1, z * dpr)));
-    for (const o of this.ore) if (on(o.x)) crystal(g, o.x, o.y, o, this.t); for (const o of this.crates) if (on(o.x)) crate(g, o.x, o.y); for (const o of this.finds) if (on(o.x)) relic(g, o.x, o.y, o.kind, this.t);
-    for (const o of this.loot) nugget(g, o.x, o.y - 6 + Math.sin(this.t * 5 + o.x) * 1.5, o.kind);
-    for (const f of this.foes) if (on(f.x, 90)) { const hit = f.hurt > 0, y = f.y - (f.step || 0) * -1; if (f.kind === 'flyer') winged(g, f.x, f.y + 6, 92, f.face, f.t, hit); else { if (f.kind === 'soldier') walker(g, 'soldier', f.x, y + 2, 92, f.face, .625, 84, f.vx ? f.phase : 0, { hit }); else walker(g, 'brute', f.x, y + 2, 116, f.face, .675, 100, f.vx ? f.phase : 0, { hit, lean: f.wind > 0 ? -.16 + (.6 - f.wind) * .1 : f.wait > .8 ? .2 : 0 }); if (f.wind > 0) text(g, '!', f.x, f.y - f.high - 24, 28, { font: HEAD, color: '#e2503c', halo: '#fdf7e6' }); } }
-    let pose; if (!p.floor) pose = { legs: p.vy < 0 ? [-.9, 1.2, .25, .5] : [-.45, .5, .3, .5], arm: -.7, far: .6, aim: null }; else if (Math.abs(p.vx) > 12) pose = walk(p.phase * (save.ate.dinner ? .92 : 1)); else pose = stand(p.t);
-    if (this.mining) { const s = (p.swing || 0) % 1; pose.tool = true; pose.arm = s < .7 ? -2.3 + s * .3 : -1.0; pose.lean = s < .7 ? -.04 : .12; } else if (p.shot > 0) pose.aim = p.aim;
-    if (!(p.safe > 0 && !this.over && Math.floor(p.safe * 14) % 2)) frankie(g, p.x, p.y + (p.step || 0) + 1, p.face, pose);
-    if (this.mining) { const o = this.mining, k = o.work / .8; box(g, o.x - 20, o.y - 52, 40, 7, '#fdf7e6', 3, 1.8); g.fillStyle = GOODS[o.kind].color; g.fillRect(o.x - 18, o.y - 50, 36 * k, 3.2); }
-    for (const s of this.shots) { const a = Math.atan2(s.vy, s.vx); g.save(); g.translate(s.x, s.y); g.rotate(a); if (s.mine) { for (let i = 0; i < 3; i++) { g.beginPath(); g.ellipse(-i * 9, 0, 3, 8 - i * 1.6, 0, 0, 7); ink(g, 3.6, '#0e4a52'); ink(g, 2, save.has.ray ? '#ffe08a' : '#8ff0ea'); } } else { g.beginPath(); g.ellipse(0, 0, 9, 4, 0, 0, 7); g.fillStyle = '#ffb35c'; g.fill(); ink(g, 1.8, '#8c2f22'); } g.restore(); }
-    for (const b of this.bits) { g.globalAlpha = Math.min(1, b.t * 3); g.fillStyle = b.color; g.beginPath(); g.arc(b.x, b.y, b.r, 0, 7); g.fill(); } g.globalAlpha = 1; g.restore();
-    if (this.dark > .02) { const sx = (p.x - cx) * z + W / 2, sy = (p.y - 46 - cy) * z + H * mid, q = g.createRadialGradient(sx, sy, 50 * z, sx, sy, 270 * z); q.addColorStop(0, 'rgba(12,8,20,0)'); q.addColorStop(1, `rgba(12,8,20,${.72 * this.dark})`); g.fillStyle = q; g.fillRect(0, 0, W, H); }
+  stage() {
+    const l = this.l, s = setting(this.id); s.ship.visible = true;
+    this.set = s; if (s.loose) { s.scene.remove(s.loose); scrap(s.loose); } const G = s.loose = new THREE.Group(); s.scene.add(G); this.keepers = [0, 1, 2, 3, 4, 5].map(() => pile(null, G)); this.dust = new Bits(G);
+    this.who = new Person('frankie'); G.add(this.who.group); this.gun = pistol(); this.pick = pickaxe(); for (const q of [this.gun, this.pick]) { this.who.bones[4].add(q); q.position.set(0, -17, 0); q.rotation.x = Math.PI / 2; }
   }
-}
-export function crystal(g, x, y, o, t) {
-  const c = GOODS[o.kind].color, r = dice(o.seed * 9 + 3), n = 2 + o.left; g.save(); g.translate(x, y);
-  if (o.kind === 'copper') { g.beginPath(); g.moveTo(-22, 2); g.lineTo(-17, -15); g.lineTo(-4, -23); g.lineTo(12, -19); g.lineTo(22, 2); g.closePath(); g.fillStyle = '#7d5a48'; g.fill(); ink(g, 2.4); for (let i = 0; i < n * 2; i++) { g.beginPath(); g.ellipse(-13 + r() * 26, -4 - r() * 12, 3 + r() * 3, 2 + r() * 2, r(), 0, 7); g.fillStyle = c; g.fill(); ink(g, 1.3); } }
-  else for (let i = 0; i < n; i++) { const a = (i - (n - 1) / 2) * .36 + r() * .1, h = 24 + r() * 18; g.save(); g.translate((i - (n - 1) / 2) * 8, 2); g.rotate(a); g.beginPath(); g.moveTo(-6, 0); g.lineTo(-7, -h * .7); g.lineTo(0, -h); g.lineTo(6, -h * .72); g.lineTo(5, 0); g.closePath(); g.fillStyle = c; g.fill(); g.beginPath(); g.moveTo(-6, -1); g.lineTo(-7, -h * .7); g.lineTo(0, -h); g.lineTo(-1, -1); g.fillStyle = '#ffffff66'; g.fill(); g.beginPath(); g.moveTo(-6, 0); g.lineTo(-7, -h * .7); g.lineTo(0, -h); g.lineTo(6, -h * .72); g.lineTo(5, 0); g.moveTo(0, -h); g.lineTo(-1, 0); ink(g, 1.9); g.restore(); }
-  const s = (t * .7 + o.seed * .37) % 1; if (s < .3) { const k = Math.sin(s / .3 * 3.14) * 6; g.beginPath(); g.moveTo(7 - k, -26); g.lineTo(7 + k, -26); g.moveTo(7, -26 - k); g.lineTo(7, -26 + k); ink(g, 1.8, '#fff8dd'); } g.restore();
-}
-function crate(g, x, y) { box(g, x - 17, y - 28, 34, 28, '#b98a52'); hatch(g, x - 17, y - 28, 34, 28); g.beginPath(); g.moveTo(x - 17, y - 20); g.lineTo(x + 17, y - 20); g.moveTo(x - 17, y - 8); g.lineTo(x + 17, y - 8); g.moveTo(x - 12, y - 28); g.lineTo(x - 12, y); g.moveTo(x + 12, y - 28); g.lineTo(x + 12, y); ink(g, 1.5); }
-export function nugget(g, x, y, kind) { g.beginPath(); if (kind === 'supplies') g.roundRect(x - 6, y - 7, 12, 13, 3); else { g.moveTo(x, y - 8); g.lineTo(x + 7, y - 1); g.lineTo(x + 3, y + 6); g.lineTo(x - 4, y + 6); g.lineTo(x - 7, y - 1); g.closePath(); } g.fillStyle = GOODS[kind].color; g.fill(); ink(g, 1.8); g.beginPath(); g.moveTo(x - 3, y - 2); g.lineTo(x + 1, y - 5); ink(g, 1.3, '#fff8dd'); }
-function relic(g, x, y, kind, t) {
-  box(g, x - 16, y - 16, 32, 16, '#cdb98c', 2); hatch(g, x - 16, y - 16, 32, 16); const h = y - 42 + Math.sin(t * 2) * 3, c = kind === 'jump' ? '#7fe3e0' : '#ffd36b'; const q = g.createRadialGradient(x, h, 2, x, h, 46); q.addColorStop(0, c + 'cc'); q.addColorStop(1, c + '00'); g.fillStyle = q; g.fillRect(x - 46, h - 46, 92, 92);
-  g.save(); g.translate(x, h); g.beginPath(); g.moveTo(0, -17); g.lineTo(13, 0); g.lineTo(0, 17); g.lineTo(-13, 0); g.closePath(); g.fillStyle = '#3a4046'; g.fill(); ink(g, 2.4); g.beginPath(); g.arc(0, 0, 5, 0, 7); g.fillStyle = c; g.fill(); ink(g, 1.4); for (let i = 0; i < 2; i++) { g.save(); g.rotate(t * (i ? 1 : -1) * .8 + i); g.beginPath(); g.ellipse(0, 0, 25, 8, 0, 0, 7); ink(g, 1.6, c); g.restore(); } g.restore();
-}
-export function diner(g, x, y, t) { // the outside of a diner
-  const w = 340, h = 122, l = x - w / 2, top = y - h; g.save(); box(g, l + 8, y - 10, w - 16, 11, '#6f6a70');
-  const q = g.createLinearGradient(0, top, 0, y); q.addColorStop(0, '#eef1ec'); q.addColorStop(.45, '#aebbbd'); q.addColorStop(.55, '#dfe6e2'); q.addColorStop(1, '#8d9a9f'); g.beginPath(); g.roundRect(l, top, w, h - 8, [44, 44, 12, 12]); g.fillStyle = q; g.fill(); ink(g, 3); box(g, l + 3, top + 77, w - 6, 13, '#c2432f', 0, 2); g.beginPath(); for (let i = 0; i < 3; i++) { g.moveTo(l + 5, top + 95 + i * 5); g.lineTo(l + w - 5, top + 95 + i * 5); } ink(g, 1.2);
-  for (let i = 0; i < 6; i++) { if (i === 2 || i === 3) continue; const a = l + 22 + i * 51 + (i > 3 ? 4 : 0); box(g, a, top + 26, 42, 42, '#ffdf8e', 6, 2.4); g.beginPath(); g.moveTo(a + 6, top + 52); g.lineTo(a + 24, top + 30); g.moveTo(a + 14, top + 56); g.lineTo(a + 34, top + 32); ink(g, 2, '#fff6d6'); g.fillStyle = '#7a3a35'; g.fillRect(a + 1, top + 58, 40, 9); }
-  box(g, x - 25, y - 92, 50, 84, '#c2432f', 6, 2.6); box(g, x - 17, y - 84, 34, 40, '#ffdf8e', 14, 2); box(g, x + 11, y - 40, 5, 12, '#e8d9a8', 2, 1.4); box(g, x - 32, y - 8, 64, 8, '#a9a3a0', 0, 2);
-  const lit = Math.sin(t * 9) > -.96; box(g, x - 78, top - 58, 156, 44, '#26323a', 10, 3); g.beginPath(); for (const s of [-50, 50]) { g.moveTo(x + s, top - 14); g.lineTo(x + s, top + 2); } ink(g, 5); if (lit) { g.shadowColor = '#5ff0e4'; g.shadowBlur = 16; } text(g, 'DINER', x, top - 35, 36, { font: HEAD, color: lit ? '#b8fff6' : '#4d7a7a' }); g.shadowBlur = 0; g.beginPath(); g.roundRect(x - 73, top - 53, 146, 34, 7); ink(g, 2, lit ? '#ff8a6a' : '#7a443a'); g.restore();
+  draw(g, W, H, dt) {
+    const l = this.l, p = this.p, s = this.set, half = stage.vw / 2, edge = Math.max(0, 1 - this.dark), cx = Math.max(half - 60, Math.min(l.w * CELL - half + 60, this.cam.x)), cy = this.cam.y;
+    stage.look(cx, cy, { lift: .2 }); s.light.dim(this.dark * .6); s.light.follow(cx, cy); s.scene.background = s.land.sky; s.scene.backgroundIntensity = 1 - this.dark * .85; s.lamp.intensity = this.dark * 20; s.lamp.position.set(p.x + p.face * 18, -p.y + 92, 120);
+    s.land.moon.position.set(cx + 1500 + (cx - l.w * CELL / 2) * -.05, 4300 - l.top[l.ship] * CELL, -15500); s.land.moon.rotation.y = this.t * .012; if (s.diner) s.diner.lamp.material.color.setScalar(Math.sin(this.t * 9) > -.96 ? 1 : .35);
+    const [ore, crates, finds, loot, foes, shots] = this.keepers, put = (m, o, z = 0, y = 0) => m.position.set(o.x, -o.y + y, z);
+    ore(this.ore, (o) => { const m = mineral(o); m.left = o.left; return m; }, (m, o) => { put(m, o, -30); m.position.x += this.mining === o ? Math.sin(this.t * 60) * .8 : 0; const k = .7 + .3 * o.left / (o.kind === 'red' ? 2 : 3); m.scale.setScalar(k * 1.15); });
+    crates(this.crates, crate, (m, o) => put(m, o, -26)); finds(this.finds, (o) => relic(o.kind), (m, o) => { put(m, o, -30); m.core.position.y = 50 + Math.sin(this.t * 2) * 3; m.core.rotation.y = this.t * .8; m.rings[0].rotation.set(1.3, this.t * .9, 0); m.rings[1].rotation.set(1.8, -this.t * .7, .4); });
+    loot(this.loot, (o) => nugget(o.kind), (m, o) => { put(m, o, 6, 8 + Math.sin(this.t * 5 + o.x) * 1.5); m.rotation.y = this.t * 3 + o.x; });
+    foes(this.foes, (f) => { const m = new Person(f.kind, f.kind === 'brute' ? 1.28 : 1.04); m.yaw = f.face * RIGHT; m.group.who = m; return m.group; }, (o, f) => {
+      const m = o.who; let q, y = f.step || 0; if (f.kind === 'flyer') { const flap = Math.sin(f.t * 11); q = { legs: [.35 + flap * .05, .5, .55, .7], arm: f.dive > 0 ? -1.5 : -.4, far: f.dive > 0 ? -1.5 : .2, lean: f.dive > 0 ? .7 : .28 }; m.wings[0].rotation.y = .25 + flap * .5; m.wings[1].rotation.y = -.25 - flap * .5; m.flames.scale.y = .8 + Math.random() * .5; y = -6; }
+      else if (f.wind > 0) q = f.kind === 'brute' ? { ...stand(f.t), arm: -2.7, far: -2.7, lean: -.2, quick: 9 } : { ...stand(f.t), arm: -1.45, fore: -.05, far: -1.15, farfore: -.5 }; else if (f.kind === 'brute' && f.wait > .75) q = { ...stand(f.t), arm: -.8, far: -.8, lean: .45, quick: 34 }; else { q = f.vx ? walk(f.phase * .8, f.kind === 'brute' ? .8 : .8) : stand(f.t); if (f.kind === 'soldier') Object.assign(q, { arm: -.62, fore: -.62, far: -.85, farfore: -.8 }); }
+      m.set(q, dt); m.face(f.face * RIGHT, dt); m.flash(f.hurt > 0); put(o, { x: f.x, y: f.y + y }, 0); if (m.gun) m.gun.rotation.x = Math.PI / 2 + (f.wind > 0 ? 0 : .2);
+      if (f.wind > 0) { const [sx, sy] = stage.spot(f.x, f.y - f.high * (f.kind === 'brute' ? 1.15 : 1) - 22); text(g, '!', sx, sy, 30, { font: HEAD, color: '#e2503c', halo: '#fdf7e6' }); }
+    });
+    shots(this.shots, (q) => build((b) => { if (q.mine) for (let i = 0; i < 3; i++) b.ring(save.has.ray ? '#ffe08a' : '#8ff0ea', 0, 0, -i * 10, 9 - i * 2, 1.7); else b.ball('#ffb35c', 0, 0, 0, 5, { s: [1, 1, 2] }); }, { line: null, material: GLOW, shadow: false }), (m, q) => { put(m, q, 12); m.lookAt(q.x + q.vx, -q.y - q.vy, 12); });
+    this.dust.show(this.bits);
+    let pose; if (!p.floor) pose = leap(p.vy < 0); else if (Math.abs(p.vx) > 12) pose = walk(p.phase * (save.ate.dinner ? .92 : 1)); else pose = stand(p.t); const aim = p.shot > 0 && !this.mining, who = this.who;
+    if (this.mining) { const a = (p.swing || 0) % 1; pose.arm = a < .7 ? -2.5 + a * .3 : -.95; pose.fore = a < .7 ? -.6 : -.15; pose.far = pose.arm * .8; pose.lean = a < .7 ? -.05 : .2; pose.quick = 30; } else if (aim) { pose.arm = -Math.PI / 2 + p.aim - (pose.lean || 0); pose.fore = 0; pose.quick = 40; pose.nod = p.aim * .4; }
+    who.set(pose, dt); who.face(p.face * (aim || this.mining ? 1.5 : RIGHT), dt); who.group.position.set(p.x, -(p.y + (p.step || 0)), 0); who.group.visible = !(p.safe > 0 && !this.over && Math.floor(p.safe * 14) % 2); this.gun.visible = aim; this.pick.visible = !!this.mining;
+    stage.render(s.scene);
+    if (this.mining) { const o = this.mining, k = o.work / .8, [x, y] = stage.spot((o.x + p.x) / 2, p.y - 150); box(g, x - 26, y, 52, 9, '#fdf7e6', 4, 2); g.fillStyle = GOODS[o.kind].color; g.fillRect(x - 23.5, y + 2.5, 47 * k, 4); }
+  }
 }
