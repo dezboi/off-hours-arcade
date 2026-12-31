@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <title>The Entangled Superposition of Quantum Waffles</title>
-  <meta name="claude:search" content="A sci-fi adventure game in a 1930s rocket-serial style. Walk around a rocket ship, fly between two worlds where gravity flips halfway, mine minerals, fight, and find a space diner for breakfast. Played with thumbs on a phone or with a keyboard.">
+  <meta name="claude:search" content="A sci-fi adventure game in a 1930s rocket-serial style. Walk around a rocket ship, fly between worlds where gravity flips halfway, mine ore, fight, open ancient vaults, and eat at space diners. Played with thumbs on a phone or with a keyboard.">
   <meta name="theme-color" content="#0d0a09">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
@@ -19,16 +19,17 @@
   <div id="hud" class="hidden">
     <div id="zone"></div><div id="stick" aria-hidden="true"><i id="knob"></i></div>
     <div id="top"><div id="health" role="img"></div><div id="money"><div id="haul"></div><b id="cash">$0</b><button id="menu" type="button" aria-label="Menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14"/></svg></button></div></div>
-    <p id="goal" role="status"></p>
+    <p id="goal" role="status"></p><div id="perks"></div>
     <div id="acts"><button id="act" class="off" type="button"><span id="actword"></span></button><button id="fire" type="button">RAY</button><button id="jump" type="button">JUMP</button></div>
     <p id="keyhelp">Move: arrows or WASD · Jump: Space · Ray: J · Do: E · Menu: Esc</p>
   </div>
   <p id="toast" role="status"></p>
   <main id="loading" class="screen"><p id="loadtext">Warming the griddle…</p><div id="track"><i id="bar"></i></div></main>
-  <main id="title" class="screen hidden"><h1><img src="art/logo.webp" width="1280" height="720" alt="The Entangled Superposition of Quantum Waffles"></h1><div class="col"><button id="cont" class="go hidden" type="button">Continue</button><button id="start" class="go" type="button">Start</button><p>First playable version. World names and crew lines are placeholders.</p></div></main>
-  <section id="pause" class="screen dim hidden" role="dialog" aria-labelledby="ph"><div class="sheet"><h2 id="ph">Paused</h2><button id="resume" class="go" type="button">Keep playing</button><button id="sound" class="go alt" type="button">Sound: on</button><button id="again" class="go alt" type="button">Start over</button>
-    <dl><dt>Phone</dt><dd>Put your left thumb down anywhere on the left to move. Buttons on the right.</dd><dt>Keyboard</dt><dd>Arrows or WASD, Space to jump, J for the ray pistol, E to do what the button says.</dd><dt>Ladders and ledges</dt><dd>Push up or down at the ship's ladder. Hold down to drop through a ledge.</dd><dt>Flying</dt><dd>Steer any way. The nearer world is always down.</dd></dl></div></section>
-  <section id="counter" class="screen dim hidden" role="dialog" aria-labelledby="ch"><div class="sheet"><h2 id="ch">Diner counter</h2><h3>Your haul</h3><ul id="sells"></ul><button id="sell" class="go" type="button"></button><h3>Order <span id="have"></span></h3><div id="meals"></div><button id="leave" class="go alt" type="button">Step away</button></div></section>
+  <main id="title" class="screen hidden"><h1><img src="art/logo.webp" width="1280" height="720" alt="The Entangled Superposition of Quantum Waffles"></h1><div class="col"><button id="cont" class="go hidden" type="button">Continue</button><button id="start" class="go" type="button">Start</button><p>Early version. Prices and crew lines are placeholders.</p></div></main>
+  <section id="pause" class="screen dim hidden" role="dialog" aria-labelledby="ph"><div class="sheet"><h2 id="ph">Paused</h2><button id="resume" class="go" type="button">Keep playing</button><button id="sound" class="go alt" type="button">Sound: on</button><button id="tune" class="go alt hidden" type="button">Music: off</button><button id="again" class="go alt" type="button">Start over</button>
+    <dl><dt>Phone</dt><dd>Put your left thumb down anywhere on the left to move. Buttons on the right.</dd><dt>Keyboard</dt><dd>Arrows or WASD, Space to jump, J for the ray pistol, E to do what the button says.</dd><dt>Ladders, stairs and ledges</dt><dd>Push up or down at the ship's ladder. Hold up or down as you walk to take stairs. Hold down to drop through a ledge.</dd><dt>Flying</dt><dd>Steer any way. The nearer world is always down.</dd></dl></div></section>
+  <section id="counter" class="screen dim hidden" role="dialog" aria-labelledby="ch"><div class="sheet"><h2 id="ch">Chef Grease-Bolt</h2><h3>Order <span id="have"></span></h3><div id="meals"></div><p id="short"></p><button id="leave" class="go alt" type="button">Step away</button></div></section>
+  <section id="trade" class="screen dim hidden" role="dialog" aria-labelledby="th"><div class="sheet"><h2 id="th">Supply Trading Terminal</h2><h3>Your haul <span id="purse"></span></h3><ul id="sells"></ul><button id="sell" class="go" type="button"></button><h3>Restock</h3><div class="shop"><button id="kit" type="button"></button></div><button id="done" class="go alt" type="button">Step away</button></div></section>
   <section id="card" class="screen dim hidden" role="dialog" aria-labelledby="cardhead"><div class="sheet"><h2 id="cardhead"></h2><p id="cardtext"></p><button id="cardok" class="go" type="button">Keep going</button></div></section>
   <noscript>This game needs JavaScript.</noscript>
   <script type="module" src="js/main.js"></script>

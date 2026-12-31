@@ -1,19 +1,28 @@
-// Checks the two worlds: everything stands in the open on solid ground, and every place can be reached. Run: node quantum-waffles/test.mjs
+// Checks the worlds by playing them: a walker using the game's own movement tries every walk, jump, drop and stair it can.
+// Everything lying about must be in the open and within reach. Run: node quantum-waffles/test.mjs
 import assert from 'node:assert';
-import { WORLDS, CELL } from './js/levels.js';
-// A coarse walker: he needs 4 cells of headroom, jumps 4 cells up (8 with the jump artifact) and up to 5 across.
-function reach(l, up) {
-  const solid = (x, y) => l.at(x, y) === 1, foot = (x, y) => l.at(x, y) > 0 && [1, 2, 3, 4].every((k) => !solid(x, y - k)), seen = new Set(), todo = [[l.ship, l.top[l.ship]]];
-  while (todo.length) { const [x, y] = todo.pop(), k = x + ',' + y; if (seen.has(k) || !foot(x, y)) continue; seen.add(k);
-    for (const s of [-1, 1]) for (let d = 0; d <= 5; d++) { const X = x + s * d; if (d && solid(X, y - 2) && solid(X, y - 4)) break; for (let j = 0; j <= up; j++) if (l.at(X, y - j) > 0 && !solid(X, y - j - 1)) todo.push([X, y - j]); }
-    for (const s of [-1, 0, 1]) { if (!s && l.at(x, y) !== 2) continue; for (let Y = y + (s ? 0 : 1); Y < l.h; Y++) { if (l.at(x + s, Y) > 0) { todo.push([x + s, Y]); break; } } } }
+import { readFileSync } from 'node:fs';
+import { WORLDS, CELL, GOODS, ARTIFACTS } from './js/levels.js';
+const src = readFileSync(new URL('./js/planet.js', import.meta.url), 'utf8'), grab = (n) => src.slice(src.indexOf(`export function ${n}(`), src.indexOf('\n}\n', src.indexOf(`export function ${n}(`)) + 2).replace('export ', '');
+const [GRAVITY, JUMP, HALF, HIGH] = /GRAVITY = (\d+), JUMP = (\d+), HALF = (\d+), HIGH = (\d+)/.exec(src).slice(1).map(Number);
+const move = new Function('CELL', 'GRAVITY', grab('move') + '\nreturn move;')(CELL, GRAVITY), DT = 1 / 60;
+const PLANS = []; for (const d of [-1, 1]) for (const w of [-1, 0, 1]) PLANS.push({ d, want: w, n: 9 }); PLANS.push({ drop: true, d: 0 }, { drop: true, d: -1 }, { drop: true, d: 1 }); for (const d of [-1, 0, 1]) for (const v of d ? [0, d * 168] : [0]) for (const k of d ? [8, 18, 30, 99] : [99]) for (const hold of [5, 99]) PLANS.push({ jump: true, d, v, k, hold }); for (const d of [-1, 1]) for (const k of [12, 20]) PLANS.push({ jump: true, d: 0, late: d, k, hold: 99 });
+function reach(l, spots) {
+  const seen = new Map(), todo = spots.map(([x, y]) => [x * CELL, y * CELL]), key = (x, y) => Math.round(x / 8) + ',' + Math.round(y / CELL);
+  while (todo.length) { const [x, y] = todo.pop(), k = key(x, y); if (seen.has(k)) continue; seen.set(k, [x, y]);
+    for (const p of PLANS) { const b = { x, y, vx: p.v || 0, vy: 0, half: HALF, high: HIGH, floor: true }; move(l, b, 0, false); if (!b.floor) continue; const thin = b.thin; if (p.drop && !thin) continue; if (p.jump) { b.vy = -JUMP; b.floor = false; }
+      for (let i = 0; i < 260; i++) { const go = p.jump ? (p.late ? (i >= p.k ? p.late : 0) : i < p.k ? p.d : 0) : p.drop ? p.d : i < p.n ? p.d : 0; b.vx += (go * 168 - b.vx) * Math.min(1, DT * (b.floor ? 14 : 7)); b.lift = b.vy < 0 && !(p.jump && i < p.hold) ? 1.9 : 1; if (p.drop && !i) b.floor = false; move(l, b, DT, p.drop && i < 13, p.want || 0); if (b.y > l.h * CELL) break; if (b.floor && (p.n ? i >= p.n : true)) { todo.push([b.x, b.y]); break; } } } }
   return seen;
 }
+const fill = (l, g, v) => { for (let x = g.x0 ?? g.x; x <= (g.x1 ?? g.x); x++) for (let y = g.y0; y <= g.y1; y++) l.put(x, y, v); };
 for (const l of WORLDS) {
-  const plain = reach(l, 4), boots = reach(l, 8), has = (s, x, y) => [-1, 0, 1].some((d) => s.has(x + d + ',' + y));
-  for (const [x, y, k] of [...l.ore, ...l.artifacts, ...l.crates]) { assert(!l.at(x, y), `${l.name}: ${k || 'crate'} at ${x},${y} is inside rock`); const f = l.floor(x, y) / CELL; assert(f - y < 12, `${l.name}: ${k} at ${x},${y} hangs in the air`); assert(has(boots, x, f), `${l.name}: ${k || 'crate'} at ${x},${f} can't be reached`); }
-  for (const [k, x, y] of l.foes) assert(!l.at(x, y), `${l.name}: ${k} starts inside rock`);
-  const jump = l.artifacts.find((a) => a[2] === 'jump'); if (jump) assert(has(plain, jump[0], l.floor(jump[0], jump[1]) / CELL), 'the jump artifact needs no double jump');
-  if (l.diner) assert(has(plain, l.diner, l.top[l.diner]), 'the diner can be reached');
-  console.log(l.name, 'ok:', plain.size, 'places on foot,', boots.size, 'with the jump artifact');
+  for (const g of [...l.gates, ...l.rubble]) fill(l, g, 0);
+  const seen = reach(l, [l.ship ? [l.ship + 2.5, l.top[l.ship]] : l.start]), near = (cx, y, r = 30) => { for (let d = -r; d <= r; d += 8) if (seen.has(Math.round(((cx + .5) * CELL + d) / 8) + ',' + Math.round(y / CELL))) return true; return false; }, bad = [], ok = (v, s) => v || bad.push(s);
+  for (const [x, y, k = 'crate'] of [...l.ore, ...l.relics, ...l.crates]) { ok(k === 'crate' || GOODS[k] || ARTIFACTS[k], `unknown thing ${k}`); ok(!l.at(x, y), `${k} at ${x},${y} is inside rock`); const f = l.floor(x, y); ok(f / CELL - y < 12, `${k} at ${x},${y} hangs in the air`); ok(near(x, f), `${k} at ${x},${f / CELL} can't be reached`); }
+  for (const [k, x, y] of l.foes) ok(!l.at(x, y), `${k} at ${x},${y} starts inside rock`);
+  if (l.diner) ok(near(l.diner, l.top[l.diner] * CELL), 'the diner cannot be reached'); if (l.warp) for (const [x, y] of [l.warp.a, l.warp.b]) ok(near(x, y * CELL), `the arch at ${x},${y} cannot be reached`);
+  for (const g of l.gates) for (const x of [g.plate, ...(g.levers || [])]) if (x) ok(near(x, (g.y1 + 1) * CELL), `the switch at ${x} for ${g.id} cannot be reached`);
+  // nowhere to get stuck: from the deepest places the ship can be reached again
+  const home = Math.round((l.ship ? l.ship : l.start[0]) * CELL / 8), spots = [...seen.values()], low = [...spots].sort((a, b) => b[1] - a[1]); for (const [x, y] of [low[0], ...Array.from({ length: 5 }, (_, i) => spots[Math.floor(spots.length * (i + .5) / 5)])]) { const back = reach(l, [[x / CELL, y / CELL]]); ok([-6, 0, 6].some((d) => back.has(home + d + ',' + (l.ship ? l.top[l.ship] : l.start[1]))), `stuck at ${Math.round(x / CELL)},${y / CELL}`); }
+  assert(!bad.length, `${l.name}:\n${bad.join('\n')}`); console.log(l.name, 'ok:', seen.size, 'places on foot');
 }

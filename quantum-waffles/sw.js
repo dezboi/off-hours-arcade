@@ -30,6 +30,7 @@ const FILES = [
   'js/people.js',
   'js/planet.js',
   'js/props.js',
+  'js/scenery.js',
   'js/shapes.js',
   'js/ship.js',
   'js/shipmodel.js',

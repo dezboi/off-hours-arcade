@@ -6,17 +6,19 @@ import { cabin, F } from './cabin.js';
 import { starfield } from './space.js';
 import { Person, stand, walk, leap, sitting } from './people.js';
 import { save, setting } from './planet.js';
+import { WORLDS, ARTIFACTS } from './levels.js';
 import { input } from './input.js';
 import { play } from './audio.js';
 const UP = 386 * F, LOW = 562 * F, LADDER = 908 * F, SEAT = 1118 * F, ENDS = { [UP]: [574 * F, 1126 * F], [LOW]: [574 * F, 1236 * F] }, FOOT = 749 * F, DOOR = 647 * F, RIGHT = 1.2;
 // What the crew say is only there to explain the game; it is all placeholder wording.
+const here = () => (save.world === null ? null : WORLDS[save.world]);
 const CREW = [
-  { k: 'vance', name: 'DR. VANCE', x: 669 * F, deck: UP, says: () => (save.been[1] ? 'Halfway between two worlds, down changes. Whatever planet you are nearer to is the floor.' : 'World 2 is straight up from here. Halfway there, up turns into down.') },
-  { k: 'lyra', name: 'PRINCESS LYRA', x: 790 * F, deck: UP, says: () => 'Breakfast, lunch and dinner each do something different for you. Start with breakfast.' },
+  { k: 'vance', name: 'DR. VANCE', x: 669 * F, deck: UP, says: () => 'Halfway between two worlds, down changes. Whatever planet you are nearer to is the floor.' },
+  { k: 'lyra', name: 'PRINCESS LYRA', x: 790 * F, deck: UP, says: () => 'Every diner serves waffles, coffee and pie. Each does something different for you, for ten minutes.' },
   { k: 'sterling', name: 'CAPT. STERLING', x: 1026 * F, deck: UP, says: () => "The pilot's seat is just ahead. Sit down and she will fly any way you steer." },
-  { k: 'zeke', name: 'PROF. THORNE', x: 606 * F, deck: LOW, face: -1, says: () => (save.has.jump || save.has.ray ? `Artifacts working: ${[save.has.jump && 'jump', save.has.ray && 'ray'].filter(Boolean).join(' and ')}. Keep looking for more.` : 'Bring back any artifact you find out there. They start working the moment you pick them up.') },
-  { k: 'sparks', name: "SPARKS O'MALLEY", x: 786 * F, deck: LOW, desk: true, says: () => (!save.been[1] ? 'I hear a diner on World 2.' : save.ate.breakfast ? 'Still picking up lunch and dinner from that diner.' : 'The diner on World 2 is far to the right of where we land.') },
-  { k: 'bolt', name: 'BOLT-7', x: 981 * F, deck: LOW, says: () => 'TO MINE: STAND BY MINERALS AND HOLD THE BUTTON. TO DROP THROUGH A LEDGE: HOLD DOWN.' },
+  { k: 'zeke', name: 'PROF. THORNE', x: 606 * F, deck: LOW, face: -1, says: () => { const n = Object.keys(ARTIFACTS).filter((k) => save.has[k]); return n.length ? `Working so far: ${n.map((k) => ARTIFACTS[k].name.toLowerCase()).join(', ')}.` : 'Each world has a vault, and each vault has a relic. They start working the moment you pick them up.'; } },
+  { k: 'sparks', name: "SPARKS O'MALLEY", x: 786 * F, deck: LOW, desk: true, says: () => (here() ? `I hear ${here().station} from here. Go right from where we landed.` : 'Every world out here has a diner on the air.') },
+  { k: 'bolt', name: 'BOLT-7', x: 981 * F, deck: LOW, says: () => 'TO MINE: STAND BY ORE AND HOLD THE BUTTON. TO DROP THROUGH A LEDGE: HOLD DOWN. TO TAKE STAIRS: HOLD UP OR DOWN AS YOU WALK.' },
 ];
 const cabins = []; let deep = null;
 export class Ship {
@@ -40,7 +42,7 @@ export class Ship {
     }
     this.cam.x += (p.x + p.face * 50 - this.cam.x) * Math.min(1, dt * 4); this.cam.y += (p.y - 60 - this.cam.y) * Math.min(1, dt * 5);
   }
-  goal() { return this.landed && !save.been[save.world] ? 'Take the ladder down and go out through the airlock' : save.world === 1 && !save.ate.breakfast ? 'Go out and find the diner' : this.landed && save.world === 0 && !save.been[1] ? "Fly to World 2: sit in the pilot's seat" : 'Look around, or take the wheel'; }
+  goal() { return this.landed && !save.been[here().id] ? 'Take the ladder down and go out through the airlock' : 'Look around, or take the wheel'; }
   stage() {
     const w = save.world, l = this.landed ? setting(w) : null; this.set = l; if (l) { l.ship.visible = false; if (l.loose) { l.scene.remove(l.loose); l.loose = null; } l.lamp.intensity = 0; this.scene = l.scene; this.ox = l.x - DOOR; this.oy = l.y - FOOT; } else { deep ||= (() => { const s = new THREE.Scene(), stars = starfield(); s.background = new THREE.Color('#0f1a2b'); s.add(stars); return { scene: s, stars, light: lights(s, { sky: '#b9cbe6', ground: '#5a4a52', a: 1.2, b: 1.5 }) }; })(); Object.assign(this, deep); this.ox = this.oy = 0; }
     const G = this.group = cabins[+this.landed] ||= cabin(this.landed), H = this.live = new THREE.Group(); G.position.set(this.ox, -this.oy, 0); H.position.copy(G.position); this.scene.add(G, H); this.crew = CREW.map((c) => { const q = new Person(c.k); q.yaw = (c.face || 1) * .55; q.group.position.set(c.x, -c.deck, -24); H.add(q.group); return q; }); this.who = new Person('frankie'); H.add(this.who.group); if (!l) { this.flame = [0, 1, 2].map((i) => { const m = new THREE.Mesh(new THREE.ConeGeometry(32, 170, 14), new THREE.MeshBasicMaterial({ color: '#ffd76f' })); m.rotation.z = Math.PI / 2; m.position.set(0, -[308, 395, 482][i] * F, -34); H.add(m); return m; }); }
@@ -48,7 +50,7 @@ export class Ship {
   leave() { this.scene.remove(this.group, this.live); scrap(this.live); if (this.set) this.set.ship.visible = true; }
   draw(g, W, H, dt) {
     const p = this.p, half = stage.vw / 2, a = 40, b = 1420, cx = half * 2 > b - a ? (a + b) / 2 : Math.max(a + half, Math.min(b - half, this.cam.x)), x = cx + this.ox, y = this.cam.y + this.oy; stage.look(x, y, { lift: .12 });
-    if (this.set) { const s = this.set; s.light.dim(0); s.light.follow(x, y); s.scene.backgroundIntensity = 1; s.land.moon.position.set(x + 1500, 4300 - this.set.y, -15500); } else { this.stars.position.x = -((this.t * 60) % 9000) + 3000; this.light.follow(x, y); this.flame.forEach((m, i) => { const k = 1 + Math.sin(this.t * 37 + i * 2) * .16; m.scale.set(1, k, 1); m.position.x = (106 - 85 * k) * F + 10; }); }
+    if (this.set) { const s = this.set; s.light.dim(0); s.light.follow(x, y); s.scene.backgroundIntensity = 1; s.land.heaven.follow(x); } else { this.stars.position.x = -((this.t * 60) % 9000) + 3000; this.light.follow(x, y); this.flame.forEach((m, i) => { const k = 1 + Math.sin(this.t * 37 + i * 2) * .16; m.scale.set(1, k, 1); m.position.x = (106 - 85 * k) * F + 10; }); }
     this.group.glow.intensity = 3 + Math.sin(this.t * 3) * .9; this.group.core.children[0].material.color.setScalar(.88 + Math.sin(this.t * 3) * .12);
     this.crew.forEach((q, i) => { const c = CREW[i], me = this.talk === c, near = Math.abs(c.x - p.x) < 110 && Math.abs(c.deck - p.y) < 20, dir = near ? Math.sign(p.x - c.x) || 1 : (c.face || 1); q.set({ ...stand(this.t + i * 1.7), ...(c.k === 'vance' ? { arm: -.5, fore: -1.1 } : c.k === 'zeke' ? { arm: -.4, fore: -.9 } : {}), ...(me ? { far: -.7 + Math.sin(this.t * 5) * .15, farfore: -1.0, nod: Math.sin(this.t * 6) * .05 } : {}) }, dt); q.face(near ? dir * .95 : dir * .55, dt); });
     const who = this.who, seat = !p.climb && !p.air && p.y === UP && p.x > SEAT - 12 && Math.abs(p.vx) < 10; let pose; if (p.climb) { const s = Math.sin(p.phase); pose = { legs: [-.75 + s * .4, 1.1, -.75 - s * .4, 1.1], arm: -2.5 + s * .4, far: -2.5 - s * .4, fore: -.4, farfore: -.4, quick: 30 }; } else pose = p.air ? leap(p.vy < 0) : seat ? sitting(37) : Math.abs(p.vx) > 10 ? walk(p.phase) : stand(p.t);
