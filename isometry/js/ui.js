@@ -27,8 +27,22 @@ export class UI {
   }
   // Kaiwan's strength, across the top
   boss() { const g = this.g, on = !g.house && awake(g); if (on !== this.fight) { this.fight = on; $('boss').classList.toggle('hidden', !on); } if (on) $('bossbar').style.width = Math.max(0, g.boss.hp / g.boss.kind.hp) * 100 + '%'; }
-  // the button that picks fruit, or uses what is close by at home
-  button() { const g = this.g, id = g.house ? g.near && 'use' : g.thing ? (g.thing.up ? 'up' : g.thing.reel ? 'do:Reel in' : g.thing.use?.verb ? 'do:' + g.thing.use.verb : ['rest', 'search', 'wish'].includes(g.thing.use?.what) ? g.thing.use.what : 'use') : g.ripe ? g.ripe.gives : g.cliff ? 'pcad' : g.tree ? g.axe() : g.rock ? g.breaker() : g.water && 'rod', key = id || '', does = { pcad: 'Climb', pickaxe: 'Break', ironpick: 'Break', stardrill: 'Break', rod: 'Fish' }[key] || (WEAPON[key] ? 'Chop' : 'Pick'); if (key === this.using) return; this.using = key; const b = $('use'); b.classList.toggle('hidden', !key); if (!key) return; const hand = { use: 'Use', up: 'Get up', rest: 'Rest', search: 'Search', wish: 'Wish' }[key] || (key.startsWith('do:') ? key.slice(3) : ''); b.setAttribute('aria-label', hand ? (key === 'use' ? 'Use this' : hand) : { Climb: 'Climb the cliff', Chop: 'Chop down the tree', Break: 'Break up the rock', Fish: 'Cast the fishing line' }[does] || 'Pick the ' + NAMES[key].name.toLowerCase()); b.replaceChildren(...(hand ? [] : [this.pic(key)]), el('span', '', hand || does)); b.classList.toggle('word', !!hand); b.classList.toggle('two', key === 'up' || hand.length > 4); }
+  // the green button does the first thing on offer, and each of the others has a smaller button of its own above
+  button() {
+    const [o, ...more] = this.g.options, w = o && this.words(o), key = o ? [o.pic, w.verb, w.full].join() : ''; if (key !== this.using) {
+      this.using = key; const b = $('use'); b.classList.toggle('hidden', !o); if (o) { b.setAttribute('aria-label', w.full); b.replaceChildren(...(o.pic ? [this.pic(o.pic)] : []), el('span', '', w.verb)); b.classList.toggle('word', !o.pic); b.classList.toggle('two', !o.pic && (w.verb === 'Get up' || w.verb.length > 4)); } }
+    this.choices(more);
+  }
+  choices(all) {
+    const key = all.map((o) => o.id + (o.pic || '')).join(); if (key === this.others) return; this.others = key; const box = $('others'); box.classList.toggle('hidden', !all.length);
+    box.replaceChildren(...all.map((o, i) => { const b = el('button'); b.type = 'button'; b.dataset.id = o.id; if (o.pic) b.append(this.pic(o.pic)); b.append(el('span', '', this.words(o).full), el('kbd', '', i + 2)); return b; }));
+  }
+  // what the green button says for an option, and the whole of it
+  words(o) {
+    if (o.kind === 'home') return { verb: 'Use', full: o.label }; if (o.kind === 'pick') return { verb: 'Pick', full: 'Pick the ' + NAMES[o.pic].name.toLowerCase() };
+    if (o.kind !== 'thing') { const [verb, full] = { climb: ['Climb', 'Climb the cliff'], chop: ['Chop', 'Chop the tree'], mine: ['Break', 'Break the rock'], fish: ['Fish', 'Go fishing'] }[o.kind]; return { verb: o.verb || verb, full: o.label || full }; }
+    const t = o.t, verb = t.up ? 'Get up' : t.reel ? 'Reel in' : t.use?.verb || { rest: 'Rest', search: 'Search', wish: 'Wish' }[t.use?.what] || 'Use'; return { verb, full: t.up || t.reel ? verb : t.label || verb };
+  }
   // the name of what can be used at home
   over(u = this.g.near) { const e = $('sign'); e.classList.toggle('hidden', !u?.label); if (!u?.label) return; if (this.signs !== u.label) { this.signs = u.label; e.textContent = u.label; e.classList.add('back'); } const [x, y] = this.stage.spotOn(u.x, u.level === undefined ? u.y + 0.5 : (u.level - 1) * 3 + u.y + 0.5, u.z), w = e.offsetWidth / 2 + 8; e.style.transform = `translate(${Math.max(w, Math.min(innerWidth - w, x))}px,${Math.max(100, y)}px) translate(-50%,-100%)`; }
   // the words over a portal: where it goes is never in doubt

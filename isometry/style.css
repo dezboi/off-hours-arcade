@@ -103,3 +103,11 @@ a.go { box-sizing: border-box; display: grid; place-items: center; text-decorati
 .swatches { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px; } .grid + .swatches { margin-top: 8px; } .swatch { width: 44px; height: 44px; padding: 0; border: 3px solid rgb(255 248 228 / .35); border-radius: 50%; background: var(--c); touch-action: pan-y; } .swatch.on { border-color: var(--deep); box-shadow: 0 0 0 3px var(--sun); }
 @media (min-aspect-ratio: 1/1) { #maker { flex-direction: row; } #making { flex: 0 0 min(460px, 54%); border-radius: 26px 0 0 26px; padding-right: calc(14px + env(safe-area-inset-right)); padding-top: 16px; } }
 @media (max-height: 700px) { #choices .bodies { grid-template-columns: repeat(2, minmax(0, 104px)); } }
+
+/* the other things that can be done here, above the turn buttons where the right thumb reaches */
+#others { position: fixed; right: calc(18px + env(safe-area-inset-right)); bottom: calc(280px + env(safe-area-inset-bottom)); display: flex; flex-direction: column-reverse; align-items: flex-end; gap: 10px; touch-action: none; } #others.hidden { display: none; }
+#others button { min-height: 48px; max-width: 220px; padding: 4px 16px; display: flex; align-items: center; gap: 8px; border: 0; border-radius: 18px; background: #8fe07a; color: var(--ink); box-shadow: 0 4px 0 #4f9a48; font: inherit; font-size: 16px; font-weight: 700; line-height: 1.1; text-align: left; touch-action: none; } #others button:active { transform: translateY(3px); } #others img { width: 34px; height: 34px; margin-left: -8px; } #others img, #others span { pointer-events: none; }
+#others kbd { display: none; min-width: 22px; padding: 2px 6px; border-radius: 8px; background: var(--ink); color: var(--cream); font: inherit; font-size: 14px; text-align: center; }
+.athome #others { bottom: calc(200px + env(safe-area-inset-bottom)); }
+@media (hover: hover) and (pointer: fine) { #others { bottom: 302px; } .athome #others { bottom: 220px; } #others kbd { display: block; } }
+@media (max-height: 520px) { #others, .athome #others { right: calc(238px + env(safe-area-inset-right)); bottom: calc(30px + env(safe-area-inset-bottom)); } }

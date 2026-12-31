@@ -526,4 +526,10 @@ const go = (o, secs, dx = 0, dz = 0) => { for (let i = 0; i < secs * 60; i++) { 
   console.log('gems and upgrades', Object.keys(said).filter((k) => ['fitted', 'triple', 'sparks', 'bounced', 'frozen', 'drawn'].includes(k)).join(' '));
 }
 
+{ // choosing: everything a spot offers is listed, the usual one first, each once, and each can be done
+  const count = {}, most = {}, pairs = new Set(); for (const theme of ['plain', 'mountain', 'desert', 'volcano', 'city', 'suburb', 'moonbase', 'skyscraper']) { const o = await begin(7, blank(), null, theme), { p, g, w } = o; g.spawn = () => {}; for (const id of ['rod', 'tackle', 'pcad', 'flintaxe', 'pickaxe']) g.give(id); let n = 0, many = 0; most[theme] = 0;
+    for (let k = 0; k < 9; k++) { p.put(16 + (k % 3) * 24, 16 + Math.floor(k / 3) * 24, 0); all(w, p); const [cx, cz] = [p.x, p.z]; for (let i = 0; i < 400; i++) { const x = cx - 10 + (i % 20) + 0.3, z = cz - 10 + Math.floor(i / 20) + 0.3; if (w.shut(x, z) || w.tile(x, z)?.kind || w.clear({ x, z, y: w.floor(x, z) }, 0.27)) continue; g.beasts.length = 0; g.act = null; g.hold = null; g.warp = null; g.down = 0; p.leap = null; p.put(x, z, w.floor(x, z), (i % 8) * 0.785); go(o, 1 / 60); n++; const q = g.options; if (q.length > 1) many++; most[theme] = Math.max(most[theme], q.length);
+      assert.equal(new Set(q.map((a) => a.id)).size, q.length); for (const a of q) for (const b of q) if (a.id < b.id) pairs.add(a.kind + '+' + b.kind); const first = g.thing ? 'thing' : g.ripe ? 'pick' : g.cliff ? 'climb' : null; if (first) assert.equal(q[0].kind, first); if (g.tree) assert(q.some((a) => a.kind === 'chop')); if (g.water) assert(q.some((a) => a.kind === 'fish')); if (!q.length) assert(!g.thing && !g.ripe && !g.cliff && !g.tree && !g.rock && !g.water); } } count[theme] = Math.round((many / n) * 1000) / 10 + '%'; }
+  console.log('places with a choice', count, most, [...pairs].join(' ')); assert(pairs.size >= 3);
+}
 console.log('All good');
