@@ -37,5 +37,5 @@ export const ARMPLANS = {
   cometcannon: { world: 'moon', scraps: 6, need: { moonsilver: 8, moonice: 6, stardust: 6, frostgel: 4 }, does: '9 hearts a hit, slow and heavy, with a huge icy burst' },
 };
 // What spare materials sell for in old coins: gems and the two rarest finds one at a time, everything else in bundles. The shard of Saturn's ring is never sold.
-export const BUNDLE = 5, KEEP = ['ringshard'], GEMPRICE = 3, DEAR = ['heartquartz', 'goldscale'];
+export const BUNDLE = 5, KEEP = ['ringshard'], GEMPRICE = 3, DEAR = ['heartquartz', 'goldscale', 'firepearl', 'starpearl'];
 export const price = (id) => (KEEP.includes(id) ? null : GEMS[id] || DEAR.includes(id) ? { n: 1, coins: GEMPRICE } : { n: BUNDLE, coins: 1 });
