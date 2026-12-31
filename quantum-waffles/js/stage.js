@@ -3,7 +3,7 @@ import { THREE } from './kit.js';
 const FOV = 28, TAN = Math.tan(FOV / 2 * Math.PI / 180), P = new THREE.Vector3();
 export const stage = {
   W: 1, H: 1, vw: 1, vh: 1, d: 1, mid: .5, cam: new THREE.PerspectiveCamera(FOV, 1, 20, 26000), r: null,
-  start(canvas) { this.r = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); this.r.shadowMap.enabled = true; this.r.shadowMap.type = THREE.PCFSoftShadowMap; this.quality = 1; },
+  start(canvas) { this.r = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); this.r.shadowMap.enabled = true; this.r.localClippingEnabled = true; this.r.shadowMap.type = THREE.PCFSoftShadowMap; this.quality = 1; },
   size(W, H, dpr) { this.W = W; this.H = H; this.dpr = dpr; this.r.setPixelRatio(Math.min(2.5, dpr) * this.quality); this.r.setSize(W, H, false); this.cam.aspect = W / H; this.cam.updateProjectionMatrix(); this.tall = H > W; this.mid = H > W ? .56 : .57; this.vh = Math.max(430, 560 * H / W); if (H < W) this.vh = Math.max(430, Math.min(560, 860 * H / W)); this.vw = this.vh * W / H; this.d = this.vh / 2 / TAN; },
   // Look at a point on the playing plane (y counts down, as in the rest of the game). wide zooms out; lift tilts the view down a little.
   look(x, y, { wide = 1, turn = 0, lift = .34 } = {}) { const c = this.cam, d = this.d * wide, vh = this.vh * wide, ux = -Math.sin(turn), uy = Math.cos(turn), drop = (this.mid - .5) * vh, tx = x + ux * drop, ty = -y + uy * drop; c.up.set(ux, uy, 0); c.position.set(tx + ux * vh * lift, ty + uy * vh * lift, Math.sqrt(d * d - (vh * lift) ** 2)); c.lookAt(tx, ty, 0); this.wide = wide; c.updateMatrixWorld(); },

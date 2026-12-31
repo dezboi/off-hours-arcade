@@ -2,6 +2,7 @@
 import { THREE, paint, scrap } from './kit.js';
 import { stage } from './stage.js';
 import { loadPeople } from './people.js';
+import { loadBeasts } from './beasts.js';
 import { Planet, save } from './planet.js';
 import { Ship } from './ship.js';
 import { Space, titleScene } from './space.js';
@@ -80,7 +81,7 @@ if (glOK) requestAnimationFrame(frame);
 try {
   if (!glOK) throw new Error('no WebGL');
   const bar = (v) => { $('bar').style.width = v * 100 + '%'; }, load = new THREE.TextureLoader();
-  await Promise.all([loadPeople(bar), ...['hull', 'panels'].map((k) => load.loadAsync(`art/${k}.webp`).then((t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; stage[k] = t; })), document.fonts ? Promise.all([document.fonts.load("600 20px 'Oswald'"), document.fonts.load("600 20px 'Barlow Condensed'")]).catch(() => {}) : 0]);
+  await Promise.all([loadPeople(bar), loadBeasts(), ...['hull', 'panels'].map((k) => load.loadAsync(`art/${k}.webp`).then((t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; stage[k] = t; })), document.fonts ? Promise.all([document.fonts.load("600 20px 'Oswald'"), document.fonts.load("600 20px 'Barlow Condensed'")]).catch(() => {}) : 0]);
   show('loading', false); show('title', true); show('cont', !!stored); $('start').textContent = stored ? 'New game' : 'Start'; mode = 'title';
 } catch (e) { $('loadtext').textContent = glOK ? 'The pictures did not load. Check the connection and open the page again.' : 'This browser could not start 3D graphics, which the game needs. Try another browser, or close other tabs and open the page again.'; console.error(e); }
 if (location.hash === '#test') Object.assign(window, { game, save, input, begin, stage, still: () => { veil = 0; } });
