@@ -1,7 +1,7 @@
 // What gems and upgrades do to a weapon and to what it hits. `g` is the game, `w` a weapon as `fitted` hands it over, `b` a monster.
 import { GEMS, FITTINGS } from './arms.js';
 
-export const suits = (part, w) => !!FITTINGS[part] && (FITTINGS[part].fits === 'shoots') === !!w.shoots;
+export const suits = (part, w) => !!FITTINGS[part] && (FITTINGS[part].fits === 'shoots') === !!w.shoots && !(FITTINGS[part].seek && w.seek && !w.beam); // a weapon that already seeks has no use for a scope
 // a weapon with its gem and upgrade worked in. The one in items.js is never changed
 export function fitted(w, fit) {
   const G = GEMS[fit?.gem], F = suits(fit?.part, w) ? FITTINGS[fit.part] : null; if (!G && !F) return w; const o = { ...w };

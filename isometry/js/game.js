@@ -2,7 +2,7 @@
 // Nothing here draws. It tells the rest of the game what happened through `say`.
 import { DEEP, LAVA, BUILT } from './land.js';
 import { FIRE, CHEST, GLINT, PORTAL, BOUNCE, JUMP, LIFT, STAIR, BOOK, LADDER, COUNTER, SPOT } from './spots.js';
-import { themeOf } from './themes.js';
+import { themeOf, sortOf } from './themes.js';
 import { hash } from './noise.js';
 import { hug, cliffAhead, dropAhead } from './cliffs.js';
 import { isIndoor, inStore } from './rooms.js';
@@ -16,6 +16,7 @@ import { fresh, sane } from './selves.js';
 import { GIFT, STACK, SLOTS, RES, TREASURE, WEAPON, DIGGER, WORN, POWER, FOOD, RECIPES, RARE, NAMES, SNACKS, CLOTHES, LOOK, HOMEWARE, ROOMFUL, MOVES, PLANS, STALLS, PRIZES, SEARCH, LOOT, PLANNED, GIFTS, COOKING, TOOL, POTION, LESSONS, MINERALS, GEMMED, FISHING, pick } from './items.js';
 
 const KICK = {}, fists = (w) => ({ hurt: Math.max(1, Math.round((w.hurt / w.time) * 0.78) / 4), reach: 1.05, arc: 1.3, time: 0.17, shove: 3 }); // iron fists are as strong as the weapon that was put away, and a little more
+const AROUND = [0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.6, -1.6, 2, -2, 2.4, -2.4, 2.8, -2.8, Math.PI]; // where fishing looks, off to each side of straight ahead
 const wet = (t) => t && t.kind && t.kind !== BUILT; // water or lava, not a building
 const rnd = (a = 1, b) => (b === undefined ? Math.random() * a : a + Math.random() * (b - a)), angle = (a) => Math.atan2(Math.sin(a), Math.cos(a)), TAU = Math.PI * 2;
 // hp: hearts it can take, hurt: hearts it takes off you, r: its size, like: the monster it moves like
@@ -283,15 +284,23 @@ export class Game {
     if (t.gone || Math.hypot(t.x - this.p.x, t.z - this.p.z) - t.r > 1.2) return; t.cuts = (t.cuts || 0) + 1; this.say('crack', t); if (t.cuts < w.breaks) return; this.rubble.add(t.id); this.s.broken.push(t.id); this.world.smash(t, t.left); this.say('broken', t);
     const M = { ...MINERALS[t.left] }, gem = Object.keys(M)[1]; if (GEMMED[t.rock]) M[gem] *= 5; if (this.power.lucky) { M[gem] *= 2; M.heartquartz *= 2; } const id = pick(M); this.spill(id, id === gem || id === 'heartquartz' ? 1 : 2 + (rnd() < 0.35 ? 1 : 0), t.x, t.z, t.y, 1.2, 0.5);
   }
-  // ---- fishing: deep water close by, more or less ahead
+  // ---- fishing: any water or lava close by, whatever is ahead first, and then all the way round. The ground may drop away to it, but not rise or have a wall in between
+  bites(hot) { return FISHING[hot ? 'lava' : FISHING[this.theme] ? this.theme : this.theme + sortOf(this.theme, this.seed)]; }
   waterNear() {
-    const p = this.p, w = this.world; if (!FISHING[this.theme] || !this.has('rod') || !this.has('tackle') || p.air || wet(w.tile(p.x, p.z))) return null; const y = p.y;
-    for (const a of [0, 0.4, -0.4, 0.8, -0.8]) { const s = Math.sin(p.face + a), c = Math.cos(p.face + a); for (let d = 0.8; d < 3.6; d += 0.4) { const x = p.x + s * d, z = p.z + c * d, t = w.tile(x, z); if (!t || Math.abs(t.h - y) > 1.1 || t.kind === BUILT) break; if (t.kind === DEEP) return { x: p.x + s * (d + 0.35), z: p.z + c * (d + 0.35), y: t.h - 0.13 }; } } return null;
+    const p = this.p, w = this.world; if (p.air) return null;
+    for (const a of AROUND) {
+      const s = Math.sin(p.face + a), c = Math.cos(p.face + a), far = Math.abs(a) < 0.9 ? 3.6 : 1.8; let first = 0, last = 0, h = 0, hot = false;
+      for (let d = 0.4; d < (first ? first + 1.4 : far); d += 0.2) {
+        const t = w.tile(p.x + s * d, p.z + c * d); if (!t || t.kind === BUILT || t.h - p.y > 1.1) break; if (!wet(t)) { if (first) break; continue; } if (first && (t.h !== h || (t.kind === LAVA) !== hot)) break;
+        if (d < 0.8) continue; if (!first) { if (p.y - t.h > 4.2) break; first = d; h = t.h; hot = t.kind === LAVA; } last = d;
+      }
+      if (first && this.bites(hot)) { const d = first + Math.round((last - first) / 0.4) * 0.2; return { x: p.x + s * d, z: p.z + c * d, y: h - 0.13, hot, verb: 'Fish', label: hot ? 'Fish in the lava' : '' }; }
+    } return null;
   }
-  cast() { const at = this.water, p = this.p; if (!at || this.down || this.act || this.warp || p.air || p.leap) return false; p.face = Math.atan2(at.x - p.x, at.z - p.z); this.act = { kind: 'fish', t: 0, at, bite: rnd(2.2, 6), free: false }; this.say('cast', at); return true; }
+  cast() { const at = this.water, p = this.p, rod = this.has('rod'), tackle = this.has('tackle'); if (!at || this.down || this.act || this.warp || p.air || p.leap) return false; if (!rod || !tackle) { this.say('norod', { rod, tackle }); return false; } p.face = Math.atan2(at.x - p.x, at.z - p.z); this.act = { kind: 'fish', t: 0, at, bite: rnd(2.2, 6), free: false }; this.say('cast', at); return true; }
   // the button while the line is out: too soon and it comes back empty
   reel() {
-    const a = this.act; if (a?.kind !== 'fish' || a.t < 0.6) return false; this.act = null; if (!a.on) { this.say('reeled', a.at); return false; } const T = this.T, table = { ...FISHING[this.theme] }; if (this.power.lucky) { table.goldscale *= 2; table.treasure *= 2; }
+    const a = this.act; if (a?.kind !== 'fish' || a.t < 0.6) return false; this.act = null; if (!a.on) { this.say('reeled', a.at); return false; } const T = this.T, table = { ...this.bites(a.at.hot) }; if (this.power.lucky) for (const k in table) if (k === 'goldscale' || k === 'treasure' || TREASURE[k]) table[k] *= 2;
     let id = pick(table), n = 1; if (id === 'treasure') id = pick(T.treasure); else if (id === 'extra') id = pick(T.extra); else if (id.startsWith('coin')) { n = +id.slice(4); id = 'coin'; } if (this.give(id, n)) { this.spill(id, n, this.p.x, this.p.z, this.p.y); this.say('full'); } this.say('caught', { id, n, at: a.at }); return true;
   }
   fishing(dt, len) {

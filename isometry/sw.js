@@ -31,6 +31,7 @@ const FILES = [
   'js/baselife.js',
   'js/beams.js',
   'js/beasts.js',
+  'js/catches.js',
   'js/chunk.js',
   'js/citylife.js',
   'js/cliffs.js',
