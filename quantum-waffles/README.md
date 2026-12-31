@@ -24,4 +24,4 @@ A side-scrolling adventure that also scrolls up and down, from Mark's design and
 | `js/art.js` | Lettering and speech balloons |
 | `js/input.js`, `js/audio.js`, `js/main.js` | Controls, sounds, menus and saving |
 
-The character models and their textures (`art/m-*.webp`, `art/people.json`) were wrapped from the front and side views on Mark's sheets. The ship's shape and hull texture come from his side elevation, and the rooms follow his labelled cutaway; its colours were added. `node quantum-waffles/test.mjs` checks that everything in both worlds can be reached. Opening the page with `#test` on the address exposes the game to test scripts.
+The character models and their textures (`art/m-*.webp`, `js/shapes.js`) were wrapped from the front and side views on Mark's sheets. The ship's shape and hull texture come from his side elevation, and the rooms follow his labelled cutaway; its colours were added. `node quantum-waffles/test.mjs` checks that everything in both worlds can be reached. Opening the page with `#test` on the address exposes the game to test scripts.

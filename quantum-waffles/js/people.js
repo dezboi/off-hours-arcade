@@ -1,10 +1,11 @@
 // Everyone in the game as a jointed 3D model. Shapes and textures were wrapped from the front and side views on Mark's sheets.
 import { THREE, TALL, paint, inkLine, weld, build, INK } from './kit.js';
+import measured from './shapes.js';
 export const NAMES = ['frankie', 'vance', 'zeke', 'sterling', 'bolt', 'lyra', 'sparks', 'soldier', 'brute', 'flyer'];
 const U = TALL / 800, TILE = { head: [0, 0, 512, 320], torso: [0, 320, 512, 512], cape: [0, 832, 512, 192], arm: [512, 0, 256, 512], leg: [768, 0, 256, 512] }, HIP = 430, WAIST = 335;
-let shapes = null; const tex = {}, cache = {};
+const shapes = measured, tex = {}, cache = {};
 export async function loadPeople(step) {
-  let n = 0; shapes = await (await fetch('art/people.json')).json(); const L = new THREE.TextureLoader();
+  let n = 0; const L = new THREE.TextureLoader();
   await Promise.all(NAMES.map(async (k) => { const t = await L.loadAsync(`art/m-${k}.webp`); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; tex[k] = t; step(++n / NAMES.length); }));
 }
 const at = (tab, y) => { let i = 0; while (i < tab.length - 2 && y > tab[i + 1][0]) i++; const a = tab[i], b = tab[i + 1], t = Math.max(0, Math.min(1, (y - a[0]) / (b[0] - a[0]))); return a.map((v, k) => v + (b[k] - v) * t); };
