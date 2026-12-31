@@ -14,6 +14,7 @@ Plain JavaScript and [three.js](https://threejs.org) (r171, MIT licence, in `lib
 | Sword button (hold to keep swinging) | J or click | Attack |
 | Shovel button (hold to keep digging) | F, K or right-click | Dig the outlined tile |
 | Green button, when something is close | C | Pick fruit and flowers; climb a cliff; chop a tree or break a rock (hold to keep going); fish; use what is named |
+| Smaller green buttons above, when there is more than one thing to do here | 2, 3, 4… (1 is the green button) | Do that one instead; hold to keep chopping or breaking |
 | Remote button | H | Go home, or back to where you were |
 | Bottle button | R | Drink a root tonic |
 | Pack button | Tab, I or B | Pack, making things, treasure |
@@ -55,6 +56,7 @@ Plain JavaScript and [three.js](https://threejs.org) (r171, MIT licence, in `lib
 - **The game guide** (the user's request, 2026-12-28): `guide.html`, with its pictures in `guide/`, is a copy of the user's guide document, made by a script and not by hand. The Game guide button on the pause screen opens it over the paused game (`#guide` in `index.html`), and it can be read offline. When the game changes, change the document first and make the page again from it.
 - **The secret menu** (the user's design, 2026-12-28): the bookshelf upstairs at home. It adds coins (`GIFT` in `js/items.js`), switches being invincible on and off (`unhurt` in the save), and gives Durendal the Super Sword, 100 a hit, and travels to a new world of any kind or to the prison planet of Saturn, picked from a pulldown (`PLACES` in `js/themes.js`, `hop` in `js/main.js`). Travel keeps two worlds, as a portal does, and asks first if one would be lost. The rules are `secret` in `js/game.js`, the page is in `js/ui.js`.
 - **Getting up high**: springy caps throw you onto a lone crag with a chest on it, and pairs of glowing rings join a low place to a high one.
+- **Choosing** (the user's request, 2026-12-31): `offers` in `js/game.js` lists everything that can be done at a spot, the usual one first, and `button` in `js/ui.js` shows the first on the green button and gives each of the others a button of its own. A new kind of action needs a line in `offers`, its words in `words` (`js/ui.js`) and what it does in `use` (`js/main.js`).
 - **Chunks** (`js/chunk.js`) of 16 x 16 tiles are built in a worker (`js/worker.js`) ahead of the player, and `js/world.js` takes in one a frame.
 - **Plants and rocks**: kinds in `js/kinds.js`, shapes in `js/models.js` and, for the newer worlds, `js/flora.js` and `js/street.js`. The commonest flowers are kept to about 200 triangles or fewer, because thousands are drawn at once. Each kind is drawn in one batch, only for chunks near the screen.
 - **Rules** (`js/game.js`): digging, fighting, monsters, creatures, falling and coming back. It draws nothing and tells the rest what happened through `say`. Items, weapons and recipes are lists in `js/items.js`. A monster with `like` behaves as the one it names; `big`, `fire` and `shot` set what is different.

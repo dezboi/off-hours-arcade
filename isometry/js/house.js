@@ -76,9 +76,10 @@ export class House {
     });
   }
   shutDoors() { for (const d of this.doors) { d.open = d.leaving = false; d.k = 0; d.far = undefined; } }
-  // the nearest thing to use from here
-  near(p, parcel, goods = [], grown = true) { let best = null, r = 9; for (const u of USES) { if (u.level !== this.level || (u.id === 'parcel' && !parcel) || (u.id === 'patch' && !grown)) continue; const d = Math.hypot(u.x - p.x, u.z - p.z); if (d < (u.r || 1.35) && d < r) { r = d; best = u; } }
-    for (const o of goods) { if (o.level !== this.level) continue; const [x0, z0, x1, z1] = roomOf(o), d = Math.hypot(p.x - Math.max(x0, Math.min(x1, p.x)), p.z - Math.max(z0, Math.min(z1, p.z))); if (d < 0.55 && d + 0.35 < r) { r = d + 0.35; best = { id: 'own', o, level: o.level, x: o.x, z: o.z, y: HOMEWARE[o.id].tall, label: HOMEWARE[o.id].name }; } } return best;
+  // the things to use from here, nearest first
+  near(...a) { return this.nears(...a)[0] || null; }
+  nears(p, parcel, goods = [], grown = true) { const all = []; for (const u of USES) { if (u.level !== this.level || (u.id === 'parcel' && !parcel) || (u.id === 'patch' && !grown)) continue; const d = Math.hypot(u.x - p.x, u.z - p.z); if (d < (u.r || 1.35)) all.push([d, u]); }
+    for (const o of goods) { if (o.level !== this.level) continue; const [x0, z0, x1, z1] = roomOf(o), d = Math.hypot(p.x - Math.max(x0, Math.min(x1, p.x)), p.z - Math.max(z0, Math.min(z1, p.z))); if (d < 0.55) all.push([d + 0.35, { id: 'own', o, level: o.level, x: o.x, z: o.z, y: HOMEWARE[o.id].tall, label: HOMEWARE[o.id].name }]); } return all.sort((a, b) => a[0] - b[0]).map((q) => q[1]);
   }
   // Is there room for a bought thing here? It may stand on a rug, but not in a doorway, on the stairs, or on the explorer's toes.
   fits(half, o, p, goods) { const [a, b, c, d] = roomOf(o, half), hits = ([x0, z0, x1, z1]) => a < x1 - 0.001 && c > x0 + 0.001 && b < z1 - 0.001 && d > z0 + 0.001; return a > 0 && b > 0 && c < WIDE && d < LONG && !this.solid[o.level].some(hits) && !CLEAR[o.level].some(hits) && !goods.some((q) => q.level === o.level && hits(roomOf(q))) && Math.hypot(p.x - Math.max(a, Math.min(c, p.x)), p.z - Math.max(b, Math.min(d, p.z))) > 0.27; }
