@@ -3,9 +3,10 @@
 import { CELL } from './levels.js';
 import { THREE, Build, build, inkLine, LINE, GLOW, dice } from './kit.js';
 import { crag } from './terrain.js';
+import { cryo, vulcan, aetheria, celestia, palace } from './places.js';
 export const X = (c) => c * CELL, Y = (r) => -r * CELL;
 export const STYLE = {
-  stone: { face: '#b7a07c', trim: '#8d7a5f' }, wood: { face: '#9a6b3f', trim: '#6f4a2c' }, metal: { face: '#7f7a78', trim: '#5a5557' }, basalt: { face: '#4a4146', trim: '#8a5a35' }, ice: { face: '#cfe6f2', trim: '#8fb8d2' }, marble: { face: '#efe6da', trim: '#d2a94e' },
+  stone: { face: '#b7a07c', trim: '#8d7a5f' }, wood: { face: '#9a6b3f', trim: '#6f4a2c' }, metal: { face: '#7f7a78', trim: '#5a5557' }, basalt: { face: '#4a4146', trim: '#8a5a35' }, ice: { face: '#cfe6f2', trim: '#8fb8d2' }, marble: { face: '#efe6da', trim: '#d2a94e' }, palace: { face: '#efe6da', trim: '#d2a94e' }, city: { face: '#d9c8a4', trim: '#c79a45' },
 };
 /* Decks and stairs you can stand on. */
 export function deck(b, d, L, rnd) {
@@ -93,9 +94,11 @@ export function verdant(b, glow, l, rnd, o) {
 }
 // Hanging spikes of rock or ice wherever a cave has a roof.
 export function spikes(b, l, rnd, color, tip, n = 1) { for (let x = 2; x < l.w - 2; x++) for (let y = l.top[x] + 3; y < l.h - 2; y++) if (!l.at(x, y) && l.at(x, y - 1) === 1 && l.back[y * l.w + x] && !(l.bare || []).some(([a, c, d, e]) => x >= a && x <= c && y >= d && y <= e)) for (let k = 0; k < n; k++) { if (rnd() > .42) continue; const h = 16 + rnd() ** 2 * 66, r = 5 + h * .13; b.add(new THREE.ConeGeometry(r, h, 7), rnd() < .3 ? tip : color, X(x) + rnd() * 24, Y(y) - h / 2 + 8, -96 + rnd() * 50, { rx: Math.PI, ry: rnd() * 6 }); } }
-const DRESS = { verdant };
+// Floors and walls that people built: solid blocks with a cut face and a bright edge along the top.
+function block(b, k) { const s = STYLE[k.style] || STYLE.marble, x0 = X(k.x0), w = X(k.x1 + 1) - x0, h = Y(k.y0) - Y(k.y1 + 1), cx = x0 + w / 2, cy = Y(k.y0) - h / 2, flat = w > h; b.box(s.face, cx, cy, -40, w, h, 148); b.box(s.trim, cx, flat ? Y(k.y0) - 3 : cy, 34.6, flat ? w : w * .3, flat ? 7 : h, 3); if (flat && w > 200) for (let u = 30; u < w; u += 60) b.box(s.trim, x0 + u, cy - 4, 34.4, 5, h * .5, 2); }
+const DRESS = { verdant, cryo, vulcan, aetheria, celestia, palace };
 export function dress(l) {
-  const o = new THREE.Group(), L = l.look, rnd = dice(l.w * 5), b = new Build(), glow = new Build(); for (const d of l.decks) deck(b, d, L, rnd); for (const f of l.flights) flight(b, f); for (const d of l.spans) span(b, d, rnd); spikes(b, l, rnd, L.spike || L.back, L.rock, L.ice ? 2 : 1); DRESS[l.id](b, glow, l, rnd, o);
+  const o = new THREE.Group(), L = l.look, rnd = dice(l.w * 5), b = new Build(), glow = new Build(); l.moving = []; for (const k of l.blocks) block(b, k); for (const d of l.decks) deck(b, d, L, rnd); for (const f of l.flights) flight(b, f); for (const d of l.spans) span(b, d, rnd); spikes(b, l, rnd, L.spike || L.back, L.rock, L.ice ? 2 : 1); DRESS[l.id](b, glow, l, rnd, o);
   o.add(b.model({ line: inkLine(1.3) })); if (glow.pos.length) o.add(glow.model({ line: null, material: GLOW, shadow: false }));
   if (l.pool) { const [x0, x1, r0, r1, c] = l.pool; const m = new THREE.Mesh(new THREE.BoxGeometry(X(x1 - x0 + 1), X(r1 - r0) - 14, 168), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: .55, depthWrite: false })); m.position.set(X((x0 + x1 + 1) / 2), Y((r0 + r1) / 2) - 8, -26); m.renderOrder = 1; o.add(m); }
   return o;

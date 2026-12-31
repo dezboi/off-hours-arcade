@@ -6,10 +6,10 @@ import { cabin, F } from './cabin.js';
 import { starfield } from './space.js';
 import { Person, stand, walk, leap, sitting } from './people.js';
 import { save, setting } from './planet.js';
-import { WORLDS, ARTIFACTS } from './levels.js';
+import { WORLDS, ARTIFACTS, SUPER } from './levels.js';
 import { input } from './input.js';
 import { play } from './audio.js';
-const UP = 386 * F, LOW = 562 * F, LADDER = 908 * F, SEAT = 1118 * F, ENDS = { [UP]: [574 * F, 1126 * F], [LOW]: [574 * F, 1236 * F] }, FOOT = 749 * F, DOOR = 647 * F, RIGHT = 1.2;
+const UP = 386 * F, LOW = 562 * F, LADDER = 908 * F, SEAT = 1118 * F, ENDS = { [UP]: [574 * F, 1126 * F], [LOW]: [574 * F, 1236 * F] }, FOOT = 749 * F, DOOR = 647 * F, GALLEY = 830 * F, RIGHT = 1.2;
 // What the crew say is only there to explain the game; it is all placeholder wording.
 const here = () => (save.world === null ? null : WORLDS[save.world]);
 const CREW = [
@@ -28,6 +28,7 @@ export class Ship {
   spots() {
     const p = this.p, list = CREW.map((c) => [Math.abs(c.x - p.x), c.deck, 'TALK', () => { play('talk'); this.talk = this.talk === c ? null : c; }]);
     list.push([Math.abs(SEAT - p.x) * .7, UP, 'FLY', () => { play('door'); this.g.go('space', { launch: this.landed }); }], [Math.abs(985 * F - p.x), UP, 'REST', () => { save.hp = save.max; this.g.hud(); play('found'); this.g.toast('Rested. Health is full.'); this.g.keep(); }]);
+    if (save.has.griddle) list.push([Math.abs(GALLEY - p.x), UP, 'COOK', () => { if ((save.goods.supplies || 0) < SUPER.cost) { play('hit'); this.g.toast(`The griddle-stone wants ${SUPER.cost} supplies.`); return; } save.goods.supplies -= SUPER.cost; save.buff.super = 600; save.hp = Math.ceil(save.max * 1.75); play('found'); this.g.hud(); this.g.keep(); this.g.toast(`${SUPER.name}. ${SUPER.does}`); }]);
     if (this.landed) list.push([Math.abs(DOOR - p.x) * .7, LOW, 'GO OUT', () => { play('door'); this.g.go('planet'); }]);
     return list.filter((s) => s[0] < 32 && s[1] === p.y).sort((a, b) => a[0] - b[0])[0];
   }

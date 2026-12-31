@@ -6,7 +6,7 @@ import { Planet, save } from './planet.js';
 import { Ship } from './ship.js';
 import { Space, titleScene } from './space.js';
 import { Diner } from './diner.js';
-import { GOODS, MEALS, KIT, WORLDS } from './levels.js';
+import { GOODS, MEALS, SUPER, KIT, WORLDS } from './levels.js';
 import { input, readInput, clearHits, letGo } from './input.js';
 import { wake, play, engine, soundOn, setSound, music, playing } from './audio.js';
 const $ = (id) => document.getElementById(id), cv = $('game'), over = $('over'), g = over.getContext('2d'), KEY = 'quantum-waffles-v2', SCENES = { planet: Planet, ship: Ship, space: Space, diner: Diner };
@@ -18,11 +18,11 @@ let glOK = true; try { stage.start(cv); addEventListener('resize', size); size()
 export const game = {
   scene: null, place: '',
   go(name, opt = {}) { if (going) return; going = { name, opt, t: 0, len: opt.slow ? .9 : .28 }; },
-  enter(name, opt) { this.scene?.leave?.(); this.scene = new SCENES[name](this, name === 'planet' ? opt.from : opt); this.place = name; letGo(); document.body.dataset.place = name; opt.then?.(); this.hud(); this.keep(); $('jump').classList.toggle('hidden', name === 'space'); $('fire').classList.toggle('hidden', name === 'ship' || name === 'diner'); if (name !== 'space') engine(0); },
+  enter(name, opt) { this.scene?.leave?.(); this.scene = new SCENES[name](this, name === 'planet' ? opt.from : opt); this.place = name; letGo(); document.body.dataset.place = name; opt.then?.(); this.hud(); this.keep(); $('jump').classList.toggle('hidden', name === 'space' && !save.has.warpcoil); $('fire').classList.toggle('hidden', name === 'ship' || name === 'diner'); if (name !== 'space') engine(0); },
   shake(n) { jolt = Math.max(jolt, n); },
   toast(s, small) { $('toast').textContent = s; $('toast').classList.add('on'); toastFor = small ? 1.1 : 3; },
   keep() { try { localStorage.setItem(KEY, JSON.stringify({ save, place: this.place })); } catch {} },
-  hud() { $('health').innerHTML = Array.from({ length: save.max }, (_, i) => `<i class="${i < save.hp ? '' : 'gone'}"></i>`).join(''); $('health').setAttribute('aria-label', `Health ${save.hp} of ${save.max}`); $('cash').textContent = '$' + save.cash; $('haul').innerHTML = Object.keys(GOODS).filter((k) => save.goods[k]).map((k) => `<span><b style="background:${GOODS[k].color}"></b>${save.goods[k]}</span>`).join(''); $('perks').innerHTML = MEALS.filter((m) => save.buff[m.id] > 0).map((m) => `<span>${m.name.split(' ').pop()} ${Math.ceil(save.buff[m.id] / 60)} min</span>`).join('') + (save.kits ? `<span>Kits ${save.kits}</span>` : ''); },
+  hud() { $('health').innerHTML = Array.from({ length: Math.max(save.max, save.hp) }, (_, i) => `<i class="${i < save.hp ? '' : 'gone'}"></i>`).join(''); $('health').setAttribute('aria-label', `Health ${save.hp} of ${save.max}`); $('cash').textContent = '$' + save.cash; $('haul').innerHTML = Object.keys(GOODS).filter((k) => save.goods[k]).map((k) => `<span><b style="background:${GOODS[k].color}"></b>${save.goods[k]}</span>`).join(''); $('perks').innerHTML = [...MEALS, SUPER].filter((m) => save.buff[m.id] > 0).map((m) => `<span>${m === SUPER ? 'Superposition' : m.name.split(' ').pop()} ${Math.ceil(save.buff[m.id] / 60)} min</span>`).join('') + (save.kits ? `<span>Kits ${save.kits}</span>` : ''); },
   card(title, words, then) { mode = 'card'; letGo(); $('cardhead').textContent = title; $('cardtext').textContent = words; show('card', true); this.after = then; $('cardok').focus({ preventScroll: true }); },
   // The menu at the counter, and what each dish does.
   order() {

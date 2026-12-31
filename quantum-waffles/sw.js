@@ -28,6 +28,7 @@ const FILES = [
   'js/levels.js',
   'js/main.js',
   'js/people.js',
+  'js/places.js',
   'js/planet.js',
   'js/props.js',
   'js/scenery.js',
