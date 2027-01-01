@@ -28,6 +28,13 @@ button[aria-pressed=true]{background:#17181a;color:#f4c430}
 @keyframes flash{0%,14%{opacity:.88}to{opacity:0}}
 @media(prefers-reduced-motion:reduce){#over.flash{animation:none}}
 #over>*{visibility:hidden;margin:0 24px;max-width:400px;text-align:center;font-size:22px}
+#pick{display:grid;gap:8px}
+#pick[hidden]{display:none}
+#pick small{font-size:14px;font-weight:400}
+select{font:inherit;font-size:17px;min-height:46px;padding:4px 10px;border:3px solid #17181a;border-radius:10px;background:#fff;color:#17181a;max-width:100%}
+button:disabled{opacity:.5}
+#credit{position:fixed;left:16px;bottom:10px;margin:0;font-size:13px;font-weight:400;text-shadow:0 1px 3px #000;z-index:2}
+#credit a{color:#fff}
 #over.home{opacity:1;visibility:visible;background:#0009}
 #over.done>*{visibility:visible}
 </style>
@@ -38,9 +45,10 @@ button[aria-pressed=true]{background:#17181a;color:#f4c430}
 <div id="zoom"><button id="in" aria-label="Zoom in">+</button><button id="out" aria-label="Zoom out">−</button></div>
 <p id="note" aria-live="polite">Setting out the signs…</p>
 <p id="goal"></p>
+<p id="credit" hidden>Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a></p>
 <div id="stick"><i></i></div>
 <button id="back">Look back</button>
-<div id="over" role="alert"><p id="said">The ride ends here.</p><button id="retry">Ride again</button></div>
+<div id="over" role="alert"><p id="said">The ride ends here.</p><label id="pick" hidden>Where to ride <select id="where"></select><small>My own streets sends your rough location, to about the nearest block, to OpenStreetMap’s lookup service.</small></label><button id="retry">Ride again</button></div>
 <script type="module" src="./js/ride.js"></script>
 </body>
 </html>

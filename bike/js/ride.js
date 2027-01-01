@@ -2,21 +2,23 @@
 import * as THREE from '../lib/three.module.min.js';
 import { SIGNS, COLORS, shape } from './signs.js';
 import { toy } from './toys.js';
-import { SIGNS_OUT, TOYS, FIRST, STOPS, TOLD } from './streets.js';
+import { SIGNS_OUT, TOYS, FIRST, STOPS, TOLD, MADE_UP, build, real } from './streets.js';
 import { Sight, Kid, Creature, Ball, Errand, steady } from './rules.js';
 import { Warning } from './sound.js';
+import { SAMPLES } from './samples.js';
+import { lookUp, whereAmI } from './osm.js';
 import { scenery, rider, view, dim } from './scenery.js';
 const $ = (i) => document.getElementById(i), canvas = $('c'), gl = new THREE.WebGLRenderer({ canvas, antialias: true }); gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene(), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 1400), TILT = 0.72, S = Math.SQRT1_2, BIG = 2.6 / 12; // the signs are drawn well over life size, like the kid
 scene.background = new THREE.Color(0x20242c); scene.add(new THREE.HemisphereLight(0xe3ebff, 0x95886f, 1.7)); const sun = new THREE.DirectionalLight(0xffe9c9, 2.5); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.25; scene.add(sun, sun.target);
-const sight = new Sight(), figs = []; const toys = TOYS.map((s) => (s.id === 'ball' ? new Ball(s) : { s, x: s.x, z: s.z })), firm = [...SIGNS_OUT, ...TOYS.filter((t) => t.id === 'tricycle')]; let ending = 0, waiting = true, errand, kid, it, peek = false, on = false, cx, cz;
+const sight = new Sight(), figs = []; let town = null, toys = [], firm = [], ending = 0, waiting = true, errand, kid, it, peek = false, on = false, cx, cz;
 const begin = () => { clearTimeout(ending); ending = 0; $('over').className = ''; errand = new Errand(STOPS); kid = new Kid(); it = new Creature(Math.floor(Math.random() * 30)); cx = kid.x; cz = kid.z; for (const f of figs) f.o = 0; for (const b of toys) Object.assign(b, { x: b.s.x, z: b.s.z, vx: 0, vz: 0 }); };
-function figure(s, live) { const m = new THREE.Mesh(shape(SIGNS.find((q) => q.id === s.id)), new THREE.MeshStandardMaterial({ color: COLORS[s.color], roughness: 0.5, transparent: true })); m.scale.setScalar(BIG); m.castShadow = m.receiveShadow = true; m.position.set(s.x, 0.05, s.z); m.rotation.y = -(live ? s.a : s.a + Math.PI); scene.add(m); figs.push({ m, s, live, o: 0 }); }
-function lay(b) { const m = new THREE.Mesh(toy(b.s.id, b.s.look), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, transparent: true })); m.scale.setScalar(BIG); m.castShadow = m.receiveShadow = true; m.rotation.y = -b.s.a; m.position.set(b.x, 0.05, b.z); scene.add(m); if (b.step) { m.geometry = m.geometry.clone().translate(0, -5, 0); m.position.y = 5 * BIG; } figs.push({ m, s: b.s, b, o: 0 }); }
+function figure(s, live) { const m = new THREE.Mesh(shape(SIGNS.find((q) => q.id === s.id)), new THREE.MeshStandardMaterial({ color: COLORS[s.color], roughness: 0.5, transparent: true })); m.scale.setScalar(BIG); m.castShadow = m.receiveShadow = true; m.position.set(s.x, 0.05, s.z); m.rotation.y = -(live ? s.a : s.a + Math.PI); town.add(m); figs.push({ m, s, live, o: 0 }); }
+function lay(b) { const m = new THREE.Mesh(toy(b.s.id, b.s.look), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, transparent: true })); m.scale.setScalar(BIG); m.castShadow = m.receiveShadow = true; m.rotation.y = -b.s.a; m.position.set(b.x, 0.05, b.z); town.add(m); if (b.step) { m.geometry = m.geometry.clone().translate(0, -5, 0); m.position.y = 5 * BIG; } figs.push({ m, s: b.s, b, o: 0 }); }
 const axle = new THREE.Vector3();
 
 // Thumb: put it down anywhere and push the way to go; two fingers zoom. Keys: the arrows (or W A S D) go that way on the screen, space looks back, + and - zoom.
-const keys = new Set(), stick = { id: null, x: 0, y: 0, dx: 0, dy: 0 }; let back = false;
+const keys = new Set(), stick = { id: null, x: 0, y: 0, dx: 0, dy: 0 }; let back = false, pedaling = false;
 const fingers = new Map(); let gap = 0, zoom = 1; try { zoom = +localStorage.getItem('ride-zoom') || 1; } catch { /* no storage here */ }
 const zoomTo = (z) => { zoom = Math.max(0.8, Math.min(3, z)); try { localStorage.setItem('ride-zoom', zoom); } catch { /* no storage here */ } };
 $('in').onclick = (e) => { zoomTo(zoom * 1.25); e.currentTarget.blur(); }; $('out').onclick = (e) => { zoomTo(zoom / 1.25); e.currentTarget.blur(); }; canvas.addEventListener('wheel', (e) => { e.preventDefault(); zoomTo(zoom * Math.exp(-e.deltaY * 0.0012)); }, { passive: false });
@@ -33,16 +35,16 @@ $('again').onclick = (e) => { e.currentTarget.blur(); tell(); }; $('peek').oncli
 function wish() {
   const o = { back: back || keys.has('back'), go: 0, want: kid.h }, kx = keys.has('right') - keys.has('left'), ky = keys.has('down') - keys.has('up'), byKey = !!(kx || ky), dx = byKey ? kx : stick.dx, dy = byKey ? ky * (kx ? 0.66 : 1) : stick.dy, l = Math.hypot(dx, dy);
   if (l > 0.18) { const r = dx, u = -dy / Math.sin(TILT); o.want = steady(kid, Math.atan2(-r * S - u * S, r * S - u * S), byKey && !(kx && ky)); o.go = Math.min(1, 0.35 + l * 0.7); } // the thumb points on the screen; this turns it into a way on the ground
-  return o;
+  pedaling = o.go > 0 && kid.v > 1; return o;
 }
 
 // The ride ends: one flash, with what was behind you in it, then a slow fade to black. Only ever one flash, and none for people who ask for less motion.
 function end() { quiet(); $('said').textContent = 'The ride ends here.'; $('retry').textContent = 'Ride again'; const d = Math.hypot(it.x - kid.x, it.z - kid.z) || 1; it.x = kid.x + (it.x - kid.x) / d * 4.5; it.z = kid.z + (it.z - kid.z) / d * 4.5; it.a = Math.atan2(kid.z - it.z, kid.x - it.x);
   $('over').className = 'flash'; ending = setTimeout(() => { $('over').className = 'dark'; ending = setTimeout(() => { $('over').className = 'dark done'; $('retry').focus(); }, 2500); }, 750); }
 function home() { quiet(); $('said').textContent = 'You made it home.'; $('retry').textContent = 'Ride again'; $('over').className = 'home done'; ending = setTimeout(() => $('retry').focus(), 1200); }
-$('retry').onclick = (e) => { e.currentTarget.blur(); if (!waiting) { tell(); return; } waiting = false; warning.start(); $('over').className = ''; if (!hinted) { hinted = true; $('note').style.opacity = 1; setTimeout(() => { $('note').style.opacity = 0; }, 9000); } };
+$('retry').onclick = (e) => { e.currentTarget.blur(); if (!waiting) { tell(); return; } waiting = false; $('pick').hidden = true; warning.start(); $('over').className = ''; if (!hinted) { hinted = true; $('note').style.opacity = 1; setTimeout(() => { $('note').style.opacity = 0; }, 9000); } };
 // Each ride opens with the kid being told the errand. Nothing moves until the button is pressed.
-function tell() { begin(); quiet(); waiting = true; $('said').textContent = TOLD; $('retry').textContent = 'Start riding'; $('over').className = 'home done'; $('retry').focus(); }
+function tell() { begin(); quiet(); waiting = true; $('pick').hidden = false; $('said').textContent = TOLD; $('retry').textContent = 'Start riding'; $('over').className = 'home done'; $('retry').focus(); }
 function live(dt) { if (waiting) { sight.aim(kid.x, kid.z, kid.h); it.seen = sight.figure(it.x, it.z); errand.look(kid); return; } if (it.caught) { if (!ending) end(); return; } if (errand.done) { if (!ending) home(); return; } errand.step(kid); kid.step(dt, wish(), it.seen ? [...firm, it] : firm); for (const b of toys) if (b.step) b.rolled = (b.rolled || 0) + b.step(dt, kid); sight.aim(kid.x, kid.z, kid.h + kid.look); it.step(dt, kid, sight); }
 // The arrow lies on the ground ahead of the kid and points straight at the next stop, which has a ring and a marker over it. Neither is ever dimmed.
 const gold = new THREE.MeshBasicMaterial({ color: 0xffd02e }), ink = new THREE.MeshBasicMaterial({ color: 0x17181a }), arrow = new THREE.Group(), mark = new THREE.Group(), drop3 = new THREE.Group();
@@ -57,15 +59,30 @@ function frame(now) {
   requestAnimationFrame(frame); const dt = Math.min(0.05, (now - last) / 1000 || 0); last = now; if (!on || document.hidden) return;
   const w = canvas.clientWidth, h = canvas.clientHeight, px = Math.min(devicePixelRatio, 2); if (canvas.width !== Math.floor(w * px) || canvas.height !== Math.floor(h * px)) { gl.setPixelRatio(px); gl.setSize(w, h, false); }
   live(dt); const a = kid.h + kid.look;
-  view.rays.value.image.data.set(sight.sweep()); view.rays.value.needsUpdate = true; view.eye.value.set(kid.x, kid.z, a); bike.pose(kid); guide(now); if (!waiting && !it.caught && !errand.done) warning.step(dt, it, Math.hypot(it.x - kid.x, it.z - kid.z));
+  view.rays.value.image.data.set(sight.sweep()); view.rays.value.needsUpdate = true; view.eye.value.set(kid.x, kid.z, a); bike.pose(kid); guide(now); warning.squeak(kid.rolled, pedaling); if (!waiting && !it.caught && !errand.done) warning.step(dt, it, Math.hypot(it.x - kid.x, it.z - kid.z));
   for (const f of figs) { if (f.live) { f.m.position.set(it.x, 0.05, it.z); f.m.rotation.y = -it.a; } if (f.b?.rolled) { const b = f.b; f.m.position.x = b.x; f.m.position.z = b.z; if (b.vx || b.vz) f.m.rotateOnWorldAxis(axle.set(b.vz, 0, -b.vx).normalize(), b.rolled / (5 * BIG)); b.rolled = 0; } else if (f.b) { f.m.position.x = f.b.x; f.m.position.z = f.b.z; }
     const seen = f.live ? it.caught || it.seen && sight.figure(it.x, it.z) : sight.figure(f.b?.x ?? f.s.x, f.b?.z ?? f.s.z), to = seen ? 1 : f.live && peek ? 0.35 : 0; f.o += Math.max(-dt * 5, Math.min(dt * 7, to - f.o)); f.m.visible = f.o > 0.01; f.m.material.opacity = f.o; f.m.material.depthWrite = f.o > 0.5; f.m.castShadow = f.o > 0.6; }
   near += (zoom - near) * Math.min(1, dt * 9); const tall = Math.max(104, 66 * h / w) / near, wide = tall * w / h, lead = Math.min(17, wide * 0.25), k = Math.min(1, dt * 2.6); cx += (kid.x + Math.cos(a) * lead - cx) * k; cz += (kid.z + Math.sin(a) * lead - cz) * k;
   cam.left = -wide / 2; cam.right = wide / 2; cam.top = tall / 2; cam.bottom = -tall / 2; cam.updateProjectionMatrix(); cam.position.set(cx + Math.cos(TILT) * S * 600, Math.sin(TILT) * 600, cz + Math.cos(TILT) * S * 600); cam.lookAt(cx, 0, cz);
   const R = Math.max(tall, wide) * 0.78, q = sun.shadow.camera; sun.target.position.set(cx, 0, cz); sun.position.set(cx + 150, 230, cz + 55); q.left = q.bottom = -R; q.right = q.top = R; q.far = 600; q.updateProjectionMatrix(); gl.render(scene, cam);
 }
-begin(); scenery(scene); scene.add(bike); requestAnimationFrame(frame);
-const todo = [...new Set([FIRST, ...SIGNS_OUT].map((s) => s.id))], total = todo.length + 1; // mold the figures one at a time, so the page can say how it is going
+// Sets the whole neighborhood out again, for other streets.
+function setOut() {
+  if (town) { scene.remove(town); town.traverse((o) => { if (o.userData.own) o.geometry?.dispose(); o.material?.dispose(); }); } town = new THREE.Group(); scenery(town); town.traverse((o) => { o.userData.own = true; }); scene.add(town); figs.length = 0;
+  toys = TOYS.map((s) => (s.id === 'ball' ? new Ball(s) : { s, x: s.x, z: s.z })); firm = [...SIGNS_OUT, ...TOYS.filter((t) => t.id === 'tricycle')]; for (const s of SIGNS_OUT) figure(s); for (const b of toys) lay(b); figure(FIRST, true); $('credit').hidden = !real;
+}
+// Where to ride: the made-up streets, a saved real place, or the streets around the player.
+const where = $('where'), SAVED = 'ride-my-streets', WHY = { place: 'Could not find where you are. Allow location for this page, or pick another place.', offline: 'Could not reach the map service. Check your connection, or pick another place.', busy: 'The map service is busy. Try again in a minute.', few: 'There are not enough streets around there to ride.' }; let chosen = 'made';
+where.innerHTML = `<option value="made">Made-up streets</option>${SAMPLES.map((s, i) => `<option value="${i}">${s.name}</option>`).join('')}<option value="mine">My own streets</option>`;
+async function ride(at) {
+  let map = at === 'made' ? MADE_UP : SAMPLES[at]?.map, trouble = ''; $('retry').disabled = where.disabled = true;
+  if (at === 'mine') { $('said').textContent = 'Looking up the streets around you…'; try { map = await lookUp(...await whereAmI(), build); try { localStorage.setItem(SAVED, JSON.stringify(map)); } catch { /* no room */ } } catch (e) { trouble = WHY[e.message] ?? WHY.offline; try { map = JSON.parse(localStorage.getItem(SAVED)); } catch { /* none kept */ } if (map) trouble = ''; } } // last time's streets still work with no connection
+  if (!map || !build(map)) { trouble ||= WHY.few; where.value = chosen; build(chosen === 'made' ? MADE_UP : SAMPLES[chosen]?.map ?? MADE_UP); } else chosen = at;
+  $('retry').disabled = where.disabled = false; setOut(); tell(); if (trouble) $('said').textContent = trouble;
+}
+where.onchange = () => ride(where.value);
+scene.add(bike); requestAnimationFrame(frame);
+const todo = [...new Set(['chaser', 'runner', 'diamond', 'aframe', 'greeter'])], total = todo.length + 1; // mold the figures one at a time, so the page can say how it is going
 const next = () => { const id = todo.shift(); if (id) { shape(SIGNS.find((s) => s.id === id)); $('note').textContent = `Setting out the signs… ${total - todo.length} of ${total}`; setTimeout(next, 20); return; }
-  for (const s of SIGNS_OUT) figure(s); for (const b of toys) lay(b); figure(FIRST, true); on = true; $('note').textContent = matchMedia('(pointer: coarse)').matches ? 'Drag anywhere to ride. Hold Look back to check behind you. Pinch to zoom.' : 'Ride with the arrow keys. Hold the space bar to look back. Press + or - to zoom.'; $('note').style.opacity = 0; tell(); window.ride = { get kid() { return kid; }, get it() { return it; }, toys, get errand() { return errand; }, skip(until, most = 40) { for (let t = 0; t < most; t += 1 / 60) { live(1 / 60); if (until(kid, it)) { cx = kid.x; cz = kid.z; return t; } } return -1; } }; };
+  setOut(); begin(); on = true; $('note').textContent = matchMedia('(pointer: coarse)').matches ? 'Drag anywhere to ride. Hold Look back to check behind you. Pinch to zoom.' : 'Ride with the arrow keys. Hold the space bar to look back. Press + or - to zoom.'; $('note').style.opacity = 0; tell(); window.ride = { get kid() { return kid; }, get it() { return it; }, get toys() { return toys; }, get errand() { return errand; }, skip(until, most = 40) { for (let t = 0; t < most; t += 1 / 60) { live(1 / 60); if (until(kid, it)) { cx = kid.x; cz = kid.z; return t; } } return -1; } }; };
 setTimeout(next, 30);

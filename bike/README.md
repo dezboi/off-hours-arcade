@@ -17,6 +17,7 @@ The user's idea, so far:
 - A ride begins with the player being told the errand: that the kid needs to go to school, run an errand for mother, and so on. Each errand gets its own message.
 - An arrow points to the destination, or to the next one when an errand has several. The player can take a different route, and the arrow still shows where to end up.
 - A sound warns the player that the creature is close: two low notes on a cello, in the manner of the Jaws theme. The notes are our own, since that theme is not ours to use.
+- Ideas to build (the user, 2027-01-01): a squeaky wheel when pedaling; other people walking around and sitting on porches, and kids playing in front yards, but no one else around when the entity reaches the player; errands that end in an actual parking lot where there are people, not at a random place in the middle of the street.
 
 Still open: the rest of the errands and the title.
 

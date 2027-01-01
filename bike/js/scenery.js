@@ -29,7 +29,7 @@ export function scenery(scene) {
   const flat = (shapes, y, color) => { const g = new Pile(); for (const s of shapes) g.face(s.map(([x, z]) => [x, y, z]), color); const m = g.mesh(1.2); m.castShadow = false; scene.add(m); };
   const strip = ([ax, az], [bx, bz], w, a = 0, b = 0) => { const l = hypot(bx - ax, bz - az), u = (bx - ax) / l, v = (bz - az) / l, p = (d, s) => [ax + u * d - v * s, az + v * d + u * s]; return [p(a, w), p(l - b, w), p(l - b, -w), p(a, -w)]; };
   const round = ([x, z], r) => Array.from({ length: 28 }, (_, i) => [x + cos(-i * PI / 14) * r, z + sin(-i * PI / 14) * r]), layer = (w) => [...EDGES.map(([a, b]) => strip(NODES[a], NODES[b], w)), ...NODES.map((n, i) => round(n, links[i].length === 1 ? END - ROAD + w : w))];
-  flat([[[-900, 900], [900, 900], [900, -900], [-900, -900]]], 0, 0x6f9f4a); flat(layer(WALK), 0.04, 0xc6c1b4);
+  flat([[[-2600, 2600], [2600, 2600], [2600, -2600], [-2600, -2600]]], 0, 0x6f9f4a); flat(layer(WALK), 0.04, 0xc6c1b4);
   const out = (b) => (x, y, z) => [b.x + cos(b.a) * x - sin(b.a) * z, y, b.z + sin(b.a) * x + cos(b.a) * z]; // a house's own sides; its front is -z
   flat(houses.map((h) => { const f = out(h), q = (x, z) => { const p = f(x, 0, z); return [p[0], p[2]]; }; return [q(7, -12), q(18, -12), q(18, -38), q(7, -38)]; }), 0.06, 0xb5b0a4);
   flat(houses.map((h) => { const f = out(h), q = (x, z) => { const p = f(x, 0, z); return [p[0], p[2]]; }; return [q(-7.5, -12), q(-4.5, -12), q(-4.5, -31), q(-7.5, -31)]; }), 0.07, 0xc6c1b4);
