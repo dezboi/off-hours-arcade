@@ -10,11 +10,21 @@ export let STORE = null, OUT, START, FIRST, STOPS, real = false; // OUT: the top
 const WANTED = ['Mom needs a gallon of milk and a loaf of bread from the corner store.', 'Mom is out of eggs. She needs a dozen from the corner store.', 'Mom needs a stick of butter from the corner store. Dinner is already on the stove.',
   'Mom needs birthday candles from the corner store. The cake is already frosted.', 'The dog is out of food. Mom needs a bag from the corner store.', 'Mom needs a can of tomato soup from the corner store. Your brother is home sick.',
   'Mom needs batteries from the corner store. The flashlight is dead again.', 'Mom needs light bulbs from the corner store. The porch light keeps going out.', 'Mom needs tape from the corner store. She\u2019s putting up more flyers.'];
+// How Mom ends every errand, a different way each time: ordinary at first, then worried. not: an errand the line does not suit, which gets the next one instead.
+export const MOM = [{ say: '\u201cCome straight home,\u201d Mom says, \u201cand don\u2019t dawdle.\u201d' }, { say: '\u201cStraight there and straight back,\u201d Mom says. \u201cNo dawdling.\u201d', not: 'paper' }, { say: '\u201cNo stopping to play,\u201d Mom calls after you. \u201cCome straight home.\u201d' },
+  { say: 'Mom points at the clock. \u201cStraight home. Don\u2019t dawdle.\u201d' }, { say: '\u201cCome straight home,\u201d Mom says. Then she says it again.' }, { say: '\u201cDon\u2019t dawdle,\u201d Mom says. \u201cI\u2019ll be watching for you.\u201d' }, { say: 'Mom follows you out to the driveway. \u201cStraight home. Promise me.\u201d' },
+  { say: '\u201cDon\u2019t dawdle,\u201d Mom says, \u201cand don\u2019t stop for anyone. Come straight home.\u201d' }, { say: 'Mom holds on to your sleeve a little too long. \u201cCome straight home.\u201d' }, { say: '\u201cIf you hear something behind you, don\u2019t dawdle,\u201d Mom says. \u201cJust come home.\u201d' }];
+// The same when it is getting late.
+export const DUSK = ['\u201cIt\u2019s getting late,\u201d Mom says. \u201cDon\u2019t dawdle. Come straight home.\u201d', '\u201cLook how dark it\u2019s getting,\u201d Mom says. \u201cStraight home, and no dawdling.\u201d', '\u201cBe home before the street lights come on,\u201d Mom says. Then she looks outside. They\u2019re already on.'];
+// And before the park, where she warns of other things.
+export const PARK = ['\u201cStay where other kids are playing,\u201d Mom says. \u201cIf nobody\u2019s there, come home.\u201d', '\u201cDon\u2019t stay long,\u201d Mom says. \u201cAnd don\u2019t go off with anyone.\u201d', '\u201cIf anything feels wrong,\u201d Mom says, \u201cyou get on your bike and come home.\u201d', 'Mom stops you at the door. \u201cI don\u2019t like you going there by yourself. Don\u2019t stay long.\u201d'];
+// Everything said before a ride. trip, nth, dusk, play: how many store trips, ordinary errands, late trips and visits to the park there have been.
+export function tellOf(job, { trip = 0, nth = 0, dusk = 0, play = 0, late = false }) { const t = ERRANDS[job].told, m = MOM[nth % MOM.length]; return `${Array.isArray(t) ? t[trip % t.length] : t} ${job === 'park' ? PARK[play % PARK.length] : late ? DUSK[dusk % DUSK.length] : (m.not === job ? MOM[(nth + 1) % MOM.length] : m).say}`; }
 // The errands: what the kid is told before the ride, and the place it goes to (stop). After school there is more to say (then).
-export const ERRANDS = { store: { stop: 'the corner store', told: WANTED.map((w) => `${w} Ride there, then come straight home.`) },
-  school: { stop: 'school', told: 'Time for school. Ride there, then come straight home afterward.', then: 'School is out. Ride straight home.' },
-  paper: { told: 'Time for your paper route. Ride up to each house and toss a paper, then come straight home.' },
-  park: { stop: 'the park', told: 'Go play in the park, then come straight home.' } };
+export const ERRANDS = { store: { stop: 'the corner store', told: WANTED },
+  school: { stop: 'school', told: 'Time for school.', then: 'School is out. Ride straight home.' },
+  paper: { told: 'Time for your paper route. Ride up to each house and toss a paper.' },
+  park: { stop: 'the park', told: 'Go play in the park.' } };
 export let JOB = 'store'; // which errand the streets are set out for
 
 const { hypot, abs, max, min, atan2, cos, sin, PI, floor } = Math;

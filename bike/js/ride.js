@@ -2,7 +2,7 @@
 import * as THREE from '../lib/three.module.min.js';
 import { SIGNS, COLORS, shape } from './signs.js';
 import { toy } from './toys.js';
-import { SIGNS_OUT, TOYS, FIRST, STOPS, STORE, LAMPS, ERRANDS, MADE_UP, build, real } from './streets.js';
+import { SIGNS_OUT, TOYS, FIRST, STOPS, STORE, LAMPS, ERRANDS, MADE_UP, tellOf, build, real } from './streets.js';
 import { SIGHT, Sight, Kid, Creature, Ball, Errand, Trouble, steady, scared, panic } from './rules.js';
 import { Crowd, Neighbors } from './people.js';
 import { Warning } from './sound.js';
@@ -16,12 +16,13 @@ const sight = new Sight(), figs = []; let town = null, crowd, nb, folk = [], oth
 // The errands come round by themselves, a different one after every ride. Which is next is remembered.
 const ORDER = ['school', 'store', 'paper', 'park']; let job = ORDER[0]; try { const k = localStorage.getItem('ride-errand'); if (ORDER.includes(k)) job = k; } catch { /* no storage here */ }
 const keep = () => { try { localStorage.setItem('ride-errand', job); } catch { /* no storage here */ } };
-// The store has a list of things to fetch. The next trip gets the next one, in this game or a later one.
-let trips = 0; try { trips = Math.floor(+localStorage.getItem('ride-store')) || 0; } catch { /* no storage here */ }
+// The store has a list of things to fetch, and Mom has many ways to say come straight home. Each next time gets the next one, in this game or a later one: trips to the store, errands that were not late, late ones, and visits to the park.
+const count = (k) => { try { return Math.floor(+localStorage.getItem(k)) || 0; } catch { return 0; } }, more = (k, n) => { try { localStorage.setItem(k, n); } catch { /* no storage here */ } return n; };
+let trips = count('ride-store'), sent = count('ride-mom'), dusks = count('ride-late'), plays = count('ride-park');
 // Some trips to the store, but never the very first, are late in the day, and Mom says so.
 const LURK = 1 / 3; // how many of the rides home end with it standing in the kid's own safe place
 const LATE = 0.5; let late = false; const evening = () => { late = job === 'store' && trips > 0 && Math.random() < LATE; };
-const telling = () => { const t = ERRANDS[job].told; return Array.isArray(t) ? t[trips % t.length].replace('Ride there,', late ? 'It\u2019s getting late, she reminds you, so don\u2019t be long. Ride there,' : 'Ride there,') : t; }, spent = () => { if (job !== 'store') return; trips++; try { localStorage.setItem('ride-store', trips); } catch { /* no storage here */ } };
+const telling = () => tellOf(job, { trip: trips, nth: sent, dusk: dusks, play: plays, late }), spent = () => { if (job === 'store') trips = more('ride-store', trips + 1); if (job === 'park') plays = more('ride-park', plays + 1); else if (late) dusks = more('ride-late', dusks + 1); else sent = more('ride-mom', sent + 1); };
 function another() { spent(); for (let i = 0; i < ORDER.length; i++) { job = ORDER[(ORDER.indexOf(job) + 1) % ORDER.length]; if (build(current, job)) break; } evening(); keep(); }
 // Being caught ends the game: back to the splash screen, the story and the first errand.
 function afresh() { job = ORDER[0]; if (!build(current, job)) another(); evening(); setOut(); begin(); quiet(); waiting = true; told1 = false; $('over').className = 'tell'; const s = $('scroll').style; s.animation = 'none'; void $('scroll').offsetWidth; s.animation = ''; $('story').className = ''; $('splash').className = 'back'; $('enter').focus({ preventScroll: true }); }
