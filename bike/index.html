@@ -26,6 +26,7 @@ button[aria-pressed=true]{background:#17181a;color:#f4c430}
 #over{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:22px;background:#000;opacity:0;visibility:hidden;}
 #over.flash{visibility:visible;background:#fff;animation:flash .5s ease-out}
 #over.dark{opacity:1;visibility:visible;transition:opacity 1.8s ease-in}
+#over.indoors{opacity:1;visibility:visible;transition:opacity 1.2s ease-in}
 @keyframes flash{0%,14%{opacity:.88}to{opacity:0}}
 @media(prefers-reduced-motion:reduce){#over.flash{animation:none}}
 #over>*{visibility:hidden;margin:0 24px;max-width:400px;text-align:center;font-size:22px}
@@ -52,7 +53,7 @@ button:disabled{opacity:.5}
 <p id="credit" hidden>Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a></p>
 <div id="stick"><i></i></div>
 <button id="back">Look back</button>
-<div id="over" role="alert"><p id="said">The ride ends here.</p><div id="pick" hidden><label for="where">Where to ride</label><select id="where"></select><form id="byzip" hidden><input id="zip" aria-label="ZIP code" placeholder="ZIP code" inputmode="numeric" autocomplete="postal-code" maxlength="10"><button id="find">Find streets</button></form><small>A ZIP code or your location is sent, as a rough spot on the map, to OpenStreetMap’s lookup service.</small></div><button id="retry">Ride again</button></div>
+<div id="over" role="alert"><p id="said">The ride ends here.</p><div id="pick" hidden><label for="job">Errand</label><select id="job"></select><label for="where">Where to ride</label><select id="where"></select><form id="byzip" hidden><input id="zip" aria-label="ZIP code" placeholder="ZIP code" inputmode="numeric" autocomplete="postal-code" maxlength="10"><button id="find">Find streets</button></form><small>A ZIP code or your location is sent, as a rough spot on the map, to OpenStreetMap’s lookup service.</small></div><button id="retry">Ride again</button></div>
 <script type="module" src="./js/ride.js"></script>
 </body>
 </html>
