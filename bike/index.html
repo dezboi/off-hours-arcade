@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Test ride</title>
+<meta name="claude:search" content="A small rideable 3D test for a bicycle game. Steer a kid on a bike through a made-up isometric neighborhood while a molded-plastic street figure moves only when it is out of the kid's sight. Streets behind the kid and behind houses go dim. Also: bike riding prototype, creepy street sign game, stalker that moves when unseen.">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<style>
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;overflow:hidden;background:#20242c;color:#fff;color-scheme:dark;font:600 16px/1.35 "Trebuchet MS",Verdana,sans-serif;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#zoom{position:fixed;right:14px;top:76px;display:grid;gap:12px}
+#zoom button{width:48px;font-size:24px;line-height:1;padding:0}
+#note{position:fixed;left:16px;right:76px;top:76px;margin:0 auto;max-width:440px;text-align:center;pointer-events:none;text-shadow:0 1px 4px #000;transition:opacity .6s}
+nav{position:fixed;top:14px;left:14px;right:14px;display:flex;justify-content:space-between;gap:12px;pointer-events:none}
+button{pointer-events:auto;font:inherit;color:#17181a;background:#f4c430;border:3px solid #17181a;outline:3px solid #f4c430;border-radius:10px;min-height:44px;padding:4px 14px;cursor:pointer;touch-action:none}
+@media(max-width:480px){nav button{padding:4px 8px;font-size:14px}}
+button:focus-visible{outline-color:#fff}
+button[aria-pressed=true]{background:#17181a;color:#f4c430}
+#back{position:fixed;right:22px;bottom:34px;width:96px;height:96px;border-radius:50%;padding:0;line-height:1.1}
+#stick{position:fixed;width:110px;height:110px;margin:-55px 0 0 -55px;border:3px solid #fff9;border-radius:50%;pointer-events:none;display:none}
+#stick i{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:#fffc}
+#goal{position:fixed;left:16px;bottom:34px;margin:0;max-width:calc(100% - 150px);font-size:18px;pointer-events:none;text-shadow:0 1px 4px #000}
+#over{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:22px;background:#000;opacity:0;visibility:hidden;}
+#over.flash{visibility:visible;background:#fff;animation:flash .5s ease-out}
+#over.dark{opacity:1;visibility:visible;transition:opacity 1.8s ease-in}
+@keyframes flash{0%,14%{opacity:.88}to{opacity:0}}
+@media(prefers-reduced-motion:reduce){#over.flash{animation:none}}
+#over>*{visibility:hidden;margin:0 24px;max-width:400px;text-align:center;font-size:22px}
+#pick{display:grid;gap:8px}
+#pick[hidden]{display:none}
+#pick small{font-size:14px;font-weight:400}
+select{font:inherit;font-size:17px;min-height:46px;padding:4px 10px;border:3px solid #17181a;border-radius:10px;background:#fff;color:#17181a;max-width:100%}
+button:disabled{opacity:.5}
+#credit{position:fixed;left:16px;bottom:10px;margin:0;font-size:13px;font-weight:400;text-shadow:0 1px 3px #000;z-index:2}
+#credit a{color:#fff}
+#over.home{opacity:1;visibility:visible;background:#0009}
+#over.done>*{visibility:visible}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="The neighborhood. Drag to ride."></canvas>
+<nav><button id="again">Start over</button><button id="sound" aria-pressed="false">Sound on</button><button id="peek" aria-pressed="false">Show creature</button></nav>
+<div id="zoom"><button id="in" aria-label="Zoom in">+</button><button id="out" aria-label="Zoom out">−</button></div>
+<p id="note" aria-live="polite">Setting out the signs…</p>
+<p id="goal"></p>
+<p id="credit" hidden>Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a></p>
+<div id="stick"><i></i></div>
+<button id="back">Look back</button>
+<div id="over" role="alert"><p id="said">The ride ends here.</p><label id="pick" hidden>Where to ride <select id="where"></select><small>My own streets sends your rough location, to about the nearest block, to OpenStreetMap’s lookup service.</small></label><button id="retry">Ride again</button></div>
+<script type="module" src="./js/ride.js"></script>
+</body>
+</html>

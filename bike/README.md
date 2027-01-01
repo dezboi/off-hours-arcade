@@ -1,0 +1,36 @@
+# Bicycle game (no title yet)
+
+Being designed with the user since 2027-01-01. There is a small test ride; the folder is not on the landing page. The user had it put on the site unlisted on 2027-01-01, at off-hour-studios.com/bike/, to try their own streets.
+
+The user's idea, so far:
+
+- A kid rides a bicycle through an isometric neighborhood. The streets are laid out like a real neighborhood's, looked up from a GPS position. The layout does not have to be exact.
+- Somewhere in the neighborhood is a trans-dimensional creature that eats kids. It is disguised as a "Kids at Play" figure or a street sign. The kid rides through and avoids it.
+- The disguises come in a variety of colors, but each is one solid color, so it looks like molded plastic. The running kid is yellow. No brand names.
+- Colors change in the game for variety. The ball chaser is the creepiest (the user agrees).
+- Each ride is an errand. So far: going to school or coming home from it, going to play in the park, running to the corner store to get something for mother, a paper route. More to come.
+- The player tells the creature from an ordinary sign because it moves when unseen. Unseen means out of the kid's sight: behind the kid, or behind houses and hedges, the street goes dim and any figures there fade from view.
+- The very first encounter on an errand: the figure is standing there, and then the same one is on an adjoining street, further down. It keeps its shape and color so the player recognizes it.
+- After the first test ride (2027-01-01): finding the creature closer when you look back is really creepy, so keep that. The neighborhood needs other things in it: a ball, a tricycle, a red whiffle bat, to name a few. Things are not always on the street but also on the sidewalk, in a yard and so on.
+- The ball, tricycle and bat are enough for the test ride, but the real game needs many more things in the neighborhood (the user, 2027-01-01). Which ones is still to be chosen.
+- When the creature reaches the kid, the ride ends there: a brief flash, to startle, and then a fade to dark.
+- A ride begins with the player being told the errand: that the kid needs to go to school, run an errand for mother, and so on. Each errand gets its own message.
+- An arrow points to the destination, or to the next one when an errand has several. The player can take a different route, and the arrow still shows where to end up.
+- A sound warns the player that the creature is close: two low notes on a cello, in the manner of the Jaws theme. The notes are our own, since that theme is not ours to use.
+- Ideas to build (the user, 2027-01-01): a squeaky wheel when pedaling; other people walking around and sitting on porches, and kids playing in front yards, but no one else around when the entity reaches the player; errands that end in an actual parking lot where there are people, not at a random place in the middle of the street.
+
+Still open: the rest of the errands and the title.
+
+- `index.html`, `js/ride.js`: the test ride (the user's go-ahead, 2027-01-01). A made-up neighborhood, two saved real ones or the player's own streets; a stand-in kid, the sight rule and the first encounter, with the ball chaser as the creature. One short errand (to a corner store and home, with only a marker for the store). When the creature reaches the kid there is a single flash, then a slow fade to black.
+- `js/streets.js`: the streets as points and lines, and the houses, hedges, signs and toys set out along them, for any map.
+- `js/osm.js`: the real street lookup. It asks OpenStreetMap's free Overpass servers, sends only a position rounded to about a block, and turns the answer into points and lines. The servers are often busy (on 2027-01-01 about half the tries failed), so a popular game would need its own. It keeps the last map for riding with no connection. The credit to OpenStreetMap contributors must stay on screen.
+- `js/samples.js`: real neighborhoods saved ahead of time, because a private claude.ai page can neither ask for a location nor reach the map servers.
+- `js/rules.js`: what the kid can see, how the bicycle moves, and what the creature does. Nothing in it is drawn. `node bike/test.mjs` checks that the creature never moves while any part of it is in sight.
+- `js/sound.js`: the cello, made in code. It plays only while the creature is moving, quicker and louder as it nears.
+- `js/toys.js`: the ball, the tricycle and the whiffle bat.
+- `js/scenery.js`: draws the neighborhood and the kid, and dims what is out of sight.
+- `signs.html`, `js/viewer.js`: the page for looking at the eight disguises.
+- `art/`: the user's pictures. `icon-idea.jpg` (the caution sign) is for the game's icon, web and iPhone. `splash-stars.jpg` and `splash-street.jpg` could be splash screens. All for later. They read "Caution: Kids at Play, a cosmic horror game"; the user has not said whether that is the title.
+- `js/signs.js`: the eight disguises, built from the user's drawings (sizes in inches), and the colors.
+- `js/mold.js`: wraps a smooth plastic skin around soft shapes, and draws the raised lettering.
+- `lib/`: [three.js](https://threejs.org) r171, MIT licence.
