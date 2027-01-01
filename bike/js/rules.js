@@ -16,12 +16,31 @@ export class Sight {
   figure(x, z) { const d = hypot(x - this.x, z - this.z) || 1, u = -(z - this.z) / d * 2.4, v = (x - this.x) / d * 2.4; return this.point(x, z) || this.point(x + u, z + v) || this.point(x - u, z - v); } // any part of a figure
 }
 
+// Bike trouble: now and then a tire goes flat or the chain slips off, and the bicycle coasts to a stop. A flat can be ridden on, very slowly; without its chain the bicycle will not go at all.
+// Fixing it takes strokes of the pump, or a steady hand on the chain, and only works standing still and not looking over the shoulder. What has been done so far is never lost.
+export const LIMP = 4.5, STROKES = 10, STROKE = 0.42, CHAIN = 4.2; // feet a second on a flat; pushes of the pump and the seconds each takes; seconds to put the chain back on
+export class Trouble {
+  constructor(luck = Math.random) { this.luck = luck; this.kind = null; this.next = 300 + luck() * 380; this.turn = luck() < 0.5 ? 0 : 1; this.stroke = 0; this.done = 0; this.fixing = false; this.count = 0; }
+  get hold() { return this.kind === 'chain' || (this.kind && !this.stopped) || this.fixing; } // no pedaling
+  // work: the button, held or just pressed. Returns what just happened: flat, chain, stroke or fixed.
+  step(dt, kid, it, work, far = 1e9) {
+    if (!this.kind) { const away = it.phase === 'waiting' || (it.phase === 'stalking' && hypot(it.x - kid.x, it.z - kid.z) > 110); if (kid.rolled < this.next || kid.v < 13 || !away || far < 90 || kid.look > 0.3 || (it.left && it.alone < 5) || fromRoad(kid.x, kid.z) > ROAD || inLot(kid.x, kid.z, 70)) return null;
+      this.kind = this.turn++ % 2 ? 'chain' : 'flat'; Object.assign(this, { done: 0, stroke: 0, stopped: false, since: 0, came: false }); this.count++; kid.trouble = this; return this.kind; }
+    this.since += dt; if (kid.v < 0.3) this.stopped = true; const still = kid.v < 0.3 && kid.look < 0.5; let what = null; this.fixing = false;
+    if (this.kind === 'flat') { if (this.stroke > 0) { this.fixing = true; this.stroke -= dt; if (this.stroke <= 0) this.done += 1 / STROKES; } else if (work && still) { this.fixing = true; this.stroke = STROKE; what = 'stroke'; } }
+    else if (work && still) { this.fixing = true; this.done += dt / CHAIN; }
+    if (this.done > 0.999) { this.kind = null; this.fixing = false; kid.trouble = null; this.next = kid.rolled + 650 + this.luck() * 500; return 'fixed'; }
+    if (this.stopped && !this.came && it.phase === 'waiting' && this.since > 3.2 && !(it.left && it.alone < 5)) this.came = it.behind(kid); // and this is when it comes
+    return what;
+  }
+}
 export class Kid {
-  constructor() { Object.assign(this, { x: START.x, z: START.z, h: START.a, v: 0, want: START.a, look: 0, lean: 0, rolled: 0 }); }
+  constructor() { Object.assign(this, { x: START.x, z: START.z, h: START.a, v: 0, want: START.a, look: 0, lean: 0, rolled: 0, trouble: null }); }
   // go: how hard to pedal, 0 to 1. want: the way to go. back: looking over the shoulder.
   step(dt, { go = 0, want = this.h, back = false }, blocks = []) {
     this.want = want; this.look += max(-dt * 9, min(dt * 9, (back ? PI : 0) - this.look));
-    const top = (inLot(this.x, this.z) ? 15 : fromRoad(this.x, this.z) > ROAD + 6.5 ? 11 : 22) * go * (back ? 0.45 : 1); this.v += max(-26 * dt, min(13 * dt, top - this.v)); if (!go && this.v < 0.3) this.v = 0;
+    const top = (inLot(this.x, this.z) ? 15 : fromRoad(this.x, this.z) > ROAD + 6.5 ? 11 : 22) * go * (back ? 0.45 : 1) * (this.trouble?.hold ? 0 : 1), slow = this.trouble?.kind === 'flat' ? LIMP : 99, aim = min(top, slow); this.v += max((this.trouble ? -7 : -26) * dt, min(13 * dt, aim - this.v)); // with something wrong it coasts to a stop
+    if (!go && this.v < 0.3) this.v = 0;
     const d = turnTo(this.h, want), turn = this.v > 0.4 ? max(-2.9, min(2.9, d * 7)) * min(1, 0.35 + this.v / 10) : 0; this.h += abs(turn * dt) > abs(d) ? d : turn * dt; this.lean += (turn * this.v * 0.011 - this.lean) * min(1, dt * 8);
     this.x += cos(this.h) * this.v * dt; this.z += sin(this.h) * this.v * dt; this.rolled += this.v * dt;
     const bump = (px, pz) => { const along = px * cos(this.h) + pz * sin(this.h); this.x += px; this.z += pz; if (along < 0) this.v *= max(0, 1 - dt * 5); };
@@ -67,7 +86,7 @@ export class Creature {
     if (this.caught) return;
     const last = this.trail.at(-1); if (!last || hypot(last[0] - kid.x, last[1] - kid.z) > 3) { this.trail.push([kid.x, kid.z]); if (this.trail.length > 400) { this.trail.shift(); this.at--; } }
     const n = NODES.findIndex((p, i) => links[i].length > 2 && hypot(p[0] - kid.x, p[1] - kid.z) < 34); if (n < 0) this.entry = null; else if (this.entry?.n !== n) this.entry = { n, a: atan2(NODES[n][1] - kid.z, NODES[n][0] - kid.x) };
-    this.seen = sight.figure(this.x, this.z); this.safe = inLot(kid.x, kid.z, SAFE); if (this.seen) { this.hid = 0; this.met += dt; this.at = -1; } else this.hid += dt;
+    this.sight = sight; this.seen = sight.figure(this.x, this.z); this.safe = inLot(kid.x, kid.z, SAFE); if (this.seen) { this.hid = 0; this.met += dt; this.at = -1; } else this.hid += dt;
     const far = hypot(this.x - kid.x, this.z - kid.z), free = this.hid > 0.3; // the wait lets it fade from view first
     // Among people, nothing happens. It is simply not there any more once it is out of sight, and it takes a while to come back.
     if (this.safe) { this.reach = 0; this.alone = 0; this.left = true; if (free && this.phase !== 'gone') { this.phase = 'gone'; this.x = this.z = 1e5; this.at = -1; this.entry = null; } return; }
@@ -89,6 +108,10 @@ export class Creature {
   onward(kid, sight) {
     let best = null; for (const [n, list] of links.entries()) for (const l of list) { const t = (kid.x - NODES[n][0]) * cos(l.a) + (kid.z - NODES[n][1]) * sin(l.a), side = abs(-(kid.x - NODES[n][0]) * sin(l.a) + (kid.z - NODES[n][1]) * cos(l.a)); if (t < 0 || t > hypot(NODES[l.to][0] - NODES[n][0], NODES[l.to][1] - NODES[n][1]) || side > WALK || abs(turnTo(kid.h, l.a)) > 0.6) continue; if (!best || side < best.side) best = { n, l, t, side }; }
     if (!best) return false; for (let d = 128; d < 170; d += 6) for (const side of WHERE[this.turns % WHERE.length]) { const p = along(best.n, best.l, best.t + d, side); if (!p || sight.figure(p.x, p.z) || !this.fits(p.x, p.z)) continue; this.turns++; this.move(p.x, p.z, kid); return true; } return false;
+  }
+  // While the kid is stopped with bike trouble: back along the way they came, still a good way off, and out of sight.
+  behind(kid) {
+    for (let i = this.trail.length; i--;) { const [x, z] = this.trail[i], d = hypot(x - kid.x, z - kid.z); if (d < 104) continue; if (d > 138) break; for (const k of [0, 9, -9]) { const X = x + k * sin(kid.h), Z = z - k * cos(kid.h); if (this.sight?.figure(X, Z) || !this.fits(X, Z)) continue; this.move(X, Z, kid); Object.assign(this, { phase: 'stalking', at: -1, met: 0, left: false }); return true; } } return false;
   }
   fits(x, z) { return !inLot(x, z, SAFE) && clear(x, z, 4) && [...SIGNS_OUT, ...TOYS].every((s) => hypot(s.x - x, s.z - z) > 6); }
   follow(dt, kid, sight) { // along the way the kid came, off to one side at first, in from there as it gets close
