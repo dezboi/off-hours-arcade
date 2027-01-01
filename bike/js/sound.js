@@ -31,8 +31,8 @@ export class Warning {
   hush() { this.hit?.gain.setTargetAtTime(0, this.ctx.currentTime, 0.08); this.hit = null; }
   // Children playing, heard from up to 190 feet. Nothing when there are none: the quiet is the clue.
   street(far) {
-    if (!this.notes) return; const c = this.ctx, k = Math.max(0, Math.min(1, (190 - far) / 160)) ** 1.6; if (!this.yard) { const s = c.createBufferSource(), f = this.air = c.createBiquadFilter(), g = this.yard = c.createGain(); s.buffer = this.notes.play; s.loop = true; s.loopStart = 0.15; s.loopEnd = 16.15; f.type = 'lowpass'; f.frequency.value = 900; g.gain.value = 0; s.connect(f).connect(g).connect(this.all); s.start(0, 0.15); }
-    this.yard.gain.setTargetAtTime(k * 0.1, c.currentTime, 0.3); this.air.frequency.setTargetAtTime(900 + 4500 * k, c.currentTime, 0.3);
+    if (!this.notes) return; const c = this.ctx, k = Math.max(0, Math.min(1, (190 - far) / 160)) ** 1.6; if (!this.yard) { const s = c.createBufferSource(), f = this.air = c.createBiquadFilter(), g = this.yard = c.createGain(); s.buffer = this.notes.play; s.loop = true; s.loopStart = 0.15; s.loopEnd = 39.15; f.type = 'lowpass'; f.frequency.value = 900; g.gain.value = 0; s.connect(f).connect(g).connect(this.all); s.start(0, 0.15 + Math.random() * 39); } // from a different place each time
+    this.yard.gain.setTargetAtTime(k * 0.076, c.currentTime, 0.3); this.air.frequency.setTargetAtTime(900 + 4500 * k, c.currentTime, 0.3);
   }
   // The store (people, checkouts and carts) or the school (a yard full of children), muffled at first and clearer as the kid gets near. Its going quiet on the way home is the point.
   store(far, kind = 'store') {
