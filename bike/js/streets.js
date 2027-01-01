@@ -7,9 +7,9 @@ export const NODES = [], EDGES = [], links = [], houses = [], hedges = [], trees
 export const cars = [], bumps = []; // parked cars stop a bicycle but not a look; bumps is everything that stops a bicycle
 export let STORE = null, OUT, START, FIRST, STOPS, real = false; // OUT: the top of the kid's own driveway, where the ride starts. START: the spot in the street nearby that the rest is planned from. Then where the creature is first met, the errand's stops, and whether these are real streets
 // The errands: what the kid is told before the ride, and the place it goes to (stop). After school there is more to say (then).
-export const ERRANDS = { store: { title: 'The corner store', stop: 'the corner store', told: 'Mom needs something from the corner store. Ride there, then come straight home.' },
-  school: { title: 'School', stop: 'school', told: 'Time for school. Ride there, then come straight home afterward.', then: 'School is out. Ride straight home.', button: 'Ride home' },
-  paper: { title: 'Paper route', told: 'Time for your paper route. Ride up to each house and toss a paper, then come straight home.' } };
+export const ERRANDS = { store: { stop: 'the corner store', told: 'Mom needs something from the corner store. Ride there, then come straight home.' },
+  school: { stop: 'school', told: 'Time for school. Ride there, then come straight home afterward.', then: 'School is out. Ride straight home.' },
+  paper: { told: 'Time for your paper route. Ride up to each house and toss a paper, then come straight home.' } };
 export let JOB = 'store'; // which errand the streets are set out for
 
 const { hypot, abs, max, min, atan2, cos, sin, PI, floor } = Math;
