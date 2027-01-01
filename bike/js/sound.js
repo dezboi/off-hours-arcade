@@ -1,13 +1,13 @@
 // The warning: two low notes of our own (a falling pair, B flat then E), bowed on real strings. They play only while the creature is
 // on the move, and come quicker and louder as it gets closer. When it stops, or is seen, they stop.
-import { STRINGS, SQUEAK, CHAIN } from './strings.js';
+import { STRINGS, SQUEAK, CHAIN, STING } from './strings.js';
 const HEAR = 95; // how far off, in feet, it can first be heard
 export const pace = (far) => { const k = Math.max(0, Math.min(1, (HEAR - far) / (HEAR - 9))); return { gap: 1.25 - 1.03 * k ** 0.8, loud: 0.1 + 0.9 * k ** 1.5 }; }; // seconds from note to note, and how loud
 
 // A little room around the notes.
 function room(ctx, out) { const into = ctx.createGain(), wet = ctx.createGain(), r = ctx.createConvolver(), n = Math.floor(ctx.sampleRate * 1.6), b = ctx.createBuffer(2, n, ctx.sampleRate); for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 4; } r.buffer = b; wet.gain.value = 0.22; into.connect(out); into.connect(r).connect(wet).connect(out); return into; }
 // Gets the recordings ready to play.
-export async function tune(ctx) { const out = {}; await Promise.all(Object.entries({ ...STRINGS, squeak: SQUEAK, chain: CHAIN }).map(async ([k, v]) => { const d = Uint8Array.from(atob(v), (c) => c.charCodeAt(0)).buffer; out[k] = await new Promise((ok, no) => { ctx.decodeAudioData(d, ok, no); }); })); return out; }
+export async function tune(ctx) { const out = {}; await Promise.all(Object.entries({ ...STRINGS, squeak: SQUEAK, chain: CHAIN, sting: STING }).map(async ([k, v]) => { const d = Uint8Array.from(atob(v), (c) => c.charCodeAt(0)).buffer; out[k] = await new Promise((ok, no) => { ctx.decodeAudioData(d, ok, no); }); })); return out; }
 // One bowed note, n counting from the start of the approach. Slow notes are long bows; quick ones are short, and take turns so no two in a row are the same.
 export function bow(ctx, into, notes, n, when, long, loud) {
   const s = ctx.createBufferSource(), v = ctx.createGain(), soft = ctx.createBiquadFilter(), k = n % 2 ? 'E' : 'B'; s.buffer = notes[k + (long > 0.55 ? 'long' : 1 + (n >> 1) % 2)]; s.playbackRate.value = 1 + (Math.random() - 0.5) * 0.008;
@@ -19,6 +19,9 @@ export class Warning {
   wake() { if (this.ctx && this.on && !document.hidden) this.ctx.resume(); } // phones only allow sound after a touch
   start() { if (!this.ctx) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return; this.ctx = new C(); this.all = this.ctx.createGain(); const cap = this.ctx.createDynamicsCompressor(); this.all.connect(cap).connect(this.ctx.destination); this.into = room(this.ctx, this.all); tune(this.ctx).then((n) => { this.notes = n; }, () => {}); } this.wake(); }
   toggle() { this.on = !this.on; try { localStorage.setItem('ride-sound', this.on ? 'on' : 'off'); } catch { /* no storage here */ } if (this.on) this.start(); else this.ctx?.suspend(); return this.on; }
+  // The orchestra, all at once, with the flash. It starts at its first real sound, since mp3 adds a sliver of silence. Going back to the start cuts it short.
+  sting() { if (!this.notes || !this.on) return; const c = this.ctx, b = this.notes.sting, d = b.getChannelData(0); let i = 0; while (i < d.length - 1 && Math.abs(d[i]) < 0.03) i++; const s = c.createBufferSource(), g = this.hit = c.createGain(); s.buffer = b; s.connect(g).connect(this.all); s.start(0, Math.max(0, i / b.sampleRate - 0.003)); }
+  hush() { this.hit?.gain.setTargetAtTime(0, this.ctx.currentTime, 0.08); this.hit = null; }
   // The chain: runs on under everything while the kid pedals, quicker with the bike, and dies away when they coast or stop.
   chain(v, pedaling) {
     if (!this.notes) return; const c = this.ctx; if (!this.links) { const s = this.links = c.createBufferSource(), g = this.run = c.createGain(); s.buffer = this.notes.chain; s.loop = true; s.loopStart = 0.15; s.loopEnd = 4.95; g.gain.value = 0; s.connect(g).connect(this.all); s.start(0, 0.15); }
