@@ -70,7 +70,7 @@ const gold = new THREE.MeshBasicMaterial({ color: 0xffd02e }), ink = new THREE.M
 const warning = new Warning(), sayIt = () => { $('sound').textContent = warning.on ? 'Sound on' : 'Sound off'; $('sound').setAttribute('aria-pressed', !warning.on); }; sayIt(); $('sound').onclick = (e) => { warning.toggle(); sayIt(); e.currentTarget.blur(); };
 let hinted = false; const calm = matchMedia('(prefers-reduced-motion: reduce)').matches; let told = '';
 function guide(now) { const s = errand.stop; arrow.visible = !!s && !it.caught && errand.far > 24; mark.visible = !!s; const say = s ? `To ${s.name}: ${Math.max(10, Math.round(errand.far / 10) * 10)} ft` : ''; if (say !== told) $('goal').textContent = told = say.replace('To home', 'Home'); told = say; if (!s) return;
-  arrow.position.set(kid.x + Math.cos(errand.way) * 9.5, 0.4, kid.z + Math.sin(errand.way) * 9.5); arrow.rotation.y = -errand.way; mark.position.set(s.x, 0, s.z); drop3.position.y = 11 + (calm ? 0 : Math.sin(now / 300)); }
+  arrow.position.set(kid.x + Math.cos(errand.way) * 9.5, 0.4, kid.z + Math.sin(errand.way) * 9.5); arrow.rotation.y = -errand.way; mark.position.set(s.x, 0, s.z); mark.children[0].scale.setScalar(s.r ? 0.58 : 1); drop3.position.y = 11 + (calm ? 0 : Math.sin(now / 300)); }
 const bike = rider(); let last = 0, near = zoom;
 function frame(now) {
   requestAnimationFrame(frame); const dt = Math.min(0.05, (now - last) / 1000 || 0); last = now; if (!on || document.hidden) return;
