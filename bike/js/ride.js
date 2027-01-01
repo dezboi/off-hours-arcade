@@ -2,7 +2,7 @@
 import * as THREE from '../lib/three.module.min.js';
 import { SIGNS, COLORS, shape } from './signs.js';
 import { toy } from './toys.js';
-import { SIGNS_OUT, TOYS, FIRST, STOPS, STORE, LAMPS, HOME, NODES, EDGES, ERRANDS, MADE_UP, build, real } from './streets.js';
+import { SIGNS_OUT, TOYS, FIRST, STOPS, STORE, LAMPS, ERRANDS, MADE_UP, build, real } from './streets.js';
 import { SIGHT, Sight, Kid, Creature, Ball, Errand, Trouble, steady, scared, panic } from './rules.js';
 import { Crowd, Neighbors } from './people.js';
 import { Warning } from './sound.js';
@@ -63,12 +63,7 @@ $('back').addEventListener('pointerdown', (e) => { back = true; e.target.setPoin
 const KEY = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', Space: 'back' };
 addEventListener('keydown', (e) => { if (/INPUT|SELECT/.test(e.target.tagName)) return; if (e.ctrlKey || e.metaKey || e.altKey) return; if (KEY[e.code]) { e.preventDefault(); keys.add(KEY[e.code]); } if (e.code === 'KeyF' && !e.repeat) working = tapped = true; if (e.code === 'KeyP') flee(); if (e.key === '+' || e.key === '=') zoomTo(zoom * 1.25); if (e.key === '-') zoomTo(zoom / 1.25); }); addEventListener('keyup', (e) => { if (e.code === 'KeyF') working = false; keys.delete(KEY[e.code]); if (e.code === 'Space') e.preventDefault(); });
 const quiet = () => { working = tapped = false; keys.clear(); fingers.clear(); back = false; drop(); }; addEventListener('blur', quiet); document.addEventListener('visibilitychange', quiet);
-$('again').onclick = (e) => { e.currentTarget.blur(); tell(); }; // Testing aids: partway home from the store, with it already there; or with a flat tire, and it on its way.
-$('lurk').onclick = (e) => { if (!partway(e, 170)) return; it.lurk = true; $('said').textContent = 'Testing: almost home from the store.'; };
-$('flat').onclick = (e) => { if (!partway(e, 380)) return; Object.assign(trouble, { kind: 'flat', done: 0, stroke: 0, stopped: true, since: 0, came: false }); kid.trouble = trouble; $('fix').textContent = 'Pump'; mend(null); $('said').textContent = 'Testing: a flat tire on the way home from the store.'; };
-function partway(e, feet) { e.currentTarget.blur(); job = 'store'; if (!build(current, job)) return false; setOut(); tell(); errand.i = STOPS.length - 1; it.lurk = false; it.phase = 'waiting'; it.x = it.z = 1e5; let best = null; const s = HOME.stop; for (const [a, b] of EDGES) for (let t = 0.05; t < 1; t += 0.05) { const x = NODES[a][0] + (NODES[b][0] - NODES[a][0]) * t, z = NODES[a][1] + (NODES[b][1] - NODES[a][1]) * t, d = Math.hypot(x - s.x, z - s.z); if (!best || Math.abs(d - feet) < best.d) best = { x, z, d: Math.abs(d - feet) }; } Object.assign(kid, { x: best.x, z: best.z, h: Math.atan2(HOME.street.z - best.z, HOME.street.x - best.x) }); cx = kid.x; cz = kid.z; return true; }
-
-function wish() {
+$('again').onclick = (e) => { e.currentTarget.blur(); tell(); }; function wish() {
   const o = { back: back || keys.has('back'), go: 0, want: kid.h }, kx = keys.has('right') - keys.has('left'), ky = keys.has('down') - keys.has('up'), byKey = !!(kx || ky), dx = byKey ? kx : stick.dx, dy = byKey ? ky * (kx ? 0.66 : 1) : stick.dy, l = Math.hypot(dx, dy);
   kid.wary = it.phase === 'home' && it.seen; if (l > 0.18) { const r = dx, u = -dy / Math.sin(TILT); o.want = steady(kid, Math.atan2(-r * S - u * S, r * S - u * S), byKey && !(kx && ky)); o.go = Math.min(1, 0.35 + l * 0.7); } // the thumb points on the screen; this turns it into a way on the ground
   pedaling = o.go > 0 && kid.v > 1 && !kid.foot && trouble.kind !== 'chain' && !(trouble.kind && !trouble.stopped); return o;

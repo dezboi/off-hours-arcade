@@ -2,9 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Test ride</title>
-<meta name="claude:search" content="A small rideable 3D test for a bicycle game. Steer a kid on a bike through a made-up isometric neighborhood while a molded-plastic street figure moves only when it is out of the kid's sight. Streets behind the kid and behind houses go dim. Also: bike riding prototype, creepy street sign game, stalker that moves when unseen.">
-<meta name="robots" content="noindex">
+<title>Caution: Kids at Play</title>
+<meta name="description" content="Caution: Kids at Play. Ride your bike on errands through the neighborhood. Something is following you, and it only moves when you are not looking.">
 <meta name="theme-color" content="#000000">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -20,7 +19,6 @@ canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:b
 #zoom{position:fixed;right:14px;top:76px;display:grid;gap:12px}
 #panic{position:fixed;left:22px;bottom:196px;width:96px;height:96px;border-radius:50%;padding:0;line-height:1.1;background:#d3261c;color:#fff}
 #panic[hidden]{display:none}
-#lurk,#flat{position:fixed;left:14px;top:156px}#flat{top:218px}
 #zoom button{width:48px;font-size:24px;line-height:1;padding:0}
 #note{position:fixed;left:16px;right:76px;top:76px;margin:0 auto;max-width:440px;text-align:center;pointer-events:none;text-shadow:0 1px 4px #000;transition:opacity .6s}
 nav{position:fixed;top:14px;left:14px;right:14px;display:flex;justify-content:space-between;gap:12px;pointer-events:none}
@@ -90,7 +88,6 @@ button:disabled{opacity:.5}
 <body>
 <canvas id="c" aria-label="The neighborhood. Drag to ride."></canvas>
 <nav><button id="again">Start over</button><button id="sound" aria-pressed="false">Sound on</button></nav>
-<button id="lurk">At home</button><button id="flat">Flat tire</button>
 <div id="zoom"><button id="in" aria-label="Zoom in">+</button><button id="out" aria-label="Zoom out">−</button></div>
 <p id="note" aria-live="polite">Setting out the signs…</p>
 <p id="goal"></p>
@@ -102,7 +99,7 @@ button:disabled{opacity:.5}
 <div id="over" role="alert"><p id="said">The ride ends here.</p><div id="pick" hidden><label for="where">Where to ride</label><select id="where"></select><form id="byzip" hidden><input id="zip" aria-label="ZIP code" placeholder="ZIP code" inputmode="numeric" autocomplete="postal-code" maxlength="10"><button id="find">Find streets</button></form><small>A ZIP code or your location is sent, as a rough spot on the map, to OpenStreetMap’s lookup service.</small></div><button id="retry">Tap to ride</button><button id="streets">Change streets</button></div>
 <div id="splash"><img src="./art/splash-street.jpg" width="1344" height="756" alt="Caution: Kids at Play. A cosmic horror game."><button id="enter">Tap to begin</button></div>
 <div id="story"><div id="scroll"><p>Word is getting around the neighborhood that something strange is going on.</p><p>No two kids tell the same story. But every one of them says it felt like someone was chasing them.</p><p>Worried parents ordered kid-friendly caution signs, all from the same online company. Now the signs are everywhere.</p><p>But kids have started to disappear…</p></div><button id="onward">Skip</button></div>
-<script type="importmap">{"imports":{"./js/fix.js":"./js/fix.js?v=b9c94742","./js/market.js":"./js/market.js?v=aed43b01","./js/mold.js":"./js/mold.js?v=82e25dca","./js/osm.js":"./js/osm.js?v=95e3c0ac","./js/paper.js":"./js/paper.js?v=db47f667","./js/people.js":"./js/people.js?v=316a741d","./js/play.js":"./js/play.js?v=6c0d8701","./js/ride.js":"./js/ride.js?v=2dcdf9f3","./js/rules.js":"./js/rules.js?v=10ee1cc5","./js/samples.js":"./js/samples.js?v=32ba328d","./js/scenery.js":"./js/scenery.js?v=c36a5877","./js/school.js":"./js/school.js?v=d87301d8","./js/signs.js":"./js/signs.js?v=dde7f8c4","./js/sound.js":"./js/sound.js?v=b9b5ca4b","./js/streets.js":"./js/streets.js?v=16f9050c","./js/strings.js":"./js/strings.js?v=d8bb84fe","./js/toys.js":"./js/toys.js?v=6340e318","./js/viewer.js":"./js/viewer.js?v=20aa648e","./js/zips.js":"./js/zips.js?v=760f52f5","./lib/three.core.min.js":"./lib/three.core.min.js?v=b5470563","./lib/three.module.min.js":"./lib/three.module.min.js?v=7beca683"}}</script>
+<script type="importmap">{"imports":{"./js/fix.js":"./js/fix.js?v=b9c94742","./js/market.js":"./js/market.js?v=aed43b01","./js/mold.js":"./js/mold.js?v=82e25dca","./js/osm.js":"./js/osm.js?v=95e3c0ac","./js/paper.js":"./js/paper.js?v=db47f667","./js/people.js":"./js/people.js?v=316a741d","./js/play.js":"./js/play.js?v=6c0d8701","./js/ride.js":"./js/ride.js?v=5b6d9f8f","./js/rules.js":"./js/rules.js?v=10ee1cc5","./js/samples.js":"./js/samples.js?v=32ba328d","./js/scenery.js":"./js/scenery.js?v=c36a5877","./js/school.js":"./js/school.js?v=d87301d8","./js/signs.js":"./js/signs.js?v=dde7f8c4","./js/sound.js":"./js/sound.js?v=b9b5ca4b","./js/streets.js":"./js/streets.js?v=16f9050c","./js/strings.js":"./js/strings.js?v=d8bb84fe","./js/toys.js":"./js/toys.js?v=6340e318","./js/viewer.js":"./js/viewer.js?v=20aa648e","./js/zips.js":"./js/zips.js?v=760f52f5","./lib/three.core.min.js":"./lib/three.core.min.js?v=b5470563","./lib/three.module.min.js":"./lib/three.module.min.js?v=7beca683"}}</script>
 <script>
 // The splash picture answers a tap or a key even while the game is still loading, and says so if the game cannot start.
 (() => {
