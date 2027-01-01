@@ -55,6 +55,7 @@ export class Kid {
 // An arrow key points halfway between two streets, so it has a wider catch and keeps to whichever is nearer the way the kid is going.
 export function steady(kid, want, key = false) {
   const g = kid.goal; if (g && inLot(g.x, g.z) && inLot(kid.x, kid.z, 8)) { const a = atan2(g.z - kid.z, g.x - kid.x); if (abs(turnTo(want, a)) < (key ? 1 : 0.42)) return a; } // the same help into the store's lot
+  if (g?.name === 'home' && hypot(g.x - kid.x, g.z - kid.z) < 52) { const a = atan2(g.z - kid.z, g.x - kid.x); if (abs(turnTo(want, a)) < (key ? 0.9 : 0.5)) return a; } // and up the driveway
   let best = key ? 1.3 : 0.42, out = want; if (fromRoad(kid.x, kid.z) > WALK + 4) return want;
   for (const [n, list] of links.entries()) for (const l of list) { const [ax, az] = NODES[n], [bx, bz] = NODES[l.to], t = (kid.x - ax) * cos(l.a) + (kid.z - az) * sin(l.a), side = -(kid.x - ax) * sin(l.a) + (kid.z - az) * cos(l.a), turn = abs(turnTo(want, l.a)) + (key ? abs(turnTo(kid.h, l.a)) * 0.1 : 0); if (t < -WALK || t > hypot(bx - ax, bz - az) - 4 || abs(side) > WALK + 4 || turn > best) continue;
     best = turn; const over = abs(side) - 6; out = l.a - (over > 0 ? Math.sign(side) * min(0.5, over * 0.07) : 0); }
@@ -67,7 +68,7 @@ export class Errand {
   get stop() { return this.stops[this.i]; }
   get done() { return this.i >= this.stops.length; }
   look(kid) { const dx = this.stop.x - kid.x, dz = this.stop.z - kid.z; this.far = hypot(dx, dz); this.way = atan2(dz, dx); }
-  step(kid) { if (this.done) return false; this.look(kid); if (this.far > 11) return false; this.i++; return true; }
+  step(kid) { if (this.done) return false; this.look(kid); if (this.far > (this.stop.r ?? 11)) return false; this.i++; return true; }
 }
 
 // A loose ball rolls when the bicycle runs into it.

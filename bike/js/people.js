@@ -1,5 +1,5 @@
 // The people at the corner store and the school: where they are and where they are going. Nothing here is drawn. Places are feet along the lot (u) and back from the middle of the street (v).
-import { STORE, inLot, houses, links, NODES, SIGNS_OUT, TOYS, START, FIRST, along, clear } from './streets.js';
+import { STORE, HOME, inLot, houses, links, NODES, SIGNS_OUT, TOYS, START, FIRST, along, clear } from './streets.js';
 const { hypot, atan2, max, min, PI } = Math, DOOR = [0, 71];
 // way: places walked to in turn and then back again; null in the way means a wait, out of sight if it is at the door. Without a way they stand where they are and face look.
 const FOLK = { store: [
@@ -29,7 +29,7 @@ const near = (a, b) => hypot(a.x - b.x, a.z - b.z);
 export class Neighbors {
   constructor() {
     this.groups = []; let n = 0; const open = (pts, r) => pts.every((p) => clear(p.x, p.z, 1) && !inLot(p.x, p.z, 8) && near(p, START) > 26 && near(p, FIRST) > 24 && [...SIGNS_OUT, ...TOYS].every((s) => near(s, p) > r)), add = (kind, who, more = {}) => this.groups.push({ kind, who: who.map((w) => ({ f: { look: n++, small: kind === 'tag' || kind === 'catch', sit: kind === 'porch' }, step: 0, going: false, y: 0.05, ...w })), here: true, hid: 0, t: n * 1.7, ...more });
-    for (const h of houses) { const c = Math.cos(h.a), s = Math.sin(h.a), at = (x, z) => ({ x: h.x + c * x - s * z, z: h.z + s * x + c * z }), out = h.a - PI / 2, k = h.paper === undefined ? h.look % 9 : h.paper % 2; // a house's front is toward -z; out is the way it faces
+    for (const h of houses) { if (h === HOME.h) continue; const c = Math.cos(h.a), s = Math.sin(h.a), at = (x, z) => ({ x: h.x + c * x - s * z, z: h.z + s * x + c * z }), out = h.a - PI / 2, k = h.paper === undefined ? h.look % 9 : h.paper % 2; // a house's front is toward -z; out is the way it faces
       if (k < 3) { const who = (k ? [-10.4] : [-10.4, -14.6]).map((x) => ({ ...at(x, -14.6), a: out })); if (open(who, 4)) add('porch', who, { paper: h.paper }); }
       else if (k < 5) { const ring = Array.from({ length: 12 }, (_, i) => at(-9 + Math.cos(i * PI / 6) * 8, -21 + Math.sin(i * PI / 6) * 4.4)); if (open(ring, 4)) add('tag', [{}, {}], { ring: (t) => at(-9 + Math.cos(t) * 8, -21 + Math.sin(t) * 4.4) }); }
       else if (k < 6) { const [p, q] = [at(-17, -21), at(2, -21)]; if (open([p, q, at(-8, -21)], 4)) { const a = atan2(q.z - p.z, q.x - p.x); add('catch', [{ ...p, a }, { ...q, a: a + PI }], { ball: { ...at(-8, -23), y: 0 }, rest: at(-8, -23) }); } } }
