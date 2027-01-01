@@ -48,3 +48,4 @@ console.log(`ok: ${houses.length} houses, ${hedges.length} hedges; first ride`, 
   assert(!build({ nodes: [[0, 0], [90, 0]], edges: [[0, 1]], real: true }), 'one short street is not enough'); assert(build(MADE_UP)); assert(question(1, 2, 300).includes('(around:300,1,2)'));
   console.log(`lookup ok: ${map.nodes.length} points, ${map.edges.length} lines`);
 }
+{ const { findZip } = await import('./js/zips.js'), near = (z, la, lo) => { const p = findZip(z); assert(p && abs(p[0] - la) < 0.06 && abs(p[1] - lo) < 0.06, `${z} ${p}`); }; near('60634', 41.946, -87.806); near('10001-1234', 40.75, -73.997); near(' 501 '.replace(' 501 ', '90210'), 34.1, -118.41); near('02139', 42.364, -71.104); near('967010000', 21.39, -157.9); for (const bad of ['00000', '1234', 'abcde', '60634-12', '']) assert(!findZip(bad), bad); console.log('zips ok'); }
