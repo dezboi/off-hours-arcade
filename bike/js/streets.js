@@ -37,3 +37,13 @@ const spot = (from, to, d, side, id, color) => ({ ...along(from, links[from].fin
 export const SIGNS_OUT = [spot(7, 4, 66, -14, 'diamond', 'orange'), spot(7, 4, 205, 14, 'aframe', 'yellow'), spot(4, 3, 150, 14, 'runner', 'yellow'), spot(4, 5, 130, -14, 'greeter', 'teal'), spot(4, 1, 120, 14, 'aframe', 'green'), spot(3, 0, 110, -14, 'diamond', 'yellow'), spot(3, 6, 120, 14, 'greeter', 'pink'), spot(5, 8, 110, 14, 'runner', 'blue'), spot(5, 2, 120, -14, 'aframe', 'orange'), spot(7, 8, 140, -14, 'diamond', 'pink'), spot(0, 1, 140, 14, 'runner', 'red'), spot(10, 7, 70, 14, 'aframe', 'white')];
 export const START = along(7, links[7].find((l) => l.to === 4), 24, 4);
 export const FIRST = spot(7, 4, 128, 14, 'chaser', 'orange'); // the creature, where it is first met
+
+// Nothing solid, and no tree, within r feet.
+export const clear = (x, z, r) => solid.every((b) => { const dx = x - b.x, dz = z - b.z; return hypot(max(0, abs(dx * cos(b.a) + dz * sin(b.a)) - b.hx), max(0, abs(dz * cos(b.a) - dx * sin(b.a)) - b.hz)) > r; }) && trees.every((t) => hypot(t.x - x, t.z - z) > r + 2);
+// More signs, and toys, on the sidewalks, in the yards and here and there at the edge of the road.
+export const TOYS = []; {
+  const SIDES = [14, 24, 27, 14, 22, 9, 25, 15], BAG = ['ball', 'sign', 'tricycle', 'bat', 'sign', 'ball', 'tricycle', 'sign', 'bat'], IDS = ['runner', 'greeter', 'diamond', 'aframe'], HUES = ['yellow', 'red', 'green', 'blue', 'orange', 'pink', 'teal', 'purple', 'white']; let i = 0;
+  EDGES.forEach(([a, b]) => { const link = links[a].find((l) => l.to === b), l = hypot(NODES[a][0] - NODES[b][0], NODES[a][1] - NODES[b][1]); for (let d = 26 + rnd() * 12; d < l - 24; d += 24 + rnd() * 18) { const side = (SIDES[Math.floor(rnd() * 8)] + rnd() * 2) * (rnd() < 0.5 ? 1 : -1), p = along(a, link, d, side), id = BAG[i % 9];
+    if (!clear(p.x, p.z, 4) || fromRoad(p.x, p.z) < 8 || [START, FIRST, ...SIGNS_OUT, ...TOYS].some((o) => hypot(o.x - p.x, o.z - p.z) < 15)) continue; i++;
+    if (id === 'sign') SIGNS_OUT.push({ ...p, a: p.a + (rnd() < 0.5 ? PI : 0), id: IDS[Math.floor(rnd() * 4)], color: HUES[Math.floor(rnd() * 9)] }); else TOYS.push({ ...p, a: rnd() * 2 * PI, id, look: i }); } });
+}

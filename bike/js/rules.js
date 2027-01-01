@@ -1,5 +1,5 @@
 // The rules of the test ride, with nothing drawn: what the kid can see, how the bicycle moves, and what the creature does.
-import { NODES, links, along, fromRoad, turnTo, solid, SIGNS_OUT, START, FIRST, ROAD, WALK } from './streets.js';
+import { NODES, links, along, fromRoad, turnTo, solid, SIGNS_OUT, TOYS, START, FIRST, ROAD, WALK, clear } from './streets.js';
 const { hypot, abs, cos, sin, max, min, atan2, PI } = Math;
 export const SIGHT = { half: 66 * PI / 180, far: 125 }; // how far to each side, and how far ahead, the kid sees
 
@@ -33,17 +33,26 @@ export class Kid {
 }
 
 // A thumb is not exact, so a way that is nearly down a street becomes down that street, easing back to the road if the bicycle has strayed.
-export function steady(kid, want) {
-  let best = 0.42, out = want; if (fromRoad(kid.x, kid.z) > WALK + 4) return want;
-  for (const [n, list] of links.entries()) for (const l of list) { const [ax, az] = NODES[n], [bx, bz] = NODES[l.to], t = (kid.x - ax) * cos(l.a) + (kid.z - az) * sin(l.a), side = -(kid.x - ax) * sin(l.a) + (kid.z - az) * cos(l.a), turn = abs(turnTo(want, l.a)); if (t < -WALK || t > hypot(bx - ax, bz - az) - 4 || abs(side) > WALK + 4 || turn > best) continue;
+// An arrow key points halfway between two streets, so it has a wider catch and keeps to whichever is nearer the way the kid is going.
+export function steady(kid, want, key = false) {
+  let best = key ? 1.3 : 0.42, out = want; if (fromRoad(kid.x, kid.z) > WALK + 4) return want;
+  for (const [n, list] of links.entries()) for (const l of list) { const [ax, az] = NODES[n], [bx, bz] = NODES[l.to], t = (kid.x - ax) * cos(l.a) + (kid.z - az) * sin(l.a), side = -(kid.x - ax) * sin(l.a) + (kid.z - az) * cos(l.a), turn = abs(turnTo(want, l.a)) + (key ? abs(turnTo(kid.h, l.a)) * 0.1 : 0); if (t < -WALK || t > hypot(bx - ax, bz - az) - 4 || abs(side) > WALK + 4 || turn > best) continue;
     best = turn; const over = abs(side) - 6; out = l.a - (over > 0 ? Math.sign(side) * min(0.5, over * 0.07) : 0); }
   return out;
 }
 
+// A loose ball rolls when the bicycle runs into it.
+export class Ball {
+  constructor(s) { Object.assign(this, { s, x: s.x, z: s.z, vx: 0, vz: 0, r: 1.1 }); }
+  step(dt, kid) { const dx = this.x - kid.x, dz = this.z - kid.z, l = hypot(dx, dz); if (l < 2.8 && kid.v > 1) { const p = kid.v * 1.25; this.vx = cos(kid.h) * p * 0.8 + dx / (l || 1) * p * 0.45; this.vz = sin(kid.h) * p * 0.8 + dz / (l || 1) * p * 0.45; }
+    const v = hypot(this.vx, this.vz); if (!v) return 0; const k = max(0, 1 - 7 * dt / v), x = this.x + this.vx * dt, z = this.z + this.vz * dt; if (clear(x, z, 1.2)) { this.x = x; this.z = z; this.vx *= k; this.vz *= k; } else { this.vx *= -0.5; this.vz *= -0.5; } return v * dt; }
+}
+
 // The creature. It only ever moves while no part of it, where it is or where it will be, is in the kid's sight.
 export const QUICK = 14, TOUCH = 7;
+const WHERE = [[24, -24, 14, -14], [14, -14], [-27, 27, -14, 14], [9, -9, 14], [-22, 22, 14]], DRIFT = [0, 13, -20, 0, -13, 20]; // feet from the middle of the street: in a yard, on the sidewalk, in the road
 export class Creature {
-  constructor() { Object.assign(this, { x: FIRST.x, z: FIRST.z, a: FIRST.a + PI, phase: 'first', hid: 0, met: 0, moves: 0 }); this.trail = []; this.at = -1; this.entry = null; }
+  constructor(turns = 0) { Object.assign(this, { x: FIRST.x, z: FIRST.z, a: FIRST.a + PI, phase: 'first', hid: 0, met: 0, moves: 0 }); this.trail = []; this.at = -1; this.entry = null; this.turns = turns; this.off = 0; }
   step(dt, kid, sight) {
     const last = this.trail.at(-1); if (!last || hypot(last[0] - kid.x, last[1] - kid.z) > 3) { this.trail.push([kid.x, kid.z]); if (this.trail.length > 400) { this.trail.shift(); this.at--; } }
     const n = NODES.findIndex((p, i) => links[i].length > 2 && hypot(p[0] - kid.x, p[1] - kid.z) < 34); if (n < 0) this.entry = null; else if (this.entry?.n !== n) this.entry = { n, a: atan2(NODES[n][1] - kid.z, NODES[n][0] - kid.x) };
@@ -52,19 +61,21 @@ export class Creature {
     if (this.phase === 'first' && this.met > 0.7) this.phase = 'waiting';
     if (this.phase === 'second') { if (this.met > 0.7) this.phase = 'stalking'; else if (free && far > 150) this.phase = 'waiting'; }
     if (free && (this.phase === 'waiting' || (this.phase === 'stalking' && far > 140)) && this.ahead(kid, sight)) { this.phase = 'second'; this.met = 0; return; }
-    if (free && this.phase === 'stalking' && far > TOUCH) this.follow(dt, kid, sight);
+    if (free && this.phase === 'stalking' && (far > TOUCH || this.at < 0)) this.follow(dt, kid, sight);
   }
   // Further down the street the kid is turning into.
   ahead(kid, sight) {
     if (!this.entry) return false; const { n, a } = this.entry;
     for (const l of links[n]) { const bend = abs(turnTo(a, l.a)); if (bend < 0.6 || bend > 2.5 || abs(turnTo(kid.want, l.a)) > 0.95) continue;
-      for (let d = 60; d < 112; d += 6) for (const side of [14, -14]) { const p = along(n, l, d, side); if (!p || sight.figure(p.x, p.z) || SIGNS_OUT.some((s) => hypot(s.x - p.x, s.z - p.z) < 9)) continue; this.move(p.x, p.z, kid); return true; } }
+      const sides = WHERE[this.turns % WHERE.length]; for (let d = 60; d < 112; d += 6) for (const side of sides) { const p = along(n, l, d, side); if (!p || sight.figure(p.x, p.z) || !this.fits(p.x, p.z)) continue; this.turns++; this.move(p.x, p.z, kid); return true; } }
     return false;
   }
-  follow(dt, kid, sight) { // along the way the kid came
-    const T = this.trail; if (this.at < 0) { let best = 1e9; for (let i = T.length; i--;) { const d = hypot(T[i][0] - this.x, T[i][1] - this.z); if (d < best - 0.01) { best = d; this.at = i; } } }
-    let go = QUICK * dt, { x, z } = this; while (go > 0 && this.at < T.length) { const [tx, tz] = T[this.at], d = hypot(tx - x, tz - z); if (d <= go) { x = tx; z = tz; go -= d; this.at++; } else { x += (tx - x) / d * go; z += (tz - z) / d * go; go = 0; } }
-    if (!sight.figure(x, z)) this.move(x, z, kid);
+  fits(x, z) { return clear(x, z, 4) && [...SIGNS_OUT, ...TOYS].every((s) => hypot(s.x - x, s.z - z) > 6); }
+  follow(dt, kid, sight) { // along the way the kid came, off to one side at first, in from there as it gets close
+    const T = this.trail; if (this.at < 0) { let best = 1e9; for (let i = T.length; i--;) { const d = hypot(T[i][0] - this.x, T[i][1] - this.z); if (d < best - 0.01) { best = d; this.at = i; } } this.path = [...T[this.at]]; this.off = DRIFT[this.turns++ % DRIFT.length]; }
+    let go = QUICK * dt, [x, z] = this.path; if (hypot(x - kid.x, z - kid.z) <= TOUCH) return; while (go > 0 && this.at < T.length) { const [tx, tz] = T[this.at], d = hypot(tx - x, tz - z); if (d <= go) { x = tx; z = tz; go -= d; this.at++; } else { x += (tx - x) / d * go; z += (tz - z) / d * go; go = 0; } }
+    const d = hypot(x - kid.x, z - kid.z) || 1, w = this.off * max(0, min(1, (d - TOUCH) / 24)), ux = -(kid.z - z) / d, uz = (kid.x - x) / d;
+    for (const k of [1, 0.6, 0]) { const X = x + ux * w * k, Z = z + uz * w * k; if (k && !this.fits(X, Z)) continue; if (!sight.figure(X, Z)) { this.path = [x, z]; this.move(X, Z, kid); return; } }
   }
   move(x, z, kid) { this.x = x; this.z = z; this.a = atan2(kid.z - z, kid.x - x); this.moves++; }
 }

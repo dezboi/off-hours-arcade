@@ -10,7 +10,9 @@
 html,body{height:100%}
 body{margin:0;overflow:hidden;background:#20242c;color:#fff;color-scheme:dark;font:600 16px/1.35 "Trebuchet MS",Verdana,sans-serif;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
-#note{position:fixed;left:16px;right:16px;top:76px;margin:0 auto;max-width:440px;text-align:center;pointer-events:none;text-shadow:0 1px 4px #000;transition:opacity .6s}
+#zoom{position:fixed;right:14px;top:76px;display:grid;gap:12px}
+#zoom button{width:48px;font-size:24px;line-height:1;padding:0}
+#note{position:fixed;left:16px;right:76px;top:76px;margin:0 auto;max-width:440px;text-align:center;pointer-events:none;text-shadow:0 1px 4px #000;transition:opacity .6s}
 nav{position:fixed;top:14px;left:14px;right:14px;display:flex;justify-content:space-between;pointer-events:none}
 button{pointer-events:auto;font:inherit;color:#17181a;background:#f4c430;border:3px solid #17181a;outline:3px solid #f4c430;border-radius:10px;min-height:44px;padding:4px 14px;cursor:pointer;touch-action:none}
 button:focus-visible{outline-color:#fff}
@@ -23,6 +25,7 @@ button[aria-pressed=true]{background:#17181a;color:#f4c430}
 <body>
 <canvas id="c" aria-label="The neighborhood. Drag to ride."></canvas>
 <nav><button id="again">Start over</button><button id="peek" aria-pressed="false">Show creature</button></nav>
+<div id="zoom"><button id="in" aria-label="Zoom in">+</button><button id="out" aria-label="Zoom out">−</button></div>
 <p id="note" aria-live="polite">Setting out the signs…</p>
 <div id="stick"><i></i></div>
 <button id="back">Look back</button>
