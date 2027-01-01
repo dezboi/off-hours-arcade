@@ -5,7 +5,7 @@ export const MADE_UP = { nodes: [[-300, -300], [0, -320], [280, -290], [-310, -5
 export const ROAD = 11, WALK = 17, END = 25; // from the middle of the street: to the curb, to the far side of the sidewalk; and how wide a dead end is
 export const NODES = [], EDGES = [], links = [], houses = [], hedges = [], trees = [], solid = [], SIGNS_OUT = [], TOYS = [];
 export const cars = [], bumps = []; // parked cars stop a bicycle but not a look; bumps is everything that stops a bicycle
-export let STORE = null, START, FIRST, STOPS, real = false; // where the ride starts, where the creature is first met, the errand's stops, and whether these are real streets
+export let STORE = null, OUT, START, FIRST, STOPS, real = false; // OUT: the top of the kid's own driveway, where the ride starts. START: the spot in the street nearby that the rest is planned from. Then where the creature is first met, the errand's stops, and whether these are real streets
 // The errands: what the kid is told before the ride, and the place it goes to (stop). After school there is more to say (then).
 export const ERRANDS = { store: { title: 'The corner store', stop: 'the corner store', told: 'Mom needs something from the corner store. Ride there, then come straight home.' },
   school: { title: 'School', stop: 'school', told: 'Time for school. Ride there, then come straight home afterward.', then: 'School is out. Ride straight home.', button: 'Ride home' },
@@ -103,7 +103,7 @@ export function build(map, job = 'store') {
   let corner = 4; if (real) { const b = beginning(all); if (!b) return false; corner = b.n; START = { ...b.start, a: b.start.a + PI }; FIRST = { ...b.meet, a: b.meet.a + PI, id: 'chaser', color: 'orange' }; if (job !== 'paper') { STORE = findLot(all, b.n, map.places ?? []); if (!STORE) return false; } }
   else { START = along(7, links[7].find((l) => l.to === 4), 24, 4); FIRST = spot(7, 4, 128, 14, 'chaser', 'orange'); STORE = job === 'paper' ? null : job === 'school' ? lot(spot(0, 3, 125, 0), 1) : lot(spot(2, 1, 140, 0), 1);
     SIGNS_OUT.push(spot(7, 4, 66, -14, 'diamond', 'orange'), spot(7, 4, 205, 14, 'aframe', 'yellow'), spot(4, 3, 150, 14, 'runner', 'yellow'), spot(4, 5, 130, -14, 'greeter', 'teal'), spot(4, 1, 120, 14, 'aframe', 'green'), spot(3, 0, 110, -14, 'diamond', 'yellow'), spot(3, 6, 120, 14, 'greeter', 'pink'), spot(5, 8, 110, 14, 'runner', 'blue'), spot(5, 2, 120, -14, 'aframe', 'orange'), spot(7, 8, 140, -14, 'diamond', 'pink'), spot(0, 1, 140, 14, 'runner', 'red'), spot(10, 7, 70, 14, 'aframe', 'white')); }
-  HOME = house(); if (!HOME) return false; STOPS = [{ name: 'home', ...HOME.stop, a: HOME.h.a, r: 5 }]; for (const list of [trees, SIGNS_OUT]) for (let i = list.length; i--;) if (HOME.near(list[i].x, list[i].z) < 10) list.splice(i, 1);
+  HOME = house(); if (!HOME) return false; OUT = { ...HOME.stop, a: atan2(HOME.street.z - HOME.stop.z, HOME.street.x - HOME.stop.x) }; STOPS = [{ name: 'home', ...HOME.stop, a: HOME.h.a, r: 5 }]; for (const list of [trees, SIGNS_OUT]) for (let i = list.length; i--;) if (HOME.near(list[i].x, list[i].z) < 10) list.splice(i, 1);
   if (!STORE && !route(corner)) return false;
   // The store takes the place of whatever stood there.
   if (STORE) { STOPS.unshift({ name: ERRANDS[job].stop, ...STORE.at(0, 58), a: 0 }); for (const list of [houses, hedges]) for (let i = list.length; i--;) if (clash({ ...STORE.ground, hx: WIDE + 3, hz: STORE.ground.hz + 2 }, list[i])) list.splice(i, 1); for (let i = trees.length; i--;) if (inLot(trees[i].x, trees[i].z, 5)) trees.splice(i, 1);
