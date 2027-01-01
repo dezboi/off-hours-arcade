@@ -24,12 +24,15 @@ export function toMap(json, lat, lon, reach = 800) { // reach: how far from the 
   return { nodes, edges, places, real: true };
 }
 
+// The middle of the busiest knot of streets, for when a place turns out to be a field or a lake with the houses off to one side.
+export function thick(json, lat, lon) { const kx = 111320 * cos(lat * PI / 180), p = json.elements.filter((e) => e.geometry && /residential|living/.test(e.tags?.highway)).flatMap((e) => e.geometry.map((g) => [(g.lon - lon) * kx, (lat - g.lat) * 110950])), step = Math.max(1, Math.ceil(p.length / 300)); let best = null; for (let i = 0; i < p.length; i += step) { let n = 0; for (const q of p) if (hypot(q[0] - p[i][0], q[1] - p[i][1]) < 240) n++; n -= hypot(...p[i]) / 200; if (!best || n > best.n) best = { n, p: p[i] }; } return best ? [lat - best.p[1] / 110950, lon + best.p[0] / kx] : [lat, lon]; }
+
 // Only a rough position is sent, to about the nearest block, and nothing else about the player.
 export async function lookUp(lat, lon, check) {
-  const La = +lat.toFixed(3), Lo = +lon.toFixed(3); let why = 'offline';
-  for (const [m, reach] of [[300, 800], [600, 1700]]) { let json = null;
-    for (const s of [...SERVERS, ...SERVERS]) { try { const r = await fetch(s, { method: 'POST', body: new URLSearchParams({ data: question(La, Lo, m) }), signal: AbortSignal.timeout(15000) }); if (!r.ok) { why = 'busy'; continue; } json = await r.json(); break; } catch { /* try the next: they are free and often busy */ } }
-    if (!json) throw new Error(why); const map = toMap(json, La, Lo, reach); if (check(map)) return map; } // few streets: look wider once
+  const La = +lat.toFixed(3), Lo = +lon.toFixed(3); let why = 'offline'; const full = new Set(); // a server that says too many questions is left alone: asking again only makes it worse
+  for (const [m, reach] of [[300, 800], [600, 1700], [2200, 0]]) { let json = null; const tried = new Set();
+    for (const s of [...SERVERS, ...SERVERS]) { if (full.has(s)) continue; if (tried.has(s)) await new Promise((r) => setTimeout(r, 2500)); tried.add(s); try { const r = await fetch(s, { method: 'POST', body: new URLSearchParams({ data: question(La, Lo, m) }), signal: AbortSignal.timeout(15000) }); if (!r.ok) { why = 'busy'; if (r.status === 429) full.add(s); continue; } json = await r.json(); break; } catch { /* try the next: they are free and often busy */ } }
+    if (!json) throw new Error(why); for (const map of reach ? [toMap(json, La, Lo, reach)] : [900, 1700].map((r) => toMap(json, ...thick(json, La, Lo), r))) if (check(map)) return map; } // few streets: look wider, and at last go to wherever the houses are
   throw new Error('few');
 }
-export const whereAmI = () => new Promise((ok, no) => { if (!navigator.geolocation) { no(new Error('place')); return; } navigator.geolocation.getCurrentPosition((p) => ok([p.coords.latitude, p.coords.longitude]), () => no(new Error('place')), { timeout: 15000, maximumAge: 600000 }); });
+export const whereAmI = () => new Promise((ok, no) => { if (!navigator.geolocation) { no(new Error('spot')); return; } navigator.geolocation.getCurrentPosition((p) => ok([p.coords.latitude, p.coords.longitude]), (e) => no(new Error(e.code === 1 ? 'place' : 'spot')), { timeout: 20000, maximumAge: 600000 }); });

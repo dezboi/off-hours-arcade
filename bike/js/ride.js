@@ -29,7 +29,7 @@ canvas.addEventListener('pointermove', (e) => { if (fingers.has(e.pointerId)) fi
 const drop = (e) => { if (e) fingers.delete(e.pointerId); if (e && e.pointerId !== stick.id) return; stick.id = null; stick.dx = stick.dy = 0; $('stick').style.display = 'none'; }; for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(t, drop);
 $('back').addEventListener('pointerdown', (e) => { back = true; e.target.setPointerCapture(e.pointerId); }); for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) $('back').addEventListener(t, () => { back = false; }); addEventListener('contextmenu', (e) => e.preventDefault());
 const KEY = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', Space: 'back' };
-addEventListener('keydown', (e) => { if (e.ctrlKey || e.metaKey || e.altKey) return; if (KEY[e.code]) { e.preventDefault(); keys.add(KEY[e.code]); } if (e.key === '+' || e.key === '=') zoomTo(zoom * 1.25); if (e.key === '-') zoomTo(zoom / 1.25); }); addEventListener('keyup', (e) => { keys.delete(KEY[e.code]); if (e.code === 'Space') e.preventDefault(); });
+addEventListener('keydown', (e) => { if (/INPUT|SELECT/.test(e.target.tagName)) return; if (e.ctrlKey || e.metaKey || e.altKey) return; if (KEY[e.code]) { e.preventDefault(); keys.add(KEY[e.code]); } if (e.key === '+' || e.key === '=') zoomTo(zoom * 1.25); if (e.key === '-') zoomTo(zoom / 1.25); }); addEventListener('keyup', (e) => { keys.delete(KEY[e.code]); if (e.code === 'Space') e.preventDefault(); });
 const quiet = () => { keys.clear(); fingers.clear(); back = false; drop(); }; addEventListener('blur', quiet); document.addEventListener('visibilitychange', quiet);
 $('again').onclick = (e) => { e.currentTarget.blur(); tell(); }; $('peek').onclick = (e) => { peek = !peek; e.currentTarget.setAttribute('aria-pressed', peek); e.currentTarget.blur(); };
 function wish() {
@@ -71,16 +71,21 @@ function setOut() {
   if (town) { scene.remove(town); town.traverse((o) => { if (o.userData.own) o.geometry?.dispose(); o.material?.dispose(); }); } town = new THREE.Group(); scenery(town); town.traverse((o) => { o.userData.own = true; }); scene.add(town); figs.length = 0;
   toys = TOYS.map((s) => (s.id === 'ball' ? new Ball(s) : { s, x: s.x, z: s.z })); firm = [...SIGNS_OUT, ...TOYS.filter((t) => t.id === 'tricycle')]; for (const s of SIGNS_OUT) figure(s); for (const b of toys) lay(b); figure(FIRST, true); $('credit').hidden = !real;
 }
-// Where to ride: the made-up streets, a saved real place, or the streets around the player.
-const where = $('where'), SAVED = 'ride-my-streets', WHY = { place: 'Could not find where you are. Allow location for this page, or pick another place.', offline: 'Could not reach the map service. Check your connection, or pick another place.', busy: 'The map service is busy. Try again in a minute.', few: 'There are not enough streets around there to ride.' }; let chosen = 'made';
-where.innerHTML = `<option value="made">Made-up streets</option>${SAMPLES.map((s, i) => `<option value="${i}">${s.name}</option>`).join('')}<option value="mine">My own streets</option>`;
+// Where to ride: the made-up streets, a saved real place, the streets around a ZIP code, or the streets around the player.
+const where = $('where'), zip = $('zip'), SAVED = 'ride-my-streets', HERE = 'off-hour-studios.com/bike', WHY = { boxed: `Looking up streets only works on the website: ${HERE}`, place: 'This page is not allowed to see your location. Turn location on for your browser, or enter a ZIP code.', spot: 'Your device could not work out where you are. Enter a ZIP code instead.', zip: 'There is no such US ZIP code. It should look like 60634 or 60634-1234.', offline: 'Could not reach the map service. Check your connection and try again.', busy: 'The map service is busy. Try again in a minute.', few: 'There are not enough streets around there to ride.' }; let chosen = 'made', current = MADE_UP;
+where.innerHTML = `<option value="made">Made-up streets</option>${SAMPLES.map((s, i) => `<option value="${i}">${s.name}</option>`).join('')}<option value="zip">A ZIP code</option><option value="mine">Where I am now</option>`;
 async function ride(at) {
-  let map = at === 'made' ? MADE_UP : SAMPLES[at]?.map, trouble = ''; $('retry').disabled = where.disabled = true;
-  if (at === 'mine') { $('said').textContent = 'Looking up the streets around you…'; try { map = await lookUp(...await whereAmI(), build); try { localStorage.setItem(SAVED, JSON.stringify(map)); } catch { /* no room */ } } catch (e) { trouble = WHY[e.message] ?? WHY.offline; try { map = JSON.parse(localStorage.getItem(SAVED)); } catch { /* none kept */ } if (map) trouble = ''; } } // last time's streets still work with no connection
-  if (!map || !build(map)) { trouble ||= WHY.few; where.value = chosen; build(chosen === 'made' ? MADE_UP : SAMPLES[chosen]?.map ?? MADE_UP); } else chosen = at;
-  $('retry').disabled = where.disabled = false; setOut(); tell(); if (trouble) $('said').textContent = trouble;
+  const busy = (b) => { for (const o of [$('retry'), where, zip, $('find')]) o.disabled = b; }, tag = at === 'zip' ? zip.value.replace(/\D/g, '').slice(0, 5) : at; let map = at === 'made' ? MADE_UP : SAMPLES[at]?.map, trouble = ''; busy(true);
+  if (at === 'mine' || at === 'zip') {
+    $('said').textContent = 'Looking up the streets…';
+    try { if (self !== top) throw new Error('boxed'); const p = at === 'mine' ? await whereAmI() : (await import('./zips.js')).findZip(zip.value); if (!p) throw new Error('zip'); map = await lookUp(...p, build); try { localStorage.setItem(SAVED, JSON.stringify({ tag, map })); } catch { /* no room */ } }
+    catch (e) { trouble = WHY[e.message] ?? WHY.offline; try { const old = JSON.parse(localStorage.getItem(SAVED)); if (old?.tag === tag && build(old.map)) { map = old.map; trouble = ''; } } catch { /* none kept */ } } // last time's streets still work with no connection
+  }
+  if (map && build(map)) { chosen = at; current = map; } else { trouble ||= WHY.few; build(current); if (at !== 'zip') where.value = chosen; if (trouble === WHY.place || trouble === WHY.spot) where.value = 'zip'; }
+  busy(false); $('byzip').hidden = where.value !== 'zip'; setOut(); tell(); if (trouble) $('said').textContent = trouble;
 }
-where.onchange = () => ride(where.value);
+where.onchange = () => { $('byzip').hidden = where.value !== 'zip'; if (where.value === 'zip') zip.focus(); else ride(where.value); };
+$('byzip').onsubmit = (e) => { e.preventDefault(); zip.blur(); ride('zip'); };
 scene.add(bike); requestAnimationFrame(frame);
 const todo = [...new Set(['chaser', 'runner', 'diamond', 'aframe', 'greeter'])], total = todo.length + 1; // mold the figures one at a time, so the page can say how it is going
 const next = () => { const id = todo.shift(); if (id) { shape(SIGNS.find((s) => s.id === id)); $('note').textContent = `Setting out the signs… ${total - todo.length} of ${total}`; setTimeout(next, 20); return; }

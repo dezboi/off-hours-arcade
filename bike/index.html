@@ -31,6 +31,9 @@ button[aria-pressed=true]{background:#17181a;color:#f4c430}
 #over>*{visibility:hidden;margin:0 24px;max-width:400px;text-align:center;font-size:22px}
 #pick{display:grid;gap:8px}
 #pick[hidden]{display:none}
+#byzip{display:flex;gap:8px;justify-content:center}
+#byzip[hidden]{display:none}
+#zip{font:inherit;font-size:17px;width:8.5em;min-height:46px;padding:4px 10px;border:3px solid #17181a;border-radius:10px;background:#fff;color:#17181a}
 #pick small{font-size:14px;font-weight:400}
 select{font:inherit;font-size:17px;min-height:46px;padding:4px 10px;border:3px solid #17181a;border-radius:10px;background:#fff;color:#17181a;max-width:100%}
 button:disabled{opacity:.5}
@@ -49,7 +52,7 @@ button:disabled{opacity:.5}
 <p id="credit" hidden>Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a></p>
 <div id="stick"><i></i></div>
 <button id="back">Look back</button>
-<div id="over" role="alert"><p id="said">The ride ends here.</p><label id="pick" hidden>Where to ride <select id="where"></select><small>My own streets sends your rough location, to about the nearest block, to OpenStreetMap’s lookup service.</small></label><button id="retry">Ride again</button></div>
+<div id="over" role="alert"><p id="said">The ride ends here.</p><div id="pick" hidden><label for="where">Where to ride</label><select id="where"></select><form id="byzip" hidden><input id="zip" aria-label="ZIP code" placeholder="ZIP code" inputmode="numeric" autocomplete="postal-code" maxlength="10"><button id="find">Find streets</button></form><small>A ZIP code or your location is sent, as a rough spot on the map, to OpenStreetMap’s lookup service.</small></div><button id="retry">Ride again</button></div>
 <script type="module" src="./js/ride.js"></script>
 </body>
 </html>
