@@ -1,5 +1,5 @@
 // The rules of the test ride, with nothing drawn: what the kid can see, how the bicycle moves, and what the creature does.
-import { NODES, links, along, fromRoad, turnTo, solid, SIGNS_OUT, TOYS, START, FIRST, ROAD, WALK, clear, bumps, inLot, SAFE } from './streets.js';
+import { NODES, links, along, fromRoad, turnTo, solid, SIGNS_OUT, TOYS, OUT, HOME, FIRST, ROAD, WALK, clear, bumps, inLot, SAFE } from './streets.js';
 const { hypot, abs, cos, sin, max, min, atan2, PI } = Math;
 export const SIGHT = { half: 66 * PI / 180, far: 125 }; // how far to each side, and how far ahead, the kid sees
 
@@ -35,7 +35,7 @@ export class Trouble {
   }
 }
 export class Kid {
-  constructor() { Object.assign(this, { x: START.x, z: START.z, h: START.a, v: 0, want: START.a, look: 0, lean: 0, rolled: 0, trouble: null }); }
+  constructor(at = OUT) { Object.assign(this, { x: at.x, z: at.z, h: at.a, v: 0, want: at.a, look: 0, lean: 0, rolled: 0, trouble: null }); }
   // go: how hard to pedal, 0 to 1. want: the way to go. back: looking over the shoulder.
   step(dt, { go = 0, want = this.h, back = false }, blocks = []) {
     this.want = want; this.look += max(-dt * 9, min(dt * 9, (back ? PI : 0) - this.look));
@@ -56,6 +56,7 @@ export class Kid {
 export function steady(kid, want, key = false) {
   const g = kid.goal; if (g && inLot(g.x, g.z) && inLot(kid.x, kid.z, 8)) { const a = atan2(g.z - kid.z, g.x - kid.x); if (abs(turnTo(want, a)) < (key ? 1 : 0.42)) return a; } // the same help into the store's lot
   if (g?.name === 'home' && hypot(g.x - kid.x, g.z - kid.z) < 52) { const a = atan2(g.z - kid.z, g.x - kid.x); if (abs(turnTo(want, a)) < (key ? 0.9 : 0.5)) return a; } // and up the driveway
+  if (g && g.name !== 'home' && HOME.near(kid.x, kid.z) < 8 && fromRoad(kid.x, kid.z) > 5 && hypot(kid.x - HOME.stop.x, kid.z - HOME.stop.z) < 30) { const a = atan2(HOME.street.z - kid.z, HOME.street.x - kid.x); if (abs(turnTo(want, a)) < (key ? 1.7 : 0.8)) return a; } // and down it at the start
   let best = key ? 1.3 : 0.42, out = want; if (fromRoad(kid.x, kid.z) > WALK + 4) return want;
   for (const [n, list] of links.entries()) for (const l of list) { const [ax, az] = NODES[n], [bx, bz] = NODES[l.to], t = (kid.x - ax) * cos(l.a) + (kid.z - az) * sin(l.a), side = -(kid.x - ax) * sin(l.a) + (kid.z - az) * cos(l.a), turn = abs(turnTo(want, l.a)) + (key ? abs(turnTo(kid.h, l.a)) * 0.1 : 0); if (t < -WALK || t > hypot(bx - ax, bz - az) - 4 || abs(side) > WALK + 4 || turn > best) continue;
     best = turn; const over = abs(side) - 6; out = l.a - (over > 0 ? Math.sign(side) * min(0.5, over * 0.07) : 0); }
@@ -93,6 +94,8 @@ export class Creature {
     if (this.safe) { this.reach = 0; this.alone = 0; this.left = true; if (free && this.phase !== 'gone') { this.phase = 'gone'; this.x = this.z = 1e5; this.at = -1; this.entry = null; } return; }
     if (this.phase === 'gone') { this.phase = 'waiting'; } if (this.left && this.phase === 'waiting') { this.alone += dt; if (this.alone > 14 && this.onward(kid, sight)) { this.phase = 'second'; this.met = 0; this.left = false; return; } }
     this.reach = !this.seen && !this.company && this.phase === 'stalking' && far < TOUCH + 1.5 ? this.reach + dt : 0; if (this.reach > GRACE) { this.caught = true; return; } // a look back in time stops it, and so does anyone else in view (company)
+    // Not met yet, and the kid is riding some other way: it is standing ahead of them on that street instead.
+    if (this.phase === 'first' && !this.met && free) { this.astray = fromRoad(kid.x, kid.z) < 8 && kid.v > 8 && abs(turnTo(kid.h, atan2(this.z - kid.z, this.x - kid.x))) > 1.75 ? (this.astray || 0) + dt : 0; if ((this.astray > 0.6 || (far > 230 && kid.v > 8)) && (this.ahead(kid, sight) || this.onward(kid, sight))) this.astray = 0; return; }
     if (this.phase === 'first' && this.met > 0.7) this.phase = 'waiting';
     if (this.phase === 'second') { if (this.met > 0.7) this.phase = 'stalking'; else if (free && far > 150) this.phase = 'waiting'; }
     if (free && (this.phase === 'waiting' || (this.phase === 'stalking' && far > 140)) && this.ahead(kid, sight)) { this.phase = 'second'; this.met = 0; return; }
