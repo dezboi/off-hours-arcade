@@ -89,3 +89,5 @@ for (const q of (await import('./js/samples.js')).SAMPLES) { const m = await imp
   console.log(`lookup ok: ${map.nodes.length} points, ${map.edges.length} lines`);
 }
 { const { findZip } = await import('./js/zips.js'), near = (z, la, lo) => { const p = findZip(z); assert(p && abs(p[0] - la) < 0.06 && abs(p[1] - lo) < 0.06, `${z} ${p}`); }; near('60634', 41.946, -87.806); near('10001-1234', 40.75, -73.997); near(' 501 '.replace(' 501 ', '90210'), 34.1, -118.41); near('02139', 42.364, -71.104); near('967010000', 21.39, -157.9); for (const bad of ['00000', '1234', 'abcde', '60634-12', '']) assert(!findZip(bad), bad); console.log('zips ok'); }
+// Every script's address matches its contents, so browsers never mix old files with new ones.
+{ const { execFileSync } = await import('node:child_process'); execFileSync(process.execPath, [new URL('./stamp.mjs', import.meta.url).pathname, '--check'], { stdio: 'inherit' }); console.log('stamps ok'); }
