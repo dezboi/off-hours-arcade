@@ -37,8 +37,8 @@ export class Warning {
     if (!this.notes) return; const c = this.ctx, k = near(far); if (this.kind !== kind) { const old = this.source; if (old) { this.shop.gain.cancelScheduledValues(c.currentTime); old.stop(); } this.kind = kind; const s = this.source = c.createBufferSource(), f = this.door = c.createBiquadFilter(), g = this.shop = c.createGain(); s.buffer = this.notes[kind === 'school' ? 'school' : 'market']; s.loop = true; s.loopStart = 0.15; s.loopEnd = 16.15; f.type = 'lowpass'; f.frequency.value = 500; g.gain.value = 0; s.connect(f).connect(g).connect(this.all); s.start(0, 0.15); }
     this.shop.gain.setTargetAtTime(k * 0.12, c.currentTime, 0.25); this.door.frequency.setTargetAtTime(500 + 5500 * k, c.currentTime, 0.25);
   }
-  // The school bell, once, as the kid gets there.
-  ring() { if (!this.notes || !this.on) return; const s = this.ctx.createBufferSource(), v = this.hit = this.ctx.createGain(); s.buffer = this.notes.bell; v.gain.value = 0.14; s.connect(v).connect(this.into); s.start(); }
+  // The school bell, once, as the kid gets there. No echo: it is outdoors.
+  ring() { if (!this.notes || !this.on) return; const s = this.ctx.createBufferSource(), v = this.hit = this.ctx.createGain(); s.buffer = this.notes.bell; v.gain.value = 0.14; s.connect(v).connect(this.all); s.start(); }
   // The chain: runs on under everything while the kid pedals, quicker with the bike, and dies away when they coast or stop.
   chain(v, pedaling) {
     if (!this.notes) return; const c = this.ctx; if (!this.links) { const s = this.links = c.createBufferSource(), g = this.run = c.createGain(); s.buffer = this.notes.chain; s.loop = true; s.loopStart = 0.15; s.loopEnd = 4.95; g.gain.value = 0; s.connect(g).connect(this.all); s.start(0, 0.15); }
