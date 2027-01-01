@@ -20,6 +20,8 @@ button{pointer-events:auto;font:inherit;color:#17181a;background:#f4c430;border:
 button:focus-visible{outline-color:#fff}
 button[aria-pressed=true]{background:#17181a;color:#f4c430}
 #back{position:fixed;right:22px;bottom:34px;width:96px;height:96px;border-radius:50%;padding:0;line-height:1.1}
+#fix{position:fixed;left:22px;bottom:84px;width:96px;height:96px;border-radius:50%;padding:0;line-height:1.1;background:conic-gradient(#7ed36b var(--done,0%),#f4c430 0)}
+#fix[hidden]{display:none}
 #stick{position:fixed;width:110px;height:110px;margin:-55px 0 0 -55px;border:3px solid #fff9;border-radius:50%;pointer-events:none;display:none}
 #stick i{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:#fffc}
 #goal{position:fixed;left:16px;bottom:34px;margin:0;max-width:calc(100% - 150px);font-size:18px;pointer-events:none;text-shadow:0 1px 4px #000}
@@ -52,6 +54,7 @@ button:disabled{opacity:.5}
 <p id="goal"></p>
 <p id="credit" hidden>Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a></p>
 <div id="stick"><i></i></div>
+<button id="fix" hidden>Pump</button>
 <button id="back">Look back</button>
 <div id="over" role="alert"><p id="said">The ride ends here.</p><div id="pick" hidden><label for="job">Errand</label><select id="job"></select><label for="where">Where to ride</label><select id="where"></select><form id="byzip" hidden><input id="zip" aria-label="ZIP code" placeholder="ZIP code" inputmode="numeric" autocomplete="postal-code" maxlength="10"><button id="find">Find streets</button></form><small>A ZIP code or your location is sent, as a rough spot on the map, to OpenStreetMap’s lookup service.</small></div><button id="retry">Ride again</button></div>
 <script type="module" src="./js/ride.js"></script>

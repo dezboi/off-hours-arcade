@@ -29,24 +29,25 @@ const near = (a, b) => hypot(a.x - b.x, a.z - b.z);
 export class Neighbors {
   constructor() {
     this.groups = []; let n = 0; const open = (pts, r) => pts.every((p) => clear(p.x, p.z, 1) && !inLot(p.x, p.z, 8) && near(p, START) > 26 && near(p, FIRST) > 24 && [...SIGNS_OUT, ...TOYS].every((s) => near(s, p) > r)), add = (kind, who, more = {}) => this.groups.push({ kind, who: who.map((w) => ({ f: { look: n++, small: kind === 'tag' || kind === 'catch', sit: kind === 'porch' }, step: 0, going: false, y: 0.05, ...w })), here: true, hid: 0, t: n * 1.7, ...more });
-    for (const h of houses) { const c = Math.cos(h.a), s = Math.sin(h.a), at = (x, z) => ({ x: h.x + c * x - s * z, z: h.z + s * x + c * z }), out = h.a - PI / 2, k = h.look % 9; // a house's front is toward -z; out is the way it faces
-      if (k < 3) { const who = (k ? [-10.4] : [-10.4, -14.6]).map((x) => ({ ...at(x, -14.6), a: out })); if (open(who, 4)) add('porch', who); }
+    for (const h of houses) { const c = Math.cos(h.a), s = Math.sin(h.a), at = (x, z) => ({ x: h.x + c * x - s * z, z: h.z + s * x + c * z }), out = h.a - PI / 2, k = h.paper === undefined ? h.look % 9 : h.paper % 2; // a house's front is toward -z; out is the way it faces
+      if (k < 3) { const who = (k ? [-10.4] : [-10.4, -14.6]).map((x) => ({ ...at(x, -14.6), a: out })); if (open(who, 4)) add('porch', who, { paper: h.paper }); }
       else if (k < 5) { const ring = Array.from({ length: 12 }, (_, i) => at(-9 + Math.cos(i * PI / 6) * 8, -21 + Math.sin(i * PI / 6) * 4.4)); if (open(ring, 4)) add('tag', [{}, {}], { ring: (t) => at(-9 + Math.cos(t) * 8, -21 + Math.sin(t) * 4.4) }); }
       else if (k < 6) { const [p, q] = [at(-17, -21), at(2, -21)]; if (open([p, q, at(-8, -21)], 4)) { const a = atan2(q.z - p.z, q.x - p.x); add('catch', [{ ...p, a }, { ...q, a: a + PI }], { ball: { ...at(-8, -23), y: 0 }, rest: at(-8, -23) }); } } }
     // Walkers keep to a stretch of sidewalk with nothing standing on it, and turn back at its ends.
     links.forEach((list, i) => { for (const l of list) { if (l.to < i) continue; const long = hypot(NODES[l.to][0] - NODES[i][0], NODES[l.to][1] - NODES[i][1]); for (const side of [13, -13, 15.8, -15.8]) { let from = 24, best = null; for (let d = 24; d <= long - 20; d += 3) { const p = along(i, l, d, side); if (!p || !open([p], 3.4) || d + 3 > long - 20) { if (d - from > 66 && (!best || d - from > best[1] - best[0])) best = [from, d - 3]; from = d + 3; } }
       if (best && (i + l.to + (side > 0)) % 2 === 0) { const [a, b] = best; add('walk', [{ d: a + (b - a) * ((n * 0.37) % 1), dir: n % 2 ? 1 : -1 }], { way: (d) => along(i, l, d, side), a, b }); break; } } } });
-    for (const g of this.groups) this.act(g, 0, { x: 1e6, z: 1e6 });
+    // On the paper route they go in one by one as the papers go out (late: how much of the route each one sees). Someone is at the first three houses; by the time the kid gets to the others, nobody is.
+    this.groups.forEach((g, i) => { g.late = g.paper === undefined ? 0.1 + 0.6 * ((i * 0.618) % 1) : g.paper < 3 ? (g.paper + 0.6) / 6 : (g.paper - 1.4) / 6; this.act(g, 0, { x: 1e6, z: 1e6 }); });
   }
   act(g, dt, kid) { g.t += dt;
     if (g.kind === 'tag') g.who.forEach((p, i) => { const t = g.t * 1.15 + i * 2.3 + Math.sin(g.t * 0.9 + i) * 0.35, q = g.ring(t), r = g.ring(t + 0.05); Object.assign(p, q, { a: atan2(r.z - q.z, r.x - q.x), going: true }); p.step += 7.5 * dt; });
     if (g.kind === 'catch') { const u = g.t % 3.2, back = u >= 1.6, k = min(1, (u % 1.6) / 1.05), [p, q] = back ? [g.who[1], g.who[0]] : g.who; Object.assign(g.ball, { x: p.x + (q.x - p.x) * (0.1 + 0.8 * k), z: p.z + (q.z - p.z) * (0.1 + 0.8 * k), y: 3 + 5 * Math.sin(PI * k) }); }
     if (g.kind === 'walk') { const [p] = g.who, ahead = g.way(p.d + p.dir * 4); p.going = !(ahead && near(ahead, kid) < 5); if (p.going) { p.d += p.dir * 4.4 * dt; p.step += 4.4 * dt; } if (p.d > g.b) p.dir = -1; if (p.d < g.a) p.dir = 1; const q = g.way(p.d); Object.assign(p, { x: q.x, z: q.z, a: q.a + (p.dir < 0 ? PI : 0) }); }
   }
-  // Nobody is about near the creature, nobody at all once it is close to the kid, and on the way home (left) nobody except around the store.
-  lonely(p, it, kid, left) { if (left && near(p, STORE.front) > 220) return true; if (it.phase === 'stalking') return near(it, kid) < 80 || near(it, p) < 130; return it.phase === 'second' && near(it, p) < 110; }
+  // Nobody is about near the creature, nobody at all once it is close to the kid, and on the way home (left) nobody except around the store. On the paper route left is how much of it is done.
+  lonely(g, it, kid, left) { const [p] = g.who; if (STORE ? left && near(p, STORE.front) > 220 : left > g.late) return true; if (it.phase === 'stalking') return near(it, kid) < 80 || near(it, p) < 130; return it.phase === 'second' && near(it, p) < 110; }
   step(dt, kid, sight, it, left) {
-    this.company = false; for (const g of this.groups) { const seen = g.who.some((p) => sight.figure(p.x, p.z)); g.hid = seen ? 0 : g.hid + dt; const gone = this.lonely(g.who[0], it, kid, left);
+    this.company = false; for (const g of this.groups) { const seen = g.who.some((p) => sight.figure(p.x, p.z)); g.hid = seen ? 0 : g.hid + dt; const gone = this.lonely(g, it, kid, left);
       if (g.here) { if (seen) this.company = true; if (gone && g.hid > 0.4) { g.here = false; if (g.ball) Object.assign(g.ball, g.rest, { y: 0 }); } else this.act(g, dt, kid); } else if (!gone && !seen && near(g.who[0], kid) > 145) g.here = true; }
   }
   get blocks() { return this.groups.flatMap((g) => (g.here ? g.who : [])); }
