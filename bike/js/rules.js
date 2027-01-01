@@ -49,15 +49,17 @@ export class Ball {
 }
 
 // The creature. It only ever moves while no part of it, where it is or where it will be, is in the kid's sight.
-export const QUICK = 14, TOUCH = 7;
+export const QUICK = 14, TOUCH = 7, GRACE = 1.5; // feet a second; how near it comes; how long it waits there, unseen, before it takes the kid
 const WHERE = [[24, -24, 14, -14], [14, -14], [-27, 27, -14, 14], [9, -9, 14], [-22, 22, 14]], DRIFT = [0, 13, -20, 0, -13, 20]; // feet from the middle of the street: in a yard, on the sidewalk, in the road
 export class Creature {
-  constructor(turns = 0) { Object.assign(this, { x: FIRST.x, z: FIRST.z, a: FIRST.a + PI, phase: 'first', hid: 0, met: 0, moves: 0 }); this.trail = []; this.at = -1; this.entry = null; this.turns = turns; this.off = 0; }
+  constructor(turns = 0) { Object.assign(this, { x: FIRST.x, z: FIRST.z, a: FIRST.a + PI, phase: 'first', hid: 0, met: 0, moves: 0 }); this.trail = []; this.at = -1; this.entry = null; this.turns = turns; this.reach = 0; this.caught = false; this.off = 0; }
   step(dt, kid, sight) {
+    if (this.caught) return;
     const last = this.trail.at(-1); if (!last || hypot(last[0] - kid.x, last[1] - kid.z) > 3) { this.trail.push([kid.x, kid.z]); if (this.trail.length > 400) { this.trail.shift(); this.at--; } }
     const n = NODES.findIndex((p, i) => links[i].length > 2 && hypot(p[0] - kid.x, p[1] - kid.z) < 34); if (n < 0) this.entry = null; else if (this.entry?.n !== n) this.entry = { n, a: atan2(NODES[n][1] - kid.z, NODES[n][0] - kid.x) };
     this.seen = sight.figure(this.x, this.z); if (this.seen) { this.hid = 0; this.met += dt; this.at = -1; } else this.hid += dt;
     const far = hypot(this.x - kid.x, this.z - kid.z), free = this.hid > 0.3; // the wait lets it fade from view first
+    this.reach = !this.seen && this.phase === 'stalking' && far < TOUCH + 1.5 ? this.reach + dt : 0; if (this.reach > GRACE) { this.caught = true; return; } // a look back in time stops it
     if (this.phase === 'first' && this.met > 0.7) this.phase = 'waiting';
     if (this.phase === 'second') { if (this.met > 0.7) this.phase = 'stalking'; else if (free && far > 150) this.phase = 'waiting'; }
     if (free && (this.phase === 'waiting' || (this.phase === 'stalking' && far > 140)) && this.ahead(kid, sight)) { this.phase = 'second'; this.met = 0; return; }
@@ -72,10 +74,10 @@ export class Creature {
   }
   fits(x, z) { return clear(x, z, 4) && [...SIGNS_OUT, ...TOYS].every((s) => hypot(s.x - x, s.z - z) > 6); }
   follow(dt, kid, sight) { // along the way the kid came, off to one side at first, in from there as it gets close
-    const T = this.trail; if (this.at < 0) { let best = 1e9; for (let i = T.length; i--;) { const d = hypot(T[i][0] - this.x, T[i][1] - this.z); if (d < best - 0.01) { best = d; this.at = i; } } this.path = [...T[this.at]]; this.off = DRIFT[this.turns++ % DRIFT.length]; }
+    const T = this.trail; if (this.at < 0) { let best = 1e9; for (let i = T.length; i--;) { const d = hypot(T[i][0] - this.x, T[i][1] - this.z); if (d < best - 0.01) { best = d; this.at = i; } } this.path = [this.x, this.z]; this.ease = 0; this.off = DRIFT[this.turns++ % DRIFT.length]; }
     let go = QUICK * dt, [x, z] = this.path; if (hypot(x - kid.x, z - kid.z) <= TOUCH) return; while (go > 0 && this.at < T.length) { const [tx, tz] = T[this.at], d = hypot(tx - x, tz - z); if (d <= go) { x = tx; z = tz; go -= d; this.at++; } else { x += (tx - x) / d * go; z += (tz - z) / d * go; go = 0; } }
-    const d = hypot(x - kid.x, z - kid.z) || 1, w = this.off * max(0, min(1, (d - TOUCH) / 24)), ux = -(kid.z - z) / d, uz = (kid.x - x) / d;
-    for (const k of [1, 0.6, 0]) { const X = x + ux * w * k, Z = z + uz * w * k; if (k && !this.fits(X, Z)) continue; if (!sight.figure(X, Z)) { this.path = [x, z]; this.move(X, Z, kid); return; } }
+    const d = hypot(x - kid.x, z - kid.z) || 1, w = this.off * (this.ease = min(1, this.ease + dt)) * max(0, min(1, (d - TOUCH) / 24)), ux = -(kid.z - z) / d, uz = (kid.x - x) / d;
+    for (const k of [1, 0.6, 0]) { const X = x + ux * w * k, Z = z + uz * w * k; if (k && !this.fits(X, Z)) continue; if (!clear(X, Z, 0.5)) { this.path = [x, z]; return; } if (!sight.figure(X, Z)) { this.path = [x, z]; this.move(X, Z, kid); return; } }
   }
   move(x, z, kid) { this.x = x; this.z = z; this.a = atan2(kid.z - z, kid.x - x); this.moves++; }
 }

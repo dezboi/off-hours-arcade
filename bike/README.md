@@ -13,10 +13,11 @@ The user's idea, so far:
 - The very first encounter on an errand: the figure is standing there, and then the same one is on an adjoining street, further down. It keeps its shape and color so the player recognizes it.
 - After the first test ride (2027-01-01): finding the creature closer when you look back is really creepy, so keep that. The neighborhood needs other things in it: a ball, a tricycle, a red whiffle bat, to name a few. Things are not always on the street but also on the sidewalk, in a yard and so on.
 - The ball, tricycle and bat are enough for the test ride, but the real game needs many more things in the neighborhood (the user, 2027-01-01). Which ones is still to be chosen.
+- When the creature reaches the kid, the ride ends there: a brief flash, to startle, and then a fade to dark.
 
-Still open: the rest of the errands, what warns the player that the creature is close, what happens when it catches the kid, and the title.
+Still open: the rest of the errands, what warns the player that the creature is close, and the title.
 
-- `index.html`, `js/ride.js`: the test ride (the user's go-ahead, 2027-01-01). One made-up neighborhood, a stand-in kid, the sight rule and the first encounter, with the ball chaser as the creature. No errands, no sound, no real street lookup, and nothing happens when the creature reaches the kid.
+- `index.html`, `js/ride.js`: the test ride (the user's go-ahead, 2027-01-01). One made-up neighborhood, a stand-in kid, the sight rule and the first encounter, with the ball chaser as the creature. No errands, no sound, no real street lookup. When the creature reaches the kid there is a single flash, then a slow fade to black.
 - `js/streets.js`: the streets as points and lines, and the houses, hedges and signs set out along them.
 - `js/rules.js`: what the kid can see, how the bicycle moves, and what the creature does. Nothing in it is drawn. `node bike/test.mjs` checks that the creature never moves while any part of it is in sight.
 - `js/toys.js`: the ball, the tricycle and the whiffle bat.

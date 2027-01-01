@@ -8,8 +8,8 @@ import { scenery, rider, view, dim } from './scenery.js';
 const $ = (i) => document.getElementById(i), canvas = $('c'), gl = new THREE.WebGLRenderer({ canvas, antialias: true }); gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene(), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 1400), TILT = 0.72, S = Math.SQRT1_2, BIG = 2.6 / 12; // the signs are drawn well over life size, like the kid
 scene.background = new THREE.Color(0x20242c); scene.add(new THREE.HemisphereLight(0xe3ebff, 0x95886f, 1.7)); const sun = new THREE.DirectionalLight(0xffe9c9, 2.5); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.25; scene.add(sun, sun.target);
-const sight = new Sight(), figs = []; const toys = TOYS.map((s) => (s.id === 'ball' ? new Ball(s) : { s, x: s.x, z: s.z })), firm = [...SIGNS_OUT, ...TOYS.filter((t) => t.id === 'tricycle')]; let kid, it, peek = false, on = false, cx, cz;
-const begin = () => { kid = new Kid(); it = new Creature(Math.floor(Math.random() * 30)); cx = kid.x; cz = kid.z; for (const f of figs) f.o = 0; for (const b of toys) Object.assign(b, { x: b.s.x, z: b.s.z, vx: 0, vz: 0 }); };
+const sight = new Sight(), figs = []; const toys = TOYS.map((s) => (s.id === 'ball' ? new Ball(s) : { s, x: s.x, z: s.z })), firm = [...SIGNS_OUT, ...TOYS.filter((t) => t.id === 'tricycle')]; let ending = 0, kid, it, peek = false, on = false, cx, cz;
+const begin = () => { clearTimeout(ending); ending = 0; $('over').className = ''; kid = new Kid(); it = new Creature(Math.floor(Math.random() * 30)); cx = kid.x; cz = kid.z; for (const f of figs) f.o = 0; for (const b of toys) Object.assign(b, { x: b.s.x, z: b.s.z, vx: 0, vz: 0 }); };
 function figure(s, live) { const m = new THREE.Mesh(shape(SIGNS.find((q) => q.id === s.id)), new THREE.MeshStandardMaterial({ color: COLORS[s.color], roughness: 0.5, transparent: true })); m.scale.setScalar(BIG); m.castShadow = m.receiveShadow = true; m.position.set(s.x, 0.05, s.z); m.rotation.y = -(live ? s.a : s.a + Math.PI); scene.add(m); figs.push({ m, s, live, o: 0 }); }
 function lay(b) { const m = new THREE.Mesh(toy(b.s.id, b.s.look), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, transparent: true })); m.scale.setScalar(BIG); m.castShadow = m.receiveShadow = true; m.rotation.y = -b.s.a; m.position.set(b.x, 0.05, b.z); scene.add(m); if (b.step) { m.geometry = m.geometry.clone().translate(0, -5, 0); m.position.y = 5 * BIG; } figs.push({ m, s: b.s, b, o: 0 }); }
 const axle = new THREE.Vector3();
@@ -35,7 +35,11 @@ function wish() {
   return o;
 }
 
-function live(dt) { kid.step(dt, wish(), it.seen ? [...firm, it] : firm); for (const b of toys) if (b.step) b.rolled = (b.rolled || 0) + b.step(dt, kid); sight.aim(kid.x, kid.z, kid.h + kid.look); it.step(dt, kid, sight); }
+// The ride ends: one flash, with what was behind you in it, then a slow fade to black. Only ever one flash, and none for people who ask for less motion.
+function end() { quiet(); const d = Math.hypot(it.x - kid.x, it.z - kid.z) || 1; it.x = kid.x + (it.x - kid.x) / d * 4.5; it.z = kid.z + (it.z - kid.z) / d * 4.5; it.a = Math.atan2(kid.z - it.z, kid.x - it.x);
+  $('over').className = 'flash'; ending = setTimeout(() => { $('over').className = 'dark'; ending = setTimeout(() => { $('over').className = 'dark done'; $('retry').focus(); }, 2500); }, 750); }
+$('retry').onclick = (e) => { begin(); e.currentTarget.blur(); };
+function live(dt) { if (it.caught) { if (!ending) end(); return; } kid.step(dt, wish(), it.seen ? [...firm, it] : firm); for (const b of toys) if (b.step) b.rolled = (b.rolled || 0) + b.step(dt, kid); sight.aim(kid.x, kid.z, kid.h + kid.look); it.step(dt, kid, sight); }
 const bike = rider(); let last = 0, near = zoom;
 function frame(now) {
   requestAnimationFrame(frame); const dt = Math.min(0.05, (now - last) / 1000 || 0); last = now; if (!on || document.hidden) return;
@@ -43,7 +47,7 @@ function frame(now) {
   live(dt); const a = kid.h + kid.look;
   view.rays.value.image.data.set(sight.sweep()); view.rays.value.needsUpdate = true; view.eye.value.set(kid.x, kid.z, a); bike.pose(kid);
   for (const f of figs) { if (f.live) { f.m.position.set(it.x, 0.05, it.z); f.m.rotation.y = -it.a; } if (f.b?.rolled) { const b = f.b; f.m.position.x = b.x; f.m.position.z = b.z; if (b.vx || b.vz) f.m.rotateOnWorldAxis(axle.set(b.vz, 0, -b.vx).normalize(), b.rolled / (5 * BIG)); b.rolled = 0; } else if (f.b) { f.m.position.x = f.b.x; f.m.position.z = f.b.z; }
-    const seen = f.live ? it.seen && sight.figure(it.x, it.z) : sight.figure(f.b?.x ?? f.s.x, f.b?.z ?? f.s.z), to = seen ? 1 : f.live && peek ? 0.35 : 0; f.o += Math.max(-dt * 5, Math.min(dt * 7, to - f.o)); f.m.visible = f.o > 0.01; f.m.material.opacity = f.o; f.m.material.depthWrite = f.o > 0.5; f.m.castShadow = f.o > 0.6; }
+    const seen = f.live ? it.caught || it.seen && sight.figure(it.x, it.z) : sight.figure(f.b?.x ?? f.s.x, f.b?.z ?? f.s.z), to = seen ? 1 : f.live && peek ? 0.35 : 0; f.o += Math.max(-dt * 5, Math.min(dt * 7, to - f.o)); f.m.visible = f.o > 0.01; f.m.material.opacity = f.o; f.m.material.depthWrite = f.o > 0.5; f.m.castShadow = f.o > 0.6; }
   near += (zoom - near) * Math.min(1, dt * 9); const tall = Math.max(104, 66 * h / w) / near, wide = tall * w / h, lead = Math.min(17, wide * 0.25), k = Math.min(1, dt * 2.6); cx += (kid.x + Math.cos(a) * lead - cx) * k; cz += (kid.z + Math.sin(a) * lead - cz) * k;
   cam.left = -wide / 2; cam.right = wide / 2; cam.top = tall / 2; cam.bottom = -tall / 2; cam.updateProjectionMatrix(); cam.position.set(cx + Math.cos(TILT) * S * 600, Math.sin(TILT) * 600, cz + Math.cos(TILT) * S * 600); cam.lookAt(cx, 0, cz);
   const R = Math.max(tall, wide) * 0.78, q = sun.shadow.camera; sun.target.position.set(cx, 0, cz); sun.position.set(cx + 150, 230, cz + 55); q.left = q.bottom = -R; q.right = q.top = R; q.far = 600; q.updateProjectionMatrix(); gl.render(scene, cam);

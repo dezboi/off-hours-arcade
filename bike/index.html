@@ -20,6 +20,13 @@ button[aria-pressed=true]{background:#17181a;color:#f4c430}
 #back{position:fixed;right:22px;bottom:34px;width:96px;height:96px;border-radius:50%;padding:0;line-height:1.1}
 #stick{position:fixed;width:110px;height:110px;margin:-55px 0 0 -55px;border:3px solid #fff9;border-radius:50%;pointer-events:none;display:none}
 #stick i{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:#fffc}
+#over{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:22px;background:#000;opacity:0;visibility:hidden;}
+#over.flash{visibility:visible;background:#fff;animation:flash .5s ease-out}
+#over.dark{opacity:1;visibility:visible;transition:opacity 1.8s ease-in}
+@keyframes flash{0%,14%{opacity:.88}to{opacity:0}}
+@media(prefers-reduced-motion:reduce){#over.flash{animation:none}}
+#over>*{visibility:hidden;margin:0;font-size:22px}
+#over.done>*{visibility:visible}
 </style>
 </head>
 <body>
@@ -29,6 +36,7 @@ button[aria-pressed=true]{background:#17181a;color:#f4c430}
 <p id="note" aria-live="polite">Setting out the signs…</p>
 <div id="stick"><i></i></div>
 <button id="back">Look back</button>
+<div id="over" role="alert"><p>The ride ends here.</p><button id="retry">Ride again</button></div>
 <script type="module" src="./js/ride.js"></script>
 </body>
 </html>
