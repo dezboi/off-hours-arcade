@@ -3,7 +3,7 @@ import * as THREE from '../lib/three.module.min.js';
 import { SIGNS, COLORS, shape } from './signs.js';
 import { toy } from './toys.js';
 import { SIGNS_OUT, TOYS, FIRST, STOPS, STORE, LAMPS, HOME, NODES, EDGES, ERRANDS, MADE_UP, build, real } from './streets.js';
-import { SIGHT, Sight, Kid, Creature, Ball, Errand, Trouble, steady } from './rules.js';
+import { SIGHT, Sight, Kid, Creature, Ball, Errand, Trouble, steady, scared, panic } from './rules.js';
 import { Crowd, Neighbors } from './people.js';
 import { Warning } from './sound.js';
 import { SAMPLES } from './samples.js';
@@ -37,6 +37,10 @@ function say(text, secs) { clearTimeout(noted); $('note').textContent = text; $(
 function mend(what) { const k = trouble.kind; if (what === 'flat') warning.once('flat', 0.16); if (what === 'chain') warning.once('slip', 0.2); if (what === 'stroke') warning.once('stroke', 0.2); if (what === 'fixed') { warning.once('ready', 0.2); say('Fixed. Ride!', 2); } if (HOW[what]) { say(HOW[what], 7); $('fix').textContent = k === 'flat' ? 'Pump' : 'Fix chain'; }
   if (k === 'chain' && trouble.fixing) { if (trouble.done >= rattle) { rattle = trouble.done + 0.21; warning.once('work', 0.14); } } else if (!k) rattle = 0; $('fix').hidden = !k; if (k) $('fix').style.setProperty('--done', `${trouble.done * 100}%`); else working = tapped = false; }
 $('fix').addEventListener('pointerdown', (e) => { e.preventDefault(); working = tapped = true; e.currentTarget.setPointerCapture(e.pointerId); }); for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) $('fix').addEventListener(t, () => { working = false; });
+// The panic button shows while the bicycle is broken down and it is getting close. On a computer, the P key.
+let fear = false; function afraid() { const f = scared(kid, it, trouble, fear); if (f !== fear) { fear = f; $('panic').hidden = !f; } }
+function flee() { if (!fear || waiting) return; panic(kid, it, trouble, errand); mend(null); afraid(); warning.once('slip', 0.25); say('Run home!', 3); }
+$('panic').addEventListener('pointerdown', (e) => { e.preventDefault(); flee(); }); $('panic').addEventListener('click', flee);
 // The rolled papers. Each is out of sight until it is tossed, then flies to the doorstep and stays there.
 const papers = [];
 function fold(s, i) { const g = new THREE.Group(), roll = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 2.6, 12).rotateX(Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0xf1eee4, transparent: true })), band = new THREE.Mesh(new THREE.CylinderGeometry(0.54, 0.54, 0.35, 12).rotateX(Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0xb23a2e, transparent: true })); g.add(roll, band); g.visible = false; for (const m of [roll, band]) { m.castShadow = true; m.userData.own = true; } town.add(g); papers.push({ i, t: -1, s: s.step, m: g, f: { o: 0 } }); }
@@ -57,15 +61,17 @@ canvas.addEventListener('pointermove', (e) => { if (fingers.has(e.pointerId)) fi
 const drop = (e) => { if (e) fingers.delete(e.pointerId); if (e && e.pointerId !== stick.id) return; stick.id = null; stick.dx = stick.dy = 0; $('stick').style.display = 'none'; }; for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(t, drop);
 $('back').addEventListener('pointerdown', (e) => { back = true; e.target.setPointerCapture(e.pointerId); }); for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) $('back').addEventListener(t, () => { back = false; }); addEventListener('contextmenu', (e) => e.preventDefault());
 const KEY = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', Space: 'back' };
-addEventListener('keydown', (e) => { if (/INPUT|SELECT/.test(e.target.tagName)) return; if (e.ctrlKey || e.metaKey || e.altKey) return; if (KEY[e.code]) { e.preventDefault(); keys.add(KEY[e.code]); } if (e.code === 'KeyF' && !e.repeat) working = tapped = true; if (e.key === '+' || e.key === '=') zoomTo(zoom * 1.25); if (e.key === '-') zoomTo(zoom / 1.25); }); addEventListener('keyup', (e) => { if (e.code === 'KeyF') working = false; keys.delete(KEY[e.code]); if (e.code === 'Space') e.preventDefault(); });
+addEventListener('keydown', (e) => { if (/INPUT|SELECT/.test(e.target.tagName)) return; if (e.ctrlKey || e.metaKey || e.altKey) return; if (KEY[e.code]) { e.preventDefault(); keys.add(KEY[e.code]); } if (e.code === 'KeyF' && !e.repeat) working = tapped = true; if (e.code === 'KeyP') flee(); if (e.key === '+' || e.key === '=') zoomTo(zoom * 1.25); if (e.key === '-') zoomTo(zoom / 1.25); }); addEventListener('keyup', (e) => { if (e.code === 'KeyF') working = false; keys.delete(KEY[e.code]); if (e.code === 'Space') e.preventDefault(); });
 const quiet = () => { working = tapped = false; keys.clear(); fingers.clear(); back = false; drop(); }; addEventListener('blur', quiet); document.addEventListener('visibilitychange', quiet);
-$('again').onclick = (e) => { e.currentTarget.blur(); tell(); }; // A testing aid: partway home from the store, with it already there.
-$('lurk').onclick = (e) => { e.currentTarget.blur(); job = 'store'; if (!build(current, job)) return; setOut(); tell(); errand.i = STOPS.length - 1; it.lurk = true; it.phase = 'waiting'; it.x = it.z = 1e5; let best = null; const s = HOME.stop; for (const [a, b] of EDGES) for (let t = 0.05; t < 1; t += 0.05) { const x = NODES[a][0] + (NODES[b][0] - NODES[a][0]) * t, z = NODES[a][1] + (NODES[b][1] - NODES[a][1]) * t, d = Math.hypot(x - s.x, z - s.z); if (!best || Math.abs(d - 170) < best.d) best = { x, z, d: Math.abs(d - 170) }; } Object.assign(kid, { x: best.x, z: best.z, h: Math.atan2(HOME.street.z - best.z, HOME.street.x - best.x) }); cx = kid.x; cz = kid.z; $('said').textContent = 'Testing: almost home from the store.'; };
+$('again').onclick = (e) => { e.currentTarget.blur(); tell(); }; // Testing aids: partway home from the store, with it already there; or with a flat tire, and it on its way.
+$('lurk').onclick = (e) => { if (!partway(e, 170)) return; it.lurk = true; $('said').textContent = 'Testing: almost home from the store.'; };
+$('flat').onclick = (e) => { if (!partway(e, 380)) return; Object.assign(trouble, { kind: 'flat', done: 0, stroke: 0, stopped: true, since: 0, came: false }); kid.trouble = trouble; $('fix').textContent = 'Pump'; mend(null); $('said').textContent = 'Testing: a flat tire on the way home from the store.'; };
+function partway(e, feet) { e.currentTarget.blur(); job = 'store'; if (!build(current, job)) return false; setOut(); tell(); errand.i = STOPS.length - 1; it.lurk = false; it.phase = 'waiting'; it.x = it.z = 1e5; let best = null; const s = HOME.stop; for (const [a, b] of EDGES) for (let t = 0.05; t < 1; t += 0.05) { const x = NODES[a][0] + (NODES[b][0] - NODES[a][0]) * t, z = NODES[a][1] + (NODES[b][1] - NODES[a][1]) * t, d = Math.hypot(x - s.x, z - s.z); if (!best || Math.abs(d - feet) < best.d) best = { x, z, d: Math.abs(d - feet) }; } Object.assign(kid, { x: best.x, z: best.z, h: Math.atan2(HOME.street.z - best.z, HOME.street.x - best.x) }); cx = kid.x; cz = kid.z; return true; }
 $('dusk').onclick = (e) => { e.currentTarget.blur(); job = 'store'; if (!build(current, job)) return; late = true; setOut(); tell(); }; $('peek').onclick = (e) => { peek = !peek; e.currentTarget.setAttribute('aria-pressed', peek); e.currentTarget.blur(); };
 function wish() {
   const o = { back: back || keys.has('back'), go: 0, want: kid.h }, kx = keys.has('right') - keys.has('left'), ky = keys.has('down') - keys.has('up'), byKey = !!(kx || ky), dx = byKey ? kx : stick.dx, dy = byKey ? ky * (kx ? 0.66 : 1) : stick.dy, l = Math.hypot(dx, dy);
   kid.wary = it.phase === 'home' && it.seen; if (l > 0.18) { const r = dx, u = -dy / Math.sin(TILT); o.want = steady(kid, Math.atan2(-r * S - u * S, r * S - u * S), byKey && !(kx && ky)); o.go = Math.min(1, 0.35 + l * 0.7); } // the thumb points on the screen; this turns it into a way on the ground
-  pedaling = o.go > 0 && kid.v > 1 && trouble.kind !== 'chain' && !(trouble.kind && !trouble.stopped); return o;
+  pedaling = o.go > 0 && kid.v > 1 && !kid.foot && trouble.kind !== 'chain' && !(trouble.kind && !trouble.stopped); return o;
 }
 
 // The ride ends: one flash, with what was behind you in it, then a slow fade to black. Only ever one flash, and none for people who ask for less motion.
@@ -100,7 +106,7 @@ function frame(now) {
   const w = canvas.clientWidth, h = canvas.clientHeight, px = Math.min(devicePixelRatio, 2); if (canvas.width !== Math.floor(w * px) || canvas.height !== Math.floor(h * px)) { gl.setPixelRatio(px); gl.setSize(w, h, false); }
   for (let left = dt; left > 1e-6; left -= 0.05) live(Math.min(0.05, left)); // a slow browser draws less often, but the ride keeps real time
   const a = kid.h + kid.look;
-  view.rays.value.image.data.set(sight.sweep()); view.rays.value.needsUpdate = true; view.eye.value.set(kid.x, kid.z, a); if (late) { const by = LAMPS.map((l) => [Math.hypot(l.x - cx, l.z - cz), l]).sort((p, q) => p[0] - q[0]); view.lamps.value.forEach((v, i) => { const l = by[i]?.[1]; v.set(l?.x ?? 1e6, l?.z ?? 1e6); }); } bike.pose(kid); guide(now); const riding = !waiting && !it.caught && !errand.done; warning.squeak(kid.rolled, riding && pedaling); warning.chain(kid.v, riding && pedaling); if (riding) warning.step(dt, it, Math.hypot(it.x - kid.x, it.z - kid.z));
+  view.rays.value.image.data.set(sight.sweep()); view.rays.value.needsUpdate = true; view.eye.value.set(kid.x, kid.z, a); if (late) { const by = LAMPS.map((l) => [Math.hypot(l.x - cx, l.z - cz), l]).sort((p, q) => p[0] - q[0]); view.lamps.value.forEach((v, i) => { const l = by[i]?.[1]; v.set(l?.x ?? 1e6, l?.z ?? 1e6); }); } bike.pose(kid); bike.fallen.visible = !!kid.foot && sight.figure(kid.left.x, kid.left.z); if (waiting || it.caught || errand.done) { if (fear) { fear = false; $('panic').hidden = true; } } else afraid(); guide(now); const riding = !waiting && !it.caught && !errand.done; warning.squeak(kid.rolled, riding && pedaling); warning.chain(kid.v, riding && pedaling); if (riding) warning.step(dt, it, Math.hypot(it.x - kid.x, it.z - kid.z));
   for (const o of others) { const to = o.g.here && sight.figure(o.p.x, o.p.z) ? 1 : 0; o.o += Math.max(-dt * 5, Math.min(dt * 7, to - o.o)); o.skin.opacity = o.o; o.skin.depthWrite = o.o > 0.5; if (o.o > 0.01) { o.p.up = o.g.kind === 'catch' && o.g.here; o.m.pose(); } o.m.visible = o.o > 0.01; if (o.shade !== o.o > 0.6) { o.shade = o.o > 0.6; o.m.traverse((q) => { q.castShadow = o.shade; }); } }
   for (const g of nb.groups) if (g.ball) { const b = balls.get(nb.groups.indexOf(g)); b.o += Math.max(-dt * 5, Math.min(dt * 7, (sight.figure(g.ball.x, g.ball.z) ? 1 : 0) - b.o)); b.m.position.set(g.ball.x, g.ball.y + 5 * BIG, g.ball.z); b.m.material.opacity = b.o; b.m.visible = b.o > 0.01; }
   fly(dt); for (const p of folk) p.pose(); warning.street(waiting || it.caught || errand.done ? 1e9 : nb.far(kid)); warning.store(!STORE || job === 'park' || waiting || it.caught || errand.done ? 1e9 : Math.hypot(STORE.front.x - kid.x, STORE.front.z - kid.z), job);
@@ -133,7 +139,7 @@ async function ride(at) {
 }
 where.onchange = () => { $('byzip').hidden = where.value !== 'zip'; if (where.value === 'zip') zip.focus(); else ride(where.value); };
 $('byzip').onsubmit = (e) => { e.preventDefault(); zip.blur(); ride('zip'); };
-scene.add(bike); requestAnimationFrame(frame);
+scene.add(bike, bike.fallen); requestAnimationFrame(frame);
 const todo = [...new Set(['chaser', 'runner', 'diamond', 'aframe', 'greeter'])], total = todo.length + 1; // mold the figures one at a time, so the page can say how it is going
 // The story scrolls by while the signs are being made. It can be skipped; either way the first errand then fades in, as soon as everything is ready.
 let told1 = false; function skip() { if (told1) return; told1 = true; $('story').className = 'gone'; $('over').className = 'tell'; if (on) tell(); }
