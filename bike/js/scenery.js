@@ -1,6 +1,6 @@
 // Draws the neighborhood: streets, houses, hedges, trees. Everything here is dimmed where the kid cannot see (see dim()).
 import * as THREE from '../lib/three.module.min.js';
-import { NODES, EDGES, links, ROAD, WALK, END, houses, hedges, trees } from './streets.js';
+import { NODES, EDGES, links, ROAD, WALK, END, houses, hedges, trees, STORE, cars } from './streets.js';
 import { SIGHT } from './rules.js';
 const { cos, sin, hypot, atan2, PI } = Math;
 
@@ -46,7 +46,32 @@ export function scenery(scene) {
   scene.add(H.mesh(27));
   const G = new Pile(); for (const h of hedges) G.box(out(h), -h.hx, h.hx, 0, 5, -h.hz, h.hz, 0x3c6b38, 0x4d8444);
   for (const t of trees) { const M = (x, y, z) => new THREE.Matrix4().makeTranslation(t.x + x * t.s, y * t.s, t.z + z * t.s); G.add(new THREE.CylinderGeometry(0.5 * t.s, 0.75 * t.s, 5 * t.s, 7), 0x6d4f38, M(0, 2.5, 0)); const c = [0x4f8a3e, 0x6a9a3a, 0xb9762f][t.c]; for (const [x, y, z, r] of [[0, 7.2, 0, 3.6], [1.9, 5.9, 1, 2.4], [-1.7, 6.1, -1.2, 2.5]]) G.add(new THREE.IcosahedronGeometry(r * t.s, 1), c, M(x, y, z)); }
-  scene.add(G.mesh(3.5));
+  scene.add(G.mesh(3.5)); if (STORE) store(scene, flat, out);
+}
+
+// The corner store, its lot and the parked cars. Its windows and sign are lit, so they are never dimmed.
+function store(scene, flat, out) {
+  const at = (u, v) => { const p = STORE.at(u, v); return [p.x, p.z]; }, r = (u1, u2, v1, v2) => { const q = [at(u1, v2), at(u2, v2), at(u2, v1), at(u1, v1)]; return STORE.s > 0 ? q : q.reverse(); }, lines = [];
+  flat([r(-52, 52, 17, 96), r(-41, -22, 9, 18), r(22, 41, 9, 18)], 0.16, 0x666a71); flat([r(-37, 37, 65, 70.5)], 0.3, 0xbdb8ab); for (const u of [-51, -41, -31, 29, 39.5, 50.5]) lines.push(r(u - 0.3, u + 0.3, 55, 71)); for (const u of [-13.5, -4.5, 4.5]) lines.push(r(u - 0.3, u + 0.3, 20.5, 37.5)); flat(lines, 0.2, 0xe9e6da);
+  const P = new Pile(), f = out(STORE.box), W = 0xe7dcc4, trim = 0xf6f2e8, red = 0xb23a2e; P.box(f, -36, 36, 0, 14, -12, 12, W, 0x777b80); P.box(f, -36.6, 36.6, 13.2, 15.2, -12.6, -11.4, trim); P.box(f, -36.6, 36.6, 13.2, 15.2, 11.4, 12.6, trim); for (const s of [-1, 1]) P.box(f, s * 36 - 0.6, s * 36 + 0.6, 13.2, 15.2, -12.6, 12.6, trim);
+  P.box(f, -16, 16, 14, 19.5, -12.8, -11.2, red); for (let i = 0; i < 18; i++) { const x = -36 + i * 4, c = i % 2 ? trim : red; P.face([f(x + 4, 9.4, -16.5), f(x, 9.4, -16.5), f(x, 11.6, -12), f(x + 4, 11.6, -12)], c); P.face([f(x + 4, 8.5, -16.5), f(x, 8.5, -16.5), f(x, 9.4, -16.5), f(x + 4, 9.4, -16.5)], c); }
+  for (const x of [-33, -24.5, -16, 9, 17.5, 26]) P.box(f, x - 0.5, x + 7.5, 1.6, 8.4, -12.25, -12, trim); P.box(f, -5.2, 5.2, 0, 8.6, -12.25, -12, trim); P.box(f, 10, 20, 14, 17.5, 0, 7, 0x8d9298); P.box(f, -33, -27, 0.3, 4.2, -14.6, -12.6, 0x4b7fa8); // the last two: a cooler on the roof and an ice chest by the wall
+  for (const c of cars) { const g = out(c), k = [0x3f6ea5, 0xb8bcc2, 0x8e2f2b, 0x3d6a52, 0xd8c48a, 0x2f3238][c.look], gl = 0x27323e; P.box(g, -7.4, 7.4, 0.9, 3.3, -3.1, 3.1, k); P.box(g, -4.4, 3.4, 3.3, 5.3, -2.7, 2.7, gl, k); P.box(g, -0.7, -0.2, 3.3, 5.32, -2.75, 2.75, k); for (const x of [-4.7, 4.6]) for (const z of [-2.9, 2.9]) P.add(new THREE.CylinderGeometry(1.25, 1.25, 0.7, 12).rotateX(PI / 2), 0x1e2024, new THREE.Matrix4().makeRotationY(-c.a).setPosition(...g(x, 1.25, z))); for (const z of [-2.1, 2.1]) { P.box(g, 7.3, 7.55, 1.9, 2.6, z - 0.6, z + 0.6, 0xf4efd8); P.box(g, -7.55, -7.3, 1.9, 2.6, z - 0.6, z + 0.6, 0xa8271f); } }
+  scene.add(P.mesh(27));
+  const glow = new THREE.BufferGeometry(), v = []; for (const [x1, x2, y1, y2] of [[-33, -26, 2.1, 7.9], [-24.5, -17.5, 2.1, 7.9], [-16, -9, 2.1, 7.9], [9, 16, 2.1, 7.9], [17.5, 24.5, 2.1, 7.9], [26, 33, 2.1, 7.9], [-4.7, -0.15, 0.3, 8.1], [0.15, 4.7, 0.3, 8.1]]) { const q = [f(x2, y1, -12.4), f(x1, y1, -12.4), f(x1, y2, -12.4), f(x2, y2, -12.4)]; for (const i of [0, 1, 2, 0, 2, 3]) v.push(...q[i]); } glow.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); scene.add(new THREE.Mesh(glow, new THREE.MeshBasicMaterial({ color: 0xffe6a8 })));
+  const pic = document.createElement('canvas'); pic.width = 1024; pic.height = 168; const g = pic.getContext('2d'); g.fillStyle = '#b23a2e'; g.fillRect(0, 0, 1024, 168); g.fillStyle = '#fff6de'; g.font = '800 118px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('CORNER STORE', 512, 90, 960); const tex = new THREE.CanvasTexture(pic); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  const sg = new THREE.BufferGeometry(), a = [f(15.4, 14.3, -12.95), f(-15.4, 14.3, -12.95), f(-15.4, 19.3, -12.95), f(15.4, 19.3, -12.95)]; sg.setAttribute('position', new THREE.Float32BufferAttribute([0, 1, 2, 0, 2, 3].flatMap((i) => a[i]), 3)); sg.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1], 2)); scene.add(new THREE.Mesh(sg, new THREE.MeshBasicMaterial({ map: tex })));
+}
+
+// One of the people at the store. Faces +x. Everyone is made of three pieces: the body, and two legs that swing with the arms.
+const SKIN = [0xf0c8a4, 0x8a5a3c, 0xd9a47c, 0x5f3d2a, 0xe8b890], HAIR = [0x2b2320, 0x6b4a2e, 0xc9a25c, 0x1d1b1e, 0x9a9a9a, 0x7c3a22], TOPS = [0x3b6fa8, 0xc9543f, 0xe3b341, 0xe3b341, 0x6f9a5b, 0x8b6bb0, 0xe9e4d8, 0x2f8f8a, 0xc9543f, 0x566074], PANTS = [0x3b4454, 0x5a4a3c, 0x2e3a5a, 0x7a6f5e];
+export function someone(p) {
+  const k = p.f.look, g = new THREE.Group(), q = new THREE.Group(); g.add(q); q.scale.setScalar(p.f.small ? 0.92 : 1.42); const skin = SKIN[k * 3 % 5], top = TOPS[k], legs = PANTS[k % 4], M = (x, y, z, s = [1, 1, 1]) => new THREE.Matrix4().makeScale(...s).setPosition(x, y, z), part = (w, x, y, z) => { const m = w.mesh(3); m.position.set(x, y, z); q.add(m); return m; };
+  const b = new Pile(); b.add(new THREE.CapsuleGeometry(0.5, 1.25, 4, 10), top, M(0, 3.2, 0, [0.72, 1, 1])); b.add(new THREE.SphereGeometry(0.47, 14, 10), skin, M(0.02, 4.85, 0)); b.add(new THREE.SphereGeometry(0.51, 14, 10), HAIR[k % 6], M(-0.09, 4.97, 0, [1, 0.92, 1.02])); b.add(new THREE.CylinderGeometry(0.17, 0.19, 0.4, 8), skin, M(0, 4.35, 0)); part(b, 0, 0, 0);
+  const swing = [1, -1].map((s) => { const l = new Pile(); l.add(new THREE.CapsuleGeometry(0.22, 1.75, 3, 8), legs, M(0, -1.05, 0)); l.add(new THREE.CapsuleGeometry(0.17, 0.35, 3, 8).rotateZ(PI / 2), 0x2a2622, M(0.13, -2.1, 0)); const r = new Pile(); r.add(new THREE.CapsuleGeometry(0.15, 1.2, 3, 8), top, M(0, -0.72, 0)); r.add(new THREE.SphereGeometry(0.17, 8, 6), skin, M(0, -1.55, 0)); return { s, leg: part(l, 0, 2.3, s * 0.26), arm: part(r, 0, 3.95, s * 0.62) }; });
+  if (p.f.cart) { const c = new Pile(), F = (x, y, z) => [x, y, z]; c.box(F, 1.1, 3.3, 1.5, 2.7, -0.75, 0.75, 0xb9bec6, 0x8d8f96); c.box(F, 1.2, 3.2, 0.5, 0.65, -0.65, 0.65, 0x9aa0a8); c.box(F, 0.95, 1.1, 2.6, 2.85, -0.8, 0.8, 0xb23a2e); for (const [x, z, h] of [[1.7, -0.3, 0.8], [2.4, 0.3, 1.1], [2.9, -0.2, 0.6]]) c.box(F, x - 0.3, x + 0.3, 2.6, 2.7 + h, z - 0.25, z + 0.25, 0xc99a5c); part(c, 0, 0, 0); }
+  g.pose = () => { g.visible = !p.inside; g.position.set(p.x, p.v > 65 ? 0.3 : 0.16, p.z); const t = p.going ? Math.sin(p.step * 1.15) * 0.55 : 0; g.rotation.y = -p.a; for (const { s, leg, arm } of swing) { leg.rotation.z = t * s; arm.rotation.z = p.f.cart ? 1.15 : -t * s * 0.8; } };
+  return g;
 }
 
 // A stand-in kid on a bicycle. Faces +x, in feet, drawn larger than life so it reads on a phone.

@@ -2,16 +2,17 @@
 import * as THREE from '../lib/three.module.min.js';
 import { SIGNS, COLORS, shape } from './signs.js';
 import { toy } from './toys.js';
-import { SIGNS_OUT, TOYS, FIRST, STOPS, TOLD, MADE_UP, build, real } from './streets.js';
+import { SIGNS_OUT, TOYS, FIRST, STOPS, STORE, TOLD, MADE_UP, build, real } from './streets.js';
 import { Sight, Kid, Creature, Ball, Errand, steady } from './rules.js';
+import { Crowd } from './people.js';
 import { Warning } from './sound.js';
 import { SAMPLES } from './samples.js';
 import { lookUp, whereAmI } from './osm.js';
-import { scenery, rider, view, dim } from './scenery.js';
+import { scenery, rider, someone, view, dim } from './scenery.js';
 const $ = (i) => document.getElementById(i), canvas = $('c'), gl = new THREE.WebGLRenderer({ canvas, antialias: true }); gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene(), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 1400), TILT = 0.72, S = Math.SQRT1_2, BIG = 2.6 / 12; // the signs are drawn well over life size, like the kid
 scene.background = new THREE.Color(0x20242c); scene.add(new THREE.HemisphereLight(0xe3ebff, 0x95886f, 1.7)); const sun = new THREE.DirectionalLight(0xffe9c9, 2.5); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.25; scene.add(sun, sun.target);
-const sight = new Sight(), figs = []; let town = null, toys = [], firm = [], ending = 0, waiting = true, errand, kid, it, peek = false, on = false, cx, cz;
+const sight = new Sight(), figs = []; let town = null, crowd, folk = [], toys = [], firm = [], ending = 0, waiting = true, errand, kid, it, peek = false, on = false, cx, cz;
 const begin = () => { clearTimeout(ending); ending = 0; $('over').className = ''; errand = new Errand(STOPS); kid = new Kid(); it = new Creature(Math.floor(Math.random() * 30)); cx = kid.x; cz = kid.z; for (const f of figs) f.o = 0; for (const b of toys) Object.assign(b, { x: b.s.x, z: b.s.z, vx: 0, vz: 0 }); };
 function figure(s, live) { const m = new THREE.Mesh(shape(SIGNS.find((q) => q.id === s.id)), new THREE.MeshStandardMaterial({ color: COLORS[s.color], roughness: 0.5, transparent: true })); m.scale.setScalar(BIG); m.castShadow = m.receiveShadow = true; m.position.set(s.x, 0.05, s.z); m.rotation.y = -(live ? s.a : s.a + Math.PI); town.add(m); figs.push({ m, s, live, o: 0 }); }
 function lay(b) { const m = new THREE.Mesh(toy(b.s.id, b.s.look), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, transparent: true })); m.scale.setScalar(BIG); m.castShadow = m.receiveShadow = true; m.rotation.y = -b.s.a; m.position.set(b.x, 0.05, b.z); town.add(m); if (b.step) { m.geometry = m.geometry.clone().translate(0, -5, 0); m.position.y = 5 * BIG; } figs.push({ m, s: b.s, b, o: 0 }); }
@@ -45,7 +46,7 @@ function home() { quiet(); $('said').textContent = 'You made it home.'; $('retry
 $('retry').onclick = (e) => { e.currentTarget.blur(); if (!waiting) { tell(); return; } waiting = false; $('pick').hidden = true; warning.start(); $('over').className = ''; if (!hinted) { hinted = true; $('note').style.opacity = 1; setTimeout(() => { $('note').style.opacity = 0; }, 9000); } };
 // Each ride opens with the kid being told the errand. Nothing moves until the button is pressed.
 function tell() { begin(); quiet(); warning.hush(); waiting = true; $('pick').hidden = false; $('said').textContent = TOLD; $('retry').textContent = 'Start riding'; $('over').className = 'home done'; $('retry').focus(); }
-function live(dt) { if (waiting) { sight.aim(kid.x, kid.z, kid.h); it.seen = sight.figure(it.x, it.z); errand.look(kid); return; } if (it.caught) { if (!ending) end(); return; } if (errand.done) { if (!ending) home(); return; } errand.step(kid); kid.step(dt, wish(), it.seen ? [...firm, it] : firm); for (const b of toys) if (b.step) b.rolled = (b.rolled || 0) + b.step(dt, kid); sight.aim(kid.x, kid.z, kid.h + kid.look); it.step(dt, kid, sight); }
+function live(dt) { if (waiting) { sight.aim(kid.x, kid.z, kid.h); it.seen = sight.figure(it.x, it.z); errand.look(kid); return; } if (it.caught) { if (!ending) end(); return; } if (errand.done) { if (!ending) home(); return; } errand.step(kid); kid.goal = errand.stop; crowd.step(dt, kid); kid.step(dt, wish(), [...firm, ...crowd.blocks, ...(it.seen ? [it] : [])]); for (const b of toys) if (b.step) b.rolled = (b.rolled || 0) + b.step(dt, kid); sight.aim(kid.x, kid.z, kid.h + kid.look); it.step(dt, kid, sight); }
 // The arrow lies on the ground ahead of the kid and points straight at the next stop, which has a ring and a marker over it. Neither is ever dimmed.
 const gold = new THREE.MeshBasicMaterial({ color: 0xffd02e }), ink = new THREE.MeshBasicMaterial({ color: 0x17181a }), arrow = new THREE.Group(), mark = new THREE.Group(), drop3 = new THREE.Group();
 { const p = (k) => new THREE.ShapeGeometry(new THREE.Shape([[2.6 + k * 1.5, 0], [-0.4 - k * 0.3, 2.3 + k * 1.3], [-0.4 - k * 0.3, 0.85 + k], [-2.6 - k, 0.85 + k], [-2.6 - k, -0.85 - k], [-0.4 - k * 0.3, -0.85 - k], [-0.4 - k * 0.3, -2.3 - k * 1.3]].map(([x, y]) => new THREE.Vector2(x, y)))).rotateX(-Math.PI / 2); const a = new THREE.Mesh(p(0.4), ink), b = new THREE.Mesh(p(0), gold); b.position.y = 0.1; arrow.add(a, b);
@@ -60,6 +61,7 @@ function frame(now) {
   const w = canvas.clientWidth, h = canvas.clientHeight, px = Math.min(devicePixelRatio, 2); if (canvas.width !== Math.floor(w * px) || canvas.height !== Math.floor(h * px)) { gl.setPixelRatio(px); gl.setSize(w, h, false); }
   live(dt); const a = kid.h + kid.look;
   view.rays.value.image.data.set(sight.sweep()); view.rays.value.needsUpdate = true; view.eye.value.set(kid.x, kid.z, a); bike.pose(kid); guide(now); const riding = !waiting && !it.caught && !errand.done; warning.squeak(kid.rolled, riding && pedaling); warning.chain(kid.v, riding && pedaling); if (riding) warning.step(dt, it, Math.hypot(it.x - kid.x, it.z - kid.z));
+  for (const p of folk) p.pose(); warning.store(waiting || it.caught || errand.done ? 1e9 : Math.hypot(STORE.front.x - kid.x, STORE.front.z - kid.z));
   for (const f of figs) { if (f.live) { f.m.position.set(it.x, 0.05, it.z); f.m.rotation.y = -it.a; } if (f.b?.rolled) { const b = f.b; f.m.position.x = b.x; f.m.position.z = b.z; if (b.vx || b.vz) f.m.rotateOnWorldAxis(axle.set(b.vz, 0, -b.vx).normalize(), b.rolled / (5 * BIG)); b.rolled = 0; } else if (f.b) { f.m.position.x = f.b.x; f.m.position.z = f.b.z; }
     const seen = f.live ? it.caught || it.seen && sight.figure(it.x, it.z) : sight.figure(f.b?.x ?? f.s.x, f.b?.z ?? f.s.z), to = seen ? 1 : f.live && peek ? 0.35 : 0; f.o += Math.max(-dt * 5, Math.min(dt * 7, to - f.o)); f.m.visible = f.o > 0.01; f.m.material.opacity = f.o; f.m.material.depthWrite = f.o > 0.5; f.m.castShadow = f.o > 0.6; }
   near += (zoom - near) * Math.min(1, dt * 9); const tall = Math.max(104, 66 * h / w) / near, wide = tall * w / h, lead = Math.min(17, wide * 0.25), k = Math.min(1, dt * 2.6); cx += (kid.x + Math.cos(a) * lead - cx) * k; cz += (kid.z + Math.sin(a) * lead - cz) * k;
@@ -68,7 +70,7 @@ function frame(now) {
 }
 // Sets the whole neighborhood out again, for other streets.
 function setOut() {
-  if (town) { scene.remove(town); town.traverse((o) => { if (o.userData.own) o.geometry?.dispose(); o.material?.dispose(); }); } town = new THREE.Group(); scenery(town); town.traverse((o) => { o.userData.own = true; }); scene.add(town); figs.length = 0;
+  if (town) { scene.remove(town); town.traverse((o) => { if (o.userData.own) o.geometry?.dispose(); o.material?.dispose(); }); } town = new THREE.Group(); scenery(town); town.traverse((o) => { o.userData.own = true; }); scene.add(town); figs.length = 0; crowd = new Crowd(); folk = crowd.all.map((p) => { const m = someone(p); town.add(m); m.traverse((o) => { o.userData.own = true; }); return m; });
   toys = TOYS.map((s) => (s.id === 'ball' ? new Ball(s) : { s, x: s.x, z: s.z })); firm = [...SIGNS_OUT, ...TOYS.filter((t) => t.id === 'tricycle')]; for (const s of SIGNS_OUT) figure(s); for (const b of toys) lay(b); figure(FIRST, true); $('credit').hidden = !real;
 }
 // Where to ride: the made-up streets, a saved real place, the streets around a ZIP code, or the streets around the player.
@@ -89,5 +91,5 @@ $('byzip').onsubmit = (e) => { e.preventDefault(); zip.blur(); ride('zip'); };
 scene.add(bike); requestAnimationFrame(frame);
 const todo = [...new Set(['chaser', 'runner', 'diamond', 'aframe', 'greeter'])], total = todo.length + 1; // mold the figures one at a time, so the page can say how it is going
 const next = () => { const id = todo.shift(); if (id) { shape(SIGNS.find((s) => s.id === id)); $('note').textContent = `Setting out the signs… ${total - todo.length} of ${total}`; setTimeout(next, 20); return; }
-  setOut(); begin(); on = true; $('note').textContent = matchMedia('(pointer: coarse)').matches ? 'Drag anywhere to ride. Hold Look back to check behind you. Pinch to zoom.' : 'Ride with the arrow keys. Hold the space bar to look back. Press + or - to zoom.'; $('note').style.opacity = 0; tell(); window.ride = { get kid() { return kid; }, get it() { return it; }, get toys() { return toys; }, get errand() { return errand; }, skip(until, most = 40) { for (let t = 0; t < most; t += 1 / 60) { live(1 / 60); if (until(kid, it)) { cx = kid.x; cz = kid.z; return t; } } return -1; } }; };
+  setOut(); begin(); on = true; $('note').textContent = matchMedia('(pointer: coarse)').matches ? 'Drag anywhere to ride. Hold Look back to check behind you. Pinch to zoom.' : 'Ride with the arrow keys. Hold the space bar to look back. Press + or - to zoom.'; $('note').style.opacity = 0; tell(); window.ride = { get kid() { return kid; }, get it() { return it; }, get toys() { return toys; }, get errand() { return errand; }, get crowd() { return crowd; }, get store() { return STORE; }, skip(until, most = 40) { for (let t = 0; t < most; t += 1 / 60) { live(1 / 60); if (until(kid, it)) { cx = kid.x; cz = kid.z; return t; } } return -1; } }; };
 setTimeout(next, 30);

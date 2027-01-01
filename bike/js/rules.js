@@ -1,5 +1,5 @@
 // The rules of the test ride, with nothing drawn: what the kid can see, how the bicycle moves, and what the creature does.
-import { NODES, links, along, fromRoad, turnTo, solid, SIGNS_OUT, TOYS, START, FIRST, ROAD, WALK, clear } from './streets.js';
+import { NODES, links, along, fromRoad, turnTo, solid, SIGNS_OUT, TOYS, START, FIRST, ROAD, WALK, clear, bumps, inLot, SAFE } from './streets.js';
 const { hypot, abs, cos, sin, max, min, atan2, PI } = Math;
 export const SIGHT = { half: 66 * PI / 180, far: 125 }; // how far to each side, and how far ahead, the kid sees
 
@@ -21,11 +21,11 @@ export class Kid {
   // go: how hard to pedal, 0 to 1. want: the way to go. back: looking over the shoulder.
   step(dt, { go = 0, want = this.h, back = false }, blocks = []) {
     this.want = want; this.look += max(-dt * 9, min(dt * 9, (back ? PI : 0) - this.look));
-    const top = (fromRoad(this.x, this.z) > ROAD + 6.5 ? 11 : 22) * go * (back ? 0.45 : 1); this.v += max(-26 * dt, min(13 * dt, top - this.v)); if (!go && this.v < 0.3) this.v = 0;
+    const top = (inLot(this.x, this.z) ? 15 : fromRoad(this.x, this.z) > ROAD + 6.5 ? 11 : 22) * go * (back ? 0.45 : 1); this.v += max(-26 * dt, min(13 * dt, top - this.v)); if (!go && this.v < 0.3) this.v = 0;
     const d = turnTo(this.h, want), turn = this.v > 0.4 ? max(-2.9, min(2.9, d * 7)) * min(1, 0.35 + this.v / 10) : 0; this.h += abs(turn * dt) > abs(d) ? d : turn * dt; this.lean += (turn * this.v * 0.011 - this.lean) * min(1, dt * 8);
     this.x += cos(this.h) * this.v * dt; this.z += sin(this.h) * this.v * dt; this.rolled += this.v * dt;
     const bump = (px, pz) => { const along = px * cos(this.h) + pz * sin(this.h); this.x += px; this.z += pz; if (along < 0) this.v *= max(0, 1 - dt * 5); };
-    for (const b of solid) { if (abs(b.x - this.x) > 26 || abs(b.z - this.z) > 26) continue; const c = cos(b.a), s = sin(b.a), u = (this.x - b.x) * c + (this.z - b.z) * s, w = -(this.x - b.x) * s + (this.z - b.z) * c, ox = b.hx + 2.2 - abs(u), oz = b.hz + 2.2 - abs(w); if (ox <= 0 || oz <= 0) continue;
+    for (const b of bumps) { const w0 = b.hx + b.hz + 4; if (abs(b.x - this.x) > w0 || abs(b.z - this.z) > w0) continue; const c = cos(b.a), s = sin(b.a), u = (this.x - b.x) * c + (this.z - b.z) * s, w = -(this.x - b.x) * s + (this.z - b.z) * c, ox = b.hx + 2.2 - abs(u), oz = b.hz + 2.2 - abs(w); if (ox <= 0 || oz <= 0) continue;
       if (ox < oz) { const m = ox * Math.sign(u || 1); bump(m * c, m * s); } else { const m = oz * Math.sign(w || 1); bump(-m * s, m * c); } }
     for (const b of blocks) { const dx = this.x - b.x, dz = this.z - b.z, l = hypot(dx, dz) || 1; if (l < 3.6) bump(dx / l * (3.6 - l), dz / l * (3.6 - l)); }
     const r = fromRoad(this.x, this.z); if (r > 78) { const e = 0.5, gx = fromRoad(this.x + e, this.z) - r, gz = fromRoad(this.x, this.z + e) - r, l = hypot(gx, gz) || 1; bump(-gx / l * (r - 78), -gz / l * (r - 78)); }
@@ -35,6 +35,7 @@ export class Kid {
 // A thumb is not exact, so a way that is nearly down a street becomes down that street, easing back to the road if the bicycle has strayed.
 // An arrow key points halfway between two streets, so it has a wider catch and keeps to whichever is nearer the way the kid is going.
 export function steady(kid, want, key = false) {
+  const g = kid.goal; if (g && inLot(g.x, g.z) && inLot(kid.x, kid.z, 8)) { const a = atan2(g.z - kid.z, g.x - kid.x); if (abs(turnTo(want, a)) < (key ? 1 : 0.42)) return a; } // the same help into the store's lot
   let best = key ? 1.3 : 0.42, out = want; if (fromRoad(kid.x, kid.z) > WALK + 4) return want;
   for (const [n, list] of links.entries()) for (const l of list) { const [ax, az] = NODES[n], [bx, bz] = NODES[l.to], t = (kid.x - ax) * cos(l.a) + (kid.z - az) * sin(l.a), side = -(kid.x - ax) * sin(l.a) + (kid.z - az) * cos(l.a), turn = abs(turnTo(want, l.a)) + (key ? abs(turnTo(kid.h, l.a)) * 0.1 : 0); if (t < -WALK || t > hypot(bx - ax, bz - az) - 4 || abs(side) > WALK + 4 || turn > best) continue;
     best = turn; const over = abs(side) - 6; out = l.a - (over > 0 ? Math.sign(side) * min(0.5, over * 0.07) : 0); }
@@ -66,8 +67,11 @@ export class Creature {
     if (this.caught) return;
     const last = this.trail.at(-1); if (!last || hypot(last[0] - kid.x, last[1] - kid.z) > 3) { this.trail.push([kid.x, kid.z]); if (this.trail.length > 400) { this.trail.shift(); this.at--; } }
     const n = NODES.findIndex((p, i) => links[i].length > 2 && hypot(p[0] - kid.x, p[1] - kid.z) < 34); if (n < 0) this.entry = null; else if (this.entry?.n !== n) this.entry = { n, a: atan2(NODES[n][1] - kid.z, NODES[n][0] - kid.x) };
-    this.seen = sight.figure(this.x, this.z); if (this.seen) { this.hid = 0; this.met += dt; this.at = -1; } else this.hid += dt;
+    this.seen = sight.figure(this.x, this.z); this.safe = inLot(kid.x, kid.z, SAFE); if (this.seen) { this.hid = 0; this.met += dt; this.at = -1; } else this.hid += dt;
     const far = hypot(this.x - kid.x, this.z - kid.z), free = this.hid > 0.3; // the wait lets it fade from view first
+    // Among people, nothing happens. It is simply not there any more once it is out of sight, and it takes a while to come back.
+    if (this.safe) { this.reach = 0; this.alone = 0; this.left = true; if (free && this.phase !== 'gone') { this.phase = 'gone'; this.x = this.z = 1e5; this.at = -1; this.entry = null; } return; }
+    if (this.phase === 'gone') { this.phase = 'waiting'; } if (this.left && this.phase === 'waiting') { this.alone += dt; if (this.alone > 14 && this.onward(kid, sight)) { this.phase = 'second'; this.met = 0; this.left = false; return; } }
     this.reach = !this.seen && this.phase === 'stalking' && far < TOUCH + 1.5 ? this.reach + dt : 0; if (this.reach > GRACE) { this.caught = true; return; } // a look back in time stops it
     if (this.phase === 'first' && this.met > 0.7) this.phase = 'waiting';
     if (this.phase === 'second') { if (this.met > 0.7) this.phase = 'stalking'; else if (free && far > 150) this.phase = 'waiting'; }
@@ -81,7 +85,12 @@ export class Creature {
       const sides = WHERE[this.turns % WHERE.length]; for (let d = 60; d < 112; d += 6) for (const side of sides) { const p = along(n, l, d, side); if (!p || sight.figure(p.x, p.z) || !this.fits(p.x, p.z)) continue; this.turns++; this.move(p.x, p.z, kid); return true; } }
     return false;
   }
-  fits(x, z) { return clear(x, z, 4) && [...SIGNS_OUT, ...TOYS].every((s) => hypot(s.x - x, s.z - z) > 6); }
+  // For a ride home with no corner to turn: further along the street the kid is on, too far off to be seen yet.
+  onward(kid, sight) {
+    let best = null; for (const [n, list] of links.entries()) for (const l of list) { const t = (kid.x - NODES[n][0]) * cos(l.a) + (kid.z - NODES[n][1]) * sin(l.a), side = abs(-(kid.x - NODES[n][0]) * sin(l.a) + (kid.z - NODES[n][1]) * cos(l.a)); if (t < 0 || t > hypot(NODES[l.to][0] - NODES[n][0], NODES[l.to][1] - NODES[n][1]) || side > WALK || abs(turnTo(kid.h, l.a)) > 0.6) continue; if (!best || side < best.side) best = { n, l, t, side }; }
+    if (!best) return false; for (let d = 128; d < 170; d += 6) for (const side of WHERE[this.turns % WHERE.length]) { const p = along(best.n, best.l, best.t + d, side); if (!p || sight.figure(p.x, p.z) || !this.fits(p.x, p.z)) continue; this.turns++; this.move(p.x, p.z, kid); return true; } return false;
+  }
+  fits(x, z) { return !inLot(x, z, SAFE) && clear(x, z, 4) && [...SIGNS_OUT, ...TOYS].every((s) => hypot(s.x - x, s.z - z) > 6); }
   follow(dt, kid, sight) { // along the way the kid came, off to one side at first, in from there as it gets close
     const T = this.trail; if (this.at < 0) { let best = 1e9; for (let i = T.length; i--;) { const d = hypot(T[i][0] - this.x, T[i][1] - this.z); if (d < best - 0.01) { best = d; this.at = i; } } this.path = [this.x, this.z]; this.ease = 0; this.off = DRIFT[this.turns++ % DRIFT.length]; }
     let go = QUICK * dt, [x, z] = this.path; if (hypot(x - kid.x, z - kid.z) <= TOUCH) return; while (go > 0 && this.at < T.length) { const [tx, tz] = T[this.at], d = hypot(tx - x, tz - z); if (d <= go) { x = tx; z = tz; go -= d; this.at++; } else { x += (tx - x) / d * go; z += (tz - z) / d * go; go = 0; } }
