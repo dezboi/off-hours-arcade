@@ -44,6 +44,31 @@ button:disabled{opacity:.5}
 #credit a{color:#fff}
 #over.home{opacity:1;visibility:visible;background:#0009}
 #over.done>*{visibility:visible}
+#over.tell{opacity:1;visibility:visible}
+#over.tell.done>*{animation:tell 1.4s ease-out both}
+#over.tell.done>#retry{animation-delay:1.2s}
+#over.going>*{visibility:visible;opacity:0;transition:opacity .7s}
+#over.lift{visibility:hidden;pointer-events:none;transition:opacity 1.1s,visibility 0s 1.1s}
+#over>#retry{background:none;border:0;outline:0;color:#f4c430;font-size:17px}
+#over>#streets{background:none;border:0;outline:0;color:#fffb;font-size:14px;font-weight:400;text-decoration:underline}
+#over>#streets:focus-visible{outline:2px solid #fff8}
+#over:not(.tell)>#streets{display:none}
+@keyframes tell{from{opacity:0}}
+#splash{position:fixed;inset:0;z-index:6;display:grid;place-content:center;justify-items:center;overflow:hidden;background:#000;cursor:pointer;transition:opacity 1s,visibility 0s 1s}
+#splash img{width:min(146vw,142vh,1344px);height:auto;animation:tell 1.6s ease-out both}
+#splash button{position:absolute;left:0;right:0;bottom:4vh;margin:auto;width:max-content;background:none;border:0;outline:0;color:#f4c430;font-size:18px;animation:tell 1.4s 1.4s ease-out both}
+#splash.gone{opacity:0;visibility:hidden;pointer-events:none}
+#splash:not(.gone)~#story #scroll{animation-play-state:paused}
+#story{position:fixed;inset:0;z-index:5;overflow:hidden;background:#000;font-size:23px;line-height:1.5;text-align:center;cursor:pointer}
+#story div{position:absolute;left:0;right:0;top:0;margin:0 auto;max-width:480px;padding:0 28px;animation:rise 34s linear both;will-change:transform}
+#story p{margin:0 0 1.5em}
+#story:after{content:'';position:absolute;inset:auto 0 0;height:130px;background:linear-gradient(#0000,#000 55%)}
+#story button{position:absolute;z-index:1;right:16px;bottom:20px;background:none;border:0;outline:0;color:#f4c430;font-size:17px}
+#story button:focus-visible{outline:2px solid #fff8}
+#story.gone{opacity:0;visibility:hidden;pointer-events:none;transition:opacity .7s,visibility 0s .7s}
+@keyframes rise{from{transform:translateY(100vh)}to{transform:translateY(-100%)}}
+@media(max-height:620px){#story{font-size:19px}}
+@media(prefers-reduced-motion:reduce){#story div{animation:none;top:12vh}#over.tell.done>*{animation:none}}
 </style>
 </head>
 <body>
@@ -56,7 +81,9 @@ button:disabled{opacity:.5}
 <div id="stick"><i></i></div>
 <button id="fix" hidden>Pump</button>
 <button id="back">Look back</button>
-<div id="over" role="alert"><p id="said">The ride ends here.</p><div id="pick" hidden><label for="job">Errand</label><select id="job"></select><label for="where">Where to ride</label><select id="where"></select><form id="byzip" hidden><input id="zip" aria-label="ZIP code" placeholder="ZIP code" inputmode="numeric" autocomplete="postal-code" maxlength="10"><button id="find">Find streets</button></form><small>A ZIP code or your location is sent, as a rough spot on the map, to OpenStreetMap’s lookup service.</small></div><button id="retry">Ride again</button></div>
+<div id="over" role="alert"><p id="said">The ride ends here.</p><div id="pick" hidden><label for="where">Where to ride</label><select id="where"></select><form id="byzip" hidden><input id="zip" aria-label="ZIP code" placeholder="ZIP code" inputmode="numeric" autocomplete="postal-code" maxlength="10"><button id="find">Find streets</button></form><small>A ZIP code or your location is sent, as a rough spot on the map, to OpenStreetMap’s lookup service.</small></div><button id="retry">Tap to ride</button><button id="streets">Change streets</button></div>
+<div id="splash"><img src="./art/splash-stars.jpg" width="1344" height="756" alt="Caution: Kids at Play. A cosmic horror game."><button id="enter">Tap to begin</button></div>
+<div id="story"><div id="scroll"><p>Word is getting around the neighborhood that something strange is going on.</p><p>No two kids tell the same story. But every one of them says it felt like someone was chasing them.</p><p>Worried parents ordered kid-friendly caution signs, all from the same online company. Now the signs are everywhere.</p><p>But kids have started to disappear…</p></div><button id="onward">Skip</button></div>
 <script type="module" src="./js/ride.js"></script>
 </body>
 </html>
