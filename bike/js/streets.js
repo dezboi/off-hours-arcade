@@ -9,7 +9,8 @@ export let STORE = null, OUT, START, FIRST, STOPS, real = false; // OUT: the top
 // The errands: what the kid is told before the ride, and the place it goes to (stop). After school there is more to say (then).
 export const ERRANDS = { store: { stop: 'the corner store', told: 'Mom needs something from the corner store. Ride there, then come straight home.' },
   school: { stop: 'school', told: 'Time for school. Ride there, then come straight home afterward.', then: 'School is out. Ride straight home.' },
-  paper: { told: 'Time for your paper route. Ride up to each house and toss a paper, then come straight home.' } };
+  paper: { told: 'Time for your paper route. Ride up to each house and toss a paper, then come straight home.' },
+  park: { stop: 'the park', told: 'Go play in the park, then come straight home.' } };
 export let JOB = 'store'; // which errand the streets are set out for
 
 const { hypot, abs, max, min, atan2, cos, sin, PI, floor } = Math;
@@ -50,22 +51,24 @@ function distances(from) {
   return far;
 }
 
-// The corner store or the school (STORE, either way): a lot beside a street, 104 feet along it and reaching back 96 from its middle, with the building across the back facing the street.
+// The corner store, the school or the park (STORE, whichever it is): a lot beside a street, 104 feet along it and reaching back 96 from its middle, with the building across the back facing the street.
 const WIDE = 52, FRONT = 70, DEEP = 96;
 function lot(o, s) { // o: the middle of the street in front; s: which side
   const c = cos(o.a), n = sin(o.a), at = (u, v) => ({ x: o.x + c * u - n * v * s, z: o.z + n * u + c * v * s }), box = (u, v, hx, hz, t = 0) => ({ ...at(u, v), a: o.a + t, hx, hz });
-  const school = JOB === 'school', stuff = school ? [[-24, 26, 17, 4, 'bus'], [30, 60, 7, 1.6, 'rack'], [46, 40, 0.5, 0.5, 'flag']].map(([u, v, hx, hz, kind]) => ({ ...box(u, v, hx, hz), kind })) : null;
-  return { o, s, kind: JOB, at, turn: (h) => atan2(n * cos(h) + c * s * sin(h), c * cos(h) - n * s * sin(h)), local: (x, z) => [(x - o.x) * c + (z - o.z) * n, (-(x - o.x) * n + (z - o.z) * c) * s], front: at(0, FRONT), box: { ...box(0, FRONT + 12, school ? 44 : 36, 12), a: s > 0 ? o.a : o.a + PI }, ground: box(0, (WALK + DEEP) / 2, WIDE, (DEEP - WALK) / 2),
+  const school = JOB === 'school', park = JOB === 'park', stuff = park ? [[-27, 62, 11, 2.6, 'swings'], [27, 66, 8.5, 2, 'slide'], [32, 41, 6, 2.6, 'bars'], [-34, 38, 3.4, 1.3, 'bench']].map(([u, v, hx, hz, kind]) => ({ ...box(u, v, hx, hz), a: s > 0 ? o.a : o.a + PI, kind })) : school ? [[-24, 26, 17, 4, 'bus'], [30, 60, 7, 1.6, 'rack'], [46, 40, 0.5, 0.5, 'flag']].map(([u, v, hx, hz, kind]) => ({ ...box(u, v, hx, hz), kind })) : null;
+  return { o, s, kind: JOB, at, turn: (h) => atan2(n * cos(h) + c * s * sin(h), c * cos(h) - n * s * sin(h)), local: (x, z) => [(x - o.x) * c + (z - o.z) * n, (-(x - o.x) * n + (z - o.z) * c) * s], front: at(0, FRONT), box: { ...(park ? box(0, 92, 50, 1.3) : box(0, FRONT + 12, school ? 44 : 36, 12)), a: s > 0 ? o.a : o.a + PI }, ground: box(0, (WALK + DEEP) / 2, WIDE, (DEEP - WALK) / 2),
     cars: stuff ?? [[-46, 63, 0], [-36, 63, 1], [34, 63, 2], [45, 63, 3], [-9, 29, 4], [0, 29, 5]].map(([u, v, look]) => ({ ...box(u, v, 7.6, 3.3, PI / 2), look })) };
 }
 // On the lot, or within m feet of it, the street in front counting too.
 export const inLot = (x, z, m = 0) => { if (!STORE) return false; const [u, v] = STORE.local(x, z); return abs(u) < WIDE + m && v > (m ? -m : WALK - 1) && v < DEEP + m; };
+// The same, but only where there are people to be safe among. Nobody is at the park, so nothing there protects the kid.
+export const sheltered = (x, z, m = 0) => STORE?.kind !== 'park' && inLot(x, z, m);
 export const SAFE = 26; // this near the store nothing can happen to the kid
 function findLot(all, n, places) {
   const far = distances(n); let best = null;
   for (const q of all) for (let d = WIDE + 22; d < q.long - WIDE - 22; d += 14) { const o = along(q.n, q.link, d), e = [-WIDE, WIDE].map((k) => along(q.n, q.link, d + k)); if (e.some((p) => abs(turnTo(p.a, o.a)) > 0.08)) continue; const ride = min(far[q.n] + d, far[q.m] + q.long - d); if (ride < 330 || ride > 1700) continue;
     for (const s of [1, -1]) { const L = lot(o, s); let score = abs(ride - 560) + (sin(o.a) * -s + cos(o.a) * s > 0 ? 400 : 0); // better to see its front than its back
-      for (const p of places) if (p.kind === JOB || p.kind === 'parking') { const [u, v] = L.local(p.x, p.z); if (hypot(u, v - 60) < 110) score -= p.kind === JOB ? 1200 : 500; } // where there really is one
+      for (const p of places) if (p.kind === JOB || (p.kind === 'parking' && JOB !== 'park')) { const [u, v] = L.local(p.x, p.z); if (hypot(u, v - 60) < 110) score -= p.kind === JOB ? 1200 : 500; } // where there really is one
       if (best && score >= best.score) continue; const m = WIDE + SAFE + 20, near = ({ x, z }) => { const [u, v] = L.local(x, z); return abs(u) < m && abs(v) < DEEP + 40; }; if (near(START) || near(FIRST)) continue;
       let ok = true; for (let u = -WIDE; ok && u <= WIDE; u += 13) for (let v = 30; v <= DEEP; v += 11) { const p = L.at(u, v); if (fromRoad(p.x, p.z) < min(v - 3, 21)) { ok = false; break; } } if (ok) best = { score, L }; } }
   return best?.L ?? null;
@@ -101,13 +104,17 @@ export function build(map, job = 'store') {
   for (let i = trees.length; i--;) if (houses.some((h) => clash({ x: trees[i].x, z: trees[i].z, a: 0, hx: 3, hz: 3 }, h))) trees.splice(i, 1);
   solid.push(...houses, ...hedges);
   let corner = 4; if (real) { const b = beginning(all); if (!b) return false; corner = b.n; START = { ...b.start, a: b.start.a + PI }; FIRST = { ...b.meet, a: b.meet.a + PI, id: 'chaser', color: 'orange' }; if (job !== 'paper') { STORE = findLot(all, b.n, map.places ?? []); if (!STORE) return false; } }
-  else { START = along(7, links[7].find((l) => l.to === 4), 24, 4); FIRST = spot(7, 4, 128, 14, 'chaser', 'orange'); STORE = job === 'paper' ? null : job === 'school' ? lot(spot(0, 3, 125, 0), 1) : lot(spot(2, 1, 140, 0), 1);
+  else { START = along(7, links[7].find((l) => l.to === 4), 24, 4); FIRST = spot(7, 4, 128, 14, 'chaser', 'orange'); STORE = job === 'paper' ? null : job === 'school' ? lot(spot(0, 3, 125, 0), 1) : job === 'park' ? findLot(all, 7, []) : lot(spot(2, 1, 140, 0), 1);
     SIGNS_OUT.push(spot(7, 4, 66, -14, 'diamond', 'orange'), spot(7, 4, 205, 14, 'aframe', 'yellow'), spot(4, 3, 150, 14, 'runner', 'yellow'), spot(4, 5, 130, -14, 'greeter', 'teal'), spot(4, 1, 120, 14, 'aframe', 'green'), spot(3, 0, 110, -14, 'diamond', 'yellow'), spot(3, 6, 120, 14, 'greeter', 'pink'), spot(5, 8, 110, 14, 'runner', 'blue'), spot(5, 2, 120, -14, 'aframe', 'orange'), spot(7, 8, 140, -14, 'diamond', 'pink'), spot(0, 1, 140, 14, 'runner', 'red'), spot(10, 7, 70, 14, 'aframe', 'white')); }
   HOME = house(); if (!HOME) return false; OUT = { ...HOME.stop, a: atan2(HOME.street.z - HOME.stop.z, HOME.street.x - HOME.stop.x) }; STOPS = [{ name: 'home', ...HOME.stop, a: HOME.h.a, r: 5 }]; for (const list of [trees, SIGNS_OUT]) for (let i = list.length; i--;) if (HOME.near(list[i].x, list[i].z) < 10) list.splice(i, 1);
   if (!STORE && !route(corner)) return false;
   // The store takes the place of whatever stood there.
   if (STORE) { STOPS.unshift({ name: ERRANDS[job].stop, ...STORE.at(0, 58), a: 0 }); for (const list of [houses, hedges]) for (let i = list.length; i--;) if (clash({ ...STORE.ground, hx: WIDE + 3, hz: STORE.ground.hz + 2 }, list[i])) list.splice(i, 1); for (let i = trees.length; i--;) if (inLot(trees[i].x, trees[i].z, 5)) trees.splice(i, 1);
   for (let i = SIGNS_OUT.length; i--;) if (inLot(SIGNS_OUT[i].x, SIGNS_OUT[i].z, 6)) SIGNS_OUT.splice(i, 1); solid.length = 0; solid.push(...houses, ...hedges, STORE.box); cars.push(...STORE.cars); }
+  if (job === 'park') { // trees at its edges, and things left lying about: two more of the signs, a ball and a tricycle
+    for (const [u, v, s, c] of [[-46, 26, 1.2, 0], [45, 25, 1, 2], [-45, 82, 1.3, 1], [-14, 84, 1, 0], [15, 83, 1.2, 0], [46, 83, 1.1, 1]]) trees.push({ ...STORE.at(u, v), s, c });
+    for (const [u, v, h, id, color] of [[-16, 27, -1.2, 'greeter', 'green'], [43, 54, 2.8, 'runner', 'red']]) SIGNS_OUT.push({ ...STORE.at(u, v), a: STORE.turn(h), id, color });
+    TOYS.push({ ...STORE.at(17, 52), a: 1, id: 'ball', look: 1 }, { ...STORE.at(-15, 74), a: STORE.turn(0.6), id: 'tricycle', look: 2 }); }
   bumps.push(...solid, ...cars);
   // More signs, and toys, on the sidewalks, in the yards and here and there at the edge of the road. None of the signs ever moves.
   const SIDES = [14, 24, 27, 14, 22, 9, 25, 15], BAG = ['ball', 'sign', 'tricycle', 'bat', 'sign', 'ball', 'tricycle', 'sign', 'bat'], IDS = ['runner', 'greeter', 'diamond', 'aframe'], HUES = ['yellow', 'red', 'green', 'blue', 'orange', 'pink', 'teal', 'purple', 'white']; let i = 0;

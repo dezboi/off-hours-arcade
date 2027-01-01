@@ -46,7 +46,7 @@ export function scenery(scene) {
   scene.add(H.mesh(27));
   const G = new Pile(); for (const h of hedges) G.box(out(h), -h.hx, h.hx, 0, 5, -h.hz, h.hz, 0x3c6b38, 0x4d8444);
   for (const t of trees) { const M = (x, y, z) => new THREE.Matrix4().makeTranslation(t.x + x * t.s, y * t.s, t.z + z * t.s); G.add(new THREE.CylinderGeometry(0.5 * t.s, 0.75 * t.s, 5 * t.s, 7), 0x6d4f38, M(0, 2.5, 0)); const c = [0x4f8a3e, 0x6a9a3a, 0xb9762f][t.c]; for (const [x, y, z, r] of [[0, 7.2, 0, 3.6], [1.9, 5.9, 1, 2.4], [-1.7, 6.1, -1.2, 2.5]]) G.add(new THREE.IcosahedronGeometry(r * t.s, 1), c, M(x, y, z)); }
-  scene.add(G.mesh(3.5)); if (STORE) (STORE.kind === 'school' ? school : store)(scene, flat, out);
+  scene.add(G.mesh(3.5)); if (STORE) ({ school, park }[STORE.kind] ?? store)(scene, flat, out);
 }
 
 // The corner store, its lot and the parked cars. Its windows and sign are lit, so they are never dimmed.
@@ -81,6 +81,21 @@ function school(scene, flat, out) {
     if (c.kind === 'rack') { for (let x = -6.5; x < 7; x += 2.6) { P.box(g, x - 0.12, x + 0.12, 0, 2.7, -1.3, -1.05, 0x9aa0a8); P.box(g, x - 0.12, x + 0.12, 0, 2.7, 1.05, 1.3, 0x9aa0a8); P.box(g, x - 0.12, x + 0.12, 2.5, 2.75, -1.3, 1.3, 0x9aa0a8); } for (const [x, k] of [[-5.2, 0x2f8f8a], [0, 0xc9543f], [2.6, 0x3b6fa8]]) { for (const z of [-1.7, 1.7]) P.add(new THREE.TorusGeometry(1.25, 0.16, 6, 18).rotateY(PI / 2), 0x1e2024, new THREE.Matrix4().makeRotationY(-c.a).setPosition(...g(x, 1.4, z))); P.box(g, x - 0.12, x + 0.12, 2.6, 2.9, -1.2, 1.3, k); P.box(g, x - 0.1, x + 0.1, 1.3, 2.7, 0, 0.25, k); P.box(g, x - 0.9, x + 0.9, 3.5, 3.7, -1.4, -1.2, 0x1e2024); P.box(g, x - 0.1, x + 0.1, 2.8, 3.6, -1.4, -1.2, k); P.box(g, x - 0.3, x + 0.3, 3.2, 3.5, 0.8, 1.7, 0x1e2024); } }
     if (c.kind === 'flag') { P.box(g, -0.2, 0.2, 0, 30, -0.2, 0.2, 0xd8dade); P.box(g, -1, 1, 0, 0.8, -1, 1, 0xbdb8ab); for (let i = 0; i < 7; i++) P.box(g, 0.2, 9, 23.6 + i * 0.8, 24.4 + i * 0.8, -0.08, 0.08, i % 2 ? 0xf6f2e8 : 0xb23a2e); P.box(g, 0.2, 4, 26, 29.2, -0.12, 0.12, 0x2e4a7a); } }
   scene.add(P.mesh(27)); lit(scene, f, panes); board(scene, f, 'SCHOOL', 9, 17.3, 21.2, '#efe9dc', '#2e3a5a');
+}
+
+// The park: grass, a path, swings, a slide, bars to climb and a bench. Nobody is there.
+function park(scene, flat, out) {
+  const at = (u, v) => { const p = STORE.at(u, v); return [p.x, p.z]; }, face = (q) => (STORE.s > 0 ? q : q.reverse()), r = (u1, u2, v1, v2) => face([at(u1, v2), at(u2, v2), at(u2, v1), at(u1, v1)]), ring = (u, v, a, b) => face(Array.from({ length: 24 }, (_, i) => at(u + cos(-i * PI / 12) * a, v + sin(-i * PI / 12) * b)));
+  flat([r(-52, 52, 17, 94)], 0.16, 0x7cae54); flat([r(-4.5, 4.5, 9, 52), ring(0, 58, 13, 12)], 0.24, 0xcdb98f); flat([ring(-27, 62, 15, 9), ring(28, 66, 13, 7), ring(32, 41, 9.5, 6.5)], 0.2, 0xa87f52);
+  const P = new Pile(), steel = 0x8f979f, wood = 0x8a6242, red = 0xc4473a, blue = 0x3b6fa8, yellow = 0xe3b341; P.box(out(STORE.box), -50, 50, 0, 5.5, -1.3, 1.3, 0x3c6b38, 0x4d8444);
+  const rod = (g, a, b, w, color) => { const p = new THREE.Vector3(...g(...a)), q = new THREE.Vector3(...g(...b)), d = q.clone().sub(p); P.add(new THREE.CylinderGeometry(w, w, d.length(), 7), color, new THREE.Matrix4().compose(p.clone().add(q).multiplyScalar(0.5), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()), new THREE.Vector3(1, 1, 1))); };
+  for (const c of cars) { const g = out(c);
+    if (c.kind === 'swings') { for (const x of [-10.5, 10.5]) for (const z of [-2.6, 2.6]) rod(g, [x, 0, z], [x, 10, 0], 0.22, blue); rod(g, [-10.5, 10, 0], [10.5, 10, 0], 0.25, blue); for (const x of [-7, 0, 7]) { for (const d of [-1, 1]) rod(g, [x + d, 10, 0], [x + d, 2.1, 0], 0.07, steel); P.box(g, x - 1.2, x + 1.2, 1.9, 2.15, -0.5, 0.5, 0x23252a); } }
+    if (c.kind === 'slide') { for (const z of [-1.2, 1.2]) { rod(g, [-8, 0, z], [-5.6, 8.4, z], 0.16, red); rod(g, [-3.2, 0, z], [-3.2, 8.4, z], 0.16, red); rod(g, [-5.6, 8.4, z], [-3.2, 8.4, z], 0.14, red); } for (let i = 1; i < 6; i++) rod(g, [-8 + i * 0.4, i * 1.15, -1.2], [-8 + i * 0.4, i * 1.15, 1.2], 0.1, steel); P.box(g, -5.8, -3, 5.9, 6.2, -1.3, 1.3, yellow);
+      for (const [z1, z2, up] of [[-1.2, 1.2, 0], [-1.4, -1.2, 0.8], [1.2, 1.4, 0.8]]) { const a = (x, y, z) => g(x, y, z); P.face([a(-3, 6.2 + up, z2), a(6.5, 1 + up, z2), a(6.5, 1 + up, z1), a(-3, 6.2 + up, z1)], up ? red : yellow); P.face([a(-3, 6 - up * 0, z1), a(6.5, 0.8, z1), a(6.5, 0.8, z2), a(-3, 6, z2)], yellow); if (up) for (const z of [z1, z2]) { const q = [a(-3, 6, z), a(6.5, 0.8, z), a(6.5, 1 + up, z), a(-3, 6.2 + up, z)]; P.face(z === z2 ? q : q.reverse(), red); } } P.box(g, 6.5, 8.4, 0.8, 1, -1.2, 1.2, yellow); }
+    if (c.kind === 'bars') { for (const x of [-5.6, 5.6]) for (const z of [-2.2, 2.2]) rod(g, [x, 0, z], [x, 7.6, z], 0.2, yellow); for (const z of [-2.2, 2.2]) rod(g, [-5.6, 7.6, z], [5.6, 7.6, z], 0.18, yellow); for (let x = -5.6; x < 6; x += 1.6) rod(g, [x, 7.6, -2.2], [x, 7.6, 2.2], 0.12, steel); for (let y = 1.5; y < 7; y += 1.5) for (const x of [-5.6, 5.6]) rod(g, [x, y, -2.2], [x, y, 2.2], 0.12, steel); }
+    if (c.kind === 'bench') { P.box(g, -3.4, 3.4, 1.5, 1.8, -1, 0.7, wood); P.box(g, -3.4, 3.4, 2.1, 3.6, 0.8, 1.1, wood); for (const x of [-2.8, 2.5]) { P.box(g, x, x + 0.3, 0, 1.5, -0.9, -0.6, steel); P.box(g, x, x + 0.3, 0, 3.4, 0.55, 0.85, steel); } } }
+  const f = out({ ...STORE.at(21, 24 + 12.95), a: STORE.box.a }); for (const x of [-5.4, 4.8]) P.box(f, x, x + 0.6, 0, 6.6, -12.9, -12.3, wood); P.box(f, -6, 6, 2.6, 6.2, -12.9, -12.5, wood); scene.add(P.mesh(3.5)); board(scene, f, 'PARK', 5.6, 2.9, 5.9, '#2f5d3a', '#f4efd8');
 }
 
 // One of the people at the store or the school. Faces +x. Everyone is made of three pieces: the body, and two legs that swing with the arms.

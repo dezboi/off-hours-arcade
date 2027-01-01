@@ -55,11 +55,16 @@ button:disabled{opacity:.5}
 #over:not(.tell)>#streets{display:none}
 @keyframes tell{from{opacity:0}}
 #splash{position:fixed;inset:0;z-index:6;display:grid;place-content:center;justify-items:center;overflow:hidden;background:#000;cursor:pointer;transition:opacity 1s,visibility 0s 1s}
-#splash img{width:min(146vw,142vh,1344px);height:auto;animation:tell 1.6s ease-out both}
+/* Upright: the bicycle, the title and the figure fill the width, and the picture fades out above and below. Wide: it fills the screen. */
+#splash img{position:absolute;top:46%;left:50%;width:161vw;height:auto;transform:translate(-54%,-50%);-webkit-mask:linear-gradient(#0000 2%,#000 20%,#000 86%,#0000 98%);mask:linear-gradient(#0000 2%,#000 20%,#000 86%,#0000 98%);animation:tell 1.6s ease-out both}
 #splash button{position:absolute;left:0;right:0;bottom:4vh;margin:auto;width:max-content;background:none;border:0;outline:0;color:#f4c430;font-size:18px;animation:tell 1.4s 1.4s ease-out both}
+@media(min-aspect-ratio:1/1){#splash img{inset:-3%;width:106%;height:106%;object-fit:cover;object-position:58% 60%;transform:none;-webkit-mask:none;mask:none}#splash button{right:16%}}
+#splash button{text-shadow:0 1px 5px #000,0 0 12px #000}
 #splash.failed button{white-space:normal;width:auto;max-width:460px;padding:0 24px;line-height:1.4;animation:none}
 #splash.failed img{opacity:.35;animation:none}
 #splash.gone{opacity:0;visibility:hidden;pointer-events:none}
+#splash.back{transition:opacity 1s}
+#splash:not(.gone)~#story button{visibility:hidden}
 #splash:not(.gone)~#story #scroll{animation-play-state:paused}
 #story{position:fixed;inset:0;z-index:5;overflow:hidden;background:#000;font-size:23px;line-height:1.5;text-align:center;cursor:pointer}
 #story div{position:absolute;left:0;right:0;top:0;margin:0 auto;max-width:480px;padding:0 28px;animation:rise 34s linear both;will-change:transform}
@@ -75,7 +80,7 @@ button:disabled{opacity:.5}
 </head>
 <body>
 <canvas id="c" aria-label="The neighborhood. Drag to ride."></canvas>
-<nav><button id="again">Start over</button><button id="sound" aria-pressed="false">Sound on</button><button id="peek" aria-pressed="false">Show creature</button></nav>
+<nav><button id="again">Start over</button><button id="sound" aria-pressed="false">Sound on</button><button id="peek" aria-pressed="false">Entity</button></nav>
 <div id="zoom"><button id="in" aria-label="Zoom in">+</button><button id="out" aria-label="Zoom out">−</button></div>
 <p id="note" aria-live="polite">Setting out the signs…</p>
 <p id="goal"></p>
@@ -84,9 +89,9 @@ button:disabled{opacity:.5}
 <button id="fix" hidden>Pump</button>
 <button id="back">Look back</button>
 <div id="over" role="alert"><p id="said">The ride ends here.</p><div id="pick" hidden><label for="where">Where to ride</label><select id="where"></select><form id="byzip" hidden><input id="zip" aria-label="ZIP code" placeholder="ZIP code" inputmode="numeric" autocomplete="postal-code" maxlength="10"><button id="find">Find streets</button></form><small>A ZIP code or your location is sent, as a rough spot on the map, to OpenStreetMap’s lookup service.</small></div><button id="retry">Tap to ride</button><button id="streets">Change streets</button></div>
-<div id="splash"><img src="./art/splash-stars.jpg" width="1344" height="756" alt="Caution: Kids at Play. A cosmic horror game."><button id="enter">Tap to begin</button></div>
+<div id="splash"><img src="./art/splash-street.jpg" width="1344" height="756" alt="Caution: Kids at Play. A cosmic horror game."><button id="enter">Tap to begin</button></div>
 <div id="story"><div id="scroll"><p>Word is getting around the neighborhood that something strange is going on.</p><p>No two kids tell the same story. But every one of them says it felt like someone was chasing them.</p><p>Worried parents ordered kid-friendly caution signs, all from the same online company. Now the signs are everywhere.</p><p>But kids have started to disappear…</p></div><button id="onward">Skip</button></div>
-<script type="importmap">{"imports":{"./js/fix.js":"./js/fix.js?v=b9c94742","./js/market.js":"./js/market.js?v=aed43b01","./js/mold.js":"./js/mold.js?v=82e25dca","./js/osm.js":"./js/osm.js?v=95e3c0ac","./js/paper.js":"./js/paper.js?v=db47f667","./js/people.js":"./js/people.js?v=75a407e0","./js/play.js":"./js/play.js?v=62b430b8","./js/ride.js":"./js/ride.js?v=836e4dc2","./js/rules.js":"./js/rules.js?v=54f9ad7a","./js/samples.js":"./js/samples.js?v=32ba328d","./js/scenery.js":"./js/scenery.js?v=d36e0089","./js/school.js":"./js/school.js?v=d87301d8","./js/signs.js":"./js/signs.js?v=dde7f8c4","./js/sound.js":"./js/sound.js?v=a6e577e8","./js/streets.js":"./js/streets.js?v=363dba92","./js/strings.js":"./js/strings.js?v=d8bb84fe","./js/toys.js":"./js/toys.js?v=6340e318","./js/viewer.js":"./js/viewer.js?v=20aa648e","./js/zips.js":"./js/zips.js?v=760f52f5","./lib/three.core.min.js":"./lib/three.core.min.js?v=b5470563","./lib/three.module.min.js":"./lib/three.module.min.js?v=7beca683"}}</script>
+<script type="importmap">{"imports":{"./js/fix.js":"./js/fix.js?v=b9c94742","./js/market.js":"./js/market.js?v=aed43b01","./js/mold.js":"./js/mold.js?v=82e25dca","./js/osm.js":"./js/osm.js?v=95e3c0ac","./js/paper.js":"./js/paper.js?v=db47f667","./js/people.js":"./js/people.js?v=979a9fb4","./js/play.js":"./js/play.js?v=62b430b8","./js/ride.js":"./js/ride.js?v=47334ac2","./js/rules.js":"./js/rules.js?v=2fc601bd","./js/samples.js":"./js/samples.js?v=32ba328d","./js/scenery.js":"./js/scenery.js?v=fd9550d9","./js/school.js":"./js/school.js?v=d87301d8","./js/signs.js":"./js/signs.js?v=dde7f8c4","./js/sound.js":"./js/sound.js?v=a6e577e8","./js/streets.js":"./js/streets.js?v=72246a4f","./js/strings.js":"./js/strings.js?v=d8bb84fe","./js/toys.js":"./js/toys.js?v=6340e318","./js/viewer.js":"./js/viewer.js?v=20aa648e","./js/zips.js":"./js/zips.js?v=760f52f5","./lib/three.core.min.js":"./lib/three.core.min.js?v=b5470563","./lib/three.module.min.js":"./lib/three.module.min.js?v=7beca683"}}</script>
 <script>
 // The splash picture answers a tap or a key even while the game is still loading, and says so if the game cannot start.
 (() => {
