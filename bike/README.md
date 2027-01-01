@@ -1,6 +1,6 @@
 # Bicycle game (no title yet)
 
-Being designed with the user since 2027-01-01. There is a small test ride; the folder is not on the landing page.
+Being designed with the user since 2027-01-01. There is a small test ride; the folder is not on the landing page. The user had it put on the site unlisted on 2027-01-01, at off-hour-studios.com/bike/, to try their own streets.
 
 The user's idea, so far:
 
