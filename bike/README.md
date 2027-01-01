@@ -48,6 +48,7 @@ Still open: the rest of the errands and the title.
 - `js/toys.js`: the ball, the tricycle and the whiffle bat.
 - `js/scenery.js`: draws the neighborhood and the kid, and dims what is out of sight.
 - `signs.html`, `js/viewer.js`: the page for looking at the eight disguises.
+- `stamp.mjs`: run `node bike/stamp.mjs` after changing anything in `js/` or `lib/`. It gives each script an address that changes with its contents. Without it, a browser can mix old files with new ones, which can leave the splash screen stuck (reported by the user in Edge, 2027-01-01; not confirmed as the cause). The page also says so if 3D graphics are turned off.
 - `art/`: the user's pictures. `icon-idea.jpg` (the caution sign) is for the game's icon, web and iPhone. `splash-stars.jpg` and `splash-street.jpg` could be splash screens. The user asked for the splash screen at the beginning (2027-01-01, "tentative"); `splash-stars.jpg` is used because its title stays whole on an upright phone. The rest is for later. They read "Caution: Kids at Play, a cosmic horror game"; the user has not said whether that is the title.
 - `js/signs.js`: the eight disguises, built from the user's drawings (sizes in inches), and the colors.
 - `js/mold.js`: wraps a smooth plastic skin around soft shapes, and draws the raised lettering.

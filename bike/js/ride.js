@@ -70,7 +70,7 @@ function go() {
   $('over').className = 'tell going'; ending = setTimeout(() => { ending = 0; inside = waiting = false; $('over').className = 'lift'; if (!hinted) { hinted = true; say($('note').textContent, 9); } }, 700);
 }
 $('over').onclick = (e) => { if ($('pick').hidden ? !e.target.closest('#streets') : e.target.closest('#retry')) go(); }; $('streets').onclick = () => { $('pick').hidden = !$('pick').hidden; };
-addEventListener('keydown', (e) => { if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || ['Tab', 'Shift', 'Escape'].includes(e.key) || /INPUT|SELECT/.test(e.target.tagName) || e.target.closest?.('nav, #zoom, #pick, #streets')) return; if (!$('splash').classList.contains('gone')) { e.preventDefault(); enter(); } else if (!$('story').classList.contains('gone')) { e.preventDefault(); skip(); } else if ($('over').classList.contains('done') && $('pick').hidden) { e.preventDefault(); go(); } });
+addEventListener('keydown', (e) => { if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || ['Tab', 'Shift', 'Escape'].includes(e.key) || /INPUT|SELECT/.test(e.target.tagName) || e.target.closest?.('nav, #zoom, #pick, #streets')) return; if (!$('story').classList.contains('gone')) { e.preventDefault(); skip(); } else if ($('over').classList.contains('done') && $('pick').hidden) { e.preventDefault(); go(); } });
 // Each ride opens with the kid being told the errand. Nothing moves until the button is pressed.
 function tell() { begin(); quiet(); warning.hush(); waiting = true; $('pick').hidden = true; $('said').textContent = ERRANDS[job].told; $('retry').textContent = TAP('ride'); show('tell'); }
 function live(dt) { if (waiting) { sight.aim(kid.x, kid.z, kid.h); it.seen = sight.figure(it.x, it.z); errand.look(kid); return; } if (it.caught) { if (!ending) end(); return; } if (errand.done) { if (!ending) home(); return; } if (errand.step(kid)) { if (papers.length && !errand.done) toss(errand.i - 1); if (errand.i === 1 && ERRANDS[job].then) { errand.look(kid); lessons(); return; } } kid.goal = errand.stop; crowd.step(dt, kid); const did = trouble.step(dt, kid, it, trouble.kind === 'flat' ? tapped : working, errand.far); if (did === 'stroke' || kid.look > 0.5) tapped = false; mend(did); // a tap during a stroke counts for the next one
@@ -122,8 +122,6 @@ where.onchange = () => { $('byzip').hidden = where.value !== 'zip'; if (where.va
 $('byzip').onsubmit = (e) => { e.preventDefault(); zip.blur(); ride('zip'); };
 scene.add(bike); requestAnimationFrame(frame);
 const todo = [...new Set(['chaser', 'runner', 'diamond', 'aframe', 'greeter'])], total = todo.length + 1; // mold the figures one at a time, so the page can say how it is going
-// The splash picture waits for a tap or a key, then the story begins.
-function enter() { $('splash').className = 'gone'; } $('splash').onclick = enter; $('enter').textContent = TAP('begin');
 // The story scrolls by while the signs are being made. It can be skipped; either way the first errand then fades in, as soon as everything is ready.
 let told1 = false; function skip() { if (told1) return; told1 = true; $('story').className = 'gone'; $('over').className = 'tell'; if (on) tell(); }
 $('story').onclick = skip; $('scroll').onanimationend = skip;

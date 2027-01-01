@@ -57,6 +57,8 @@ button:disabled{opacity:.5}
 #splash{position:fixed;inset:0;z-index:6;display:grid;place-content:center;justify-items:center;overflow:hidden;background:#000;cursor:pointer;transition:opacity 1s,visibility 0s 1s}
 #splash img{width:min(146vw,142vh,1344px);height:auto;animation:tell 1.6s ease-out both}
 #splash button{position:absolute;left:0;right:0;bottom:4vh;margin:auto;width:max-content;background:none;border:0;outline:0;color:#f4c430;font-size:18px;animation:tell 1.4s 1.4s ease-out both}
+#splash.failed button{white-space:normal;width:auto;max-width:460px;padding:0 24px;line-height:1.4;animation:none}
+#splash.failed img{opacity:.35;animation:none}
 #splash.gone{opacity:0;visibility:hidden;pointer-events:none}
 #splash:not(.gone)~#story #scroll{animation-play-state:paused}
 #story{position:fixed;inset:0;z-index:5;overflow:hidden;background:#000;font-size:23px;line-height:1.5;text-align:center;cursor:pointer}
@@ -84,6 +86,21 @@ button:disabled{opacity:.5}
 <div id="over" role="alert"><p id="said">The ride ends here.</p><div id="pick" hidden><label for="where">Where to ride</label><select id="where"></select><form id="byzip" hidden><input id="zip" aria-label="ZIP code" placeholder="ZIP code" inputmode="numeric" autocomplete="postal-code" maxlength="10"><button id="find">Find streets</button></form><small>A ZIP code or your location is sent, as a rough spot on the map, to OpenStreetMap’s lookup service.</small></div><button id="retry">Tap to ride</button><button id="streets">Change streets</button></div>
 <div id="splash"><img src="./art/splash-stars.jpg" width="1344" height="756" alt="Caution: Kids at Play. A cosmic horror game."><button id="enter">Tap to begin</button></div>
 <div id="story"><div id="scroll"><p>Word is getting around the neighborhood that something strange is going on.</p><p>No two kids tell the same story. But every one of them says it felt like someone was chasing them.</p><p>Worried parents ordered kid-friendly caution signs, all from the same online company. Now the signs are everywhere.</p><p>But kids have started to disappear…</p></div><button id="onward">Skip</button></div>
-<script type="module" src="./js/ride.js"></script>
+<script type="importmap">{"imports":{"./js/fix.js":"./js/fix.js?v=b9c94742","./js/market.js":"./js/market.js?v=aed43b01","./js/mold.js":"./js/mold.js?v=82e25dca","./js/osm.js":"./js/osm.js?v=95e3c0ac","./js/paper.js":"./js/paper.js?v=db47f667","./js/people.js":"./js/people.js?v=75a407e0","./js/play.js":"./js/play.js?v=62b430b8","./js/ride.js":"./js/ride.js?v=836e4dc2","./js/rules.js":"./js/rules.js?v=54f9ad7a","./js/samples.js":"./js/samples.js?v=32ba328d","./js/scenery.js":"./js/scenery.js?v=d36e0089","./js/school.js":"./js/school.js?v=d87301d8","./js/signs.js":"./js/signs.js?v=dde7f8c4","./js/sound.js":"./js/sound.js?v=a6e577e8","./js/streets.js":"./js/streets.js?v=363dba92","./js/strings.js":"./js/strings.js?v=d8bb84fe","./js/toys.js":"./js/toys.js?v=6340e318","./js/viewer.js":"./js/viewer.js?v=20aa648e","./js/zips.js":"./js/zips.js?v=760f52f5","./lib/three.core.min.js":"./lib/three.core.min.js?v=b5470563","./lib/three.module.min.js":"./lib/three.module.min.js?v=7beca683"}}</script>
+<script>
+// The splash picture answers a tap or a key even while the game is still loading, and says so if the game cannot start.
+(() => {
+  const $ = (i) => document.getElementById(i), splash = $('splash'); let failed = false;
+  $('enter').textContent = matchMedia('(pointer: coarse)').matches ? 'Tap to begin' : 'Press any key to begin';
+  const enter = () => { if (failed) location.reload(); else splash.className = 'gone'; };
+  splash.onclick = enter;
+  addEventListener('keydown', (e) => { if (splash.className === 'gone' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || ['Tab', 'Shift', 'Escape'].includes(e.key)) return; e.preventDefault(); e.stopImmediatePropagation(); enter(); });
+  import('./js/ride.js').catch((e) => {
+    console.error(e); failed = true; let gl = null; try { gl = document.createElement('canvas').getContext('webgl2'); } catch { /* none */ }
+    $('enter').textContent = gl ? 'The game did not load properly. Tap or click to try again.' : 'This browser has its 3D graphics turned off, and the game needs them. In the browser\u2019s settings, under System, turn on graphics acceleration and restart the browser.';
+    splash.className = 'failed';
+  });
+})();
+</script>
 </body>
 </html>
