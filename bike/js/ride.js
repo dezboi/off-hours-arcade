@@ -4,6 +4,7 @@ import { SIGNS, COLORS, shape } from './signs.js';
 import { toy } from './toys.js';
 import { SIGNS_OUT, TOYS, FIRST, STOPS, TOLD } from './streets.js';
 import { Sight, Kid, Creature, Ball, Errand, steady } from './rules.js';
+import { Warning } from './sound.js';
 import { scenery, rider, view, dim } from './scenery.js';
 const $ = (i) => document.getElementById(i), canvas = $('c'), gl = new THREE.WebGLRenderer({ canvas, antialias: true }); gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene(), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 1400), TILT = 0.72, S = Math.SQRT1_2, BIG = 2.6 / 12; // the signs are drawn well over life size, like the kid
@@ -39,7 +40,7 @@ function wish() {
 function end() { quiet(); $('said').textContent = 'The ride ends here.'; $('retry').textContent = 'Ride again'; const d = Math.hypot(it.x - kid.x, it.z - kid.z) || 1; it.x = kid.x + (it.x - kid.x) / d * 4.5; it.z = kid.z + (it.z - kid.z) / d * 4.5; it.a = Math.atan2(kid.z - it.z, kid.x - it.x);
   $('over').className = 'flash'; ending = setTimeout(() => { $('over').className = 'dark'; ending = setTimeout(() => { $('over').className = 'dark done'; $('retry').focus(); }, 2500); }, 750); }
 function home() { quiet(); $('said').textContent = 'You made it home.'; $('retry').textContent = 'Ride again'; $('over').className = 'home done'; ending = setTimeout(() => $('retry').focus(), 1200); }
-$('retry').onclick = (e) => { e.currentTarget.blur(); if (!waiting) { tell(); return; } waiting = false; $('over').className = ''; if (!hinted) { hinted = true; $('note').style.opacity = 1; setTimeout(() => { $('note').style.opacity = 0; }, 9000); } };
+$('retry').onclick = (e) => { e.currentTarget.blur(); if (!waiting) { tell(); return; } waiting = false; warning.start(); $('over').className = ''; if (!hinted) { hinted = true; $('note').style.opacity = 1; setTimeout(() => { $('note').style.opacity = 0; }, 9000); } };
 // Each ride opens with the kid being told the errand. Nothing moves until the button is pressed.
 function tell() { begin(); quiet(); waiting = true; $('said').textContent = TOLD; $('retry').textContent = 'Start riding'; $('over').className = 'home done'; $('retry').focus(); }
 function live(dt) { if (waiting) { sight.aim(kid.x, kid.z, kid.h); it.seen = sight.figure(it.x, it.z); errand.look(kid); return; } if (it.caught) { if (!ending) end(); return; } if (errand.done) { if (!ending) home(); return; } errand.step(kid); kid.step(dt, wish(), it.seen ? [...firm, it] : firm); for (const b of toys) if (b.step) b.rolled = (b.rolled || 0) + b.step(dt, kid); sight.aim(kid.x, kid.z, kid.h + kid.look); it.step(dt, kid, sight); }
@@ -47,6 +48,7 @@ function live(dt) { if (waiting) { sight.aim(kid.x, kid.z, kid.h); it.seen = sig
 const gold = new THREE.MeshBasicMaterial({ color: 0xffd02e }), ink = new THREE.MeshBasicMaterial({ color: 0x17181a }), arrow = new THREE.Group(), mark = new THREE.Group(), drop3 = new THREE.Group();
 { const p = (k) => new THREE.ShapeGeometry(new THREE.Shape([[2.6 + k * 1.5, 0], [-0.4 - k * 0.3, 2.3 + k * 1.3], [-0.4 - k * 0.3, 0.85 + k], [-2.6 - k, 0.85 + k], [-2.6 - k, -0.85 - k], [-0.4 - k * 0.3, -0.85 - k], [-0.4 - k * 0.3, -2.3 - k * 1.3]].map(([x, y]) => new THREE.Vector2(x, y)))).rotateX(-Math.PI / 2); const a = new THREE.Mesh(p(0.4), ink), b = new THREE.Mesh(p(0), gold); b.position.y = 0.1; arrow.add(a, b);
   const r = new THREE.Mesh(new THREE.RingGeometry(8.2, 9.6, 40).rotateX(-Math.PI / 2), gold); r.position.y = 0.3; const c = new THREE.Mesh(new THREE.ConeGeometry(2.4, 4.4, 4).rotateX(Math.PI), gold), e = new THREE.Mesh(new THREE.ConeGeometry(3.1, 5.6, 4).rotateX(Math.PI), new THREE.MeshBasicMaterial({ color: 0x17181a, side: THREE.BackSide })); drop3.add(c, e); mark.add(r, drop3); scene.add(arrow, mark); }
+const warning = new Warning(), sayIt = () => { $('sound').textContent = warning.on ? 'Sound on' : 'Sound off'; $('sound').setAttribute('aria-pressed', !warning.on); }; sayIt(); $('sound').onclick = (e) => { warning.toggle(); sayIt(); e.currentTarget.blur(); };
 let hinted = false; const calm = matchMedia('(prefers-reduced-motion: reduce)').matches; let told = '';
 function guide(now) { const s = errand.stop; arrow.visible = !!s && !it.caught && errand.far > 24; mark.visible = !!s; const say = s ? `To ${s.name}: ${Math.max(10, Math.round(errand.far / 10) * 10)} ft` : ''; if (say !== told) $('goal').textContent = told = say.replace('To home', 'Home'); told = say; if (!s) return;
   arrow.position.set(kid.x + Math.cos(errand.way) * 9.5, 0.4, kid.z + Math.sin(errand.way) * 9.5); arrow.rotation.y = -errand.way; mark.position.set(s.x, 0, s.z); drop3.position.y = 11 + (calm ? 0 : Math.sin(now / 300)); }
@@ -55,7 +57,7 @@ function frame(now) {
   requestAnimationFrame(frame); const dt = Math.min(0.05, (now - last) / 1000 || 0); last = now; if (!on || document.hidden) return;
   const w = canvas.clientWidth, h = canvas.clientHeight, px = Math.min(devicePixelRatio, 2); if (canvas.width !== Math.floor(w * px) || canvas.height !== Math.floor(h * px)) { gl.setPixelRatio(px); gl.setSize(w, h, false); }
   live(dt); const a = kid.h + kid.look;
-  view.rays.value.image.data.set(sight.sweep()); view.rays.value.needsUpdate = true; view.eye.value.set(kid.x, kid.z, a); bike.pose(kid); guide(now);
+  view.rays.value.image.data.set(sight.sweep()); view.rays.value.needsUpdate = true; view.eye.value.set(kid.x, kid.z, a); bike.pose(kid); guide(now); if (!waiting && !it.caught && !errand.done) warning.step(dt, it, Math.hypot(it.x - kid.x, it.z - kid.z));
   for (const f of figs) { if (f.live) { f.m.position.set(it.x, 0.05, it.z); f.m.rotation.y = -it.a; } if (f.b?.rolled) { const b = f.b; f.m.position.x = b.x; f.m.position.z = b.z; if (b.vx || b.vz) f.m.rotateOnWorldAxis(axle.set(b.vz, 0, -b.vx).normalize(), b.rolled / (5 * BIG)); b.rolled = 0; } else if (f.b) { f.m.position.x = f.b.x; f.m.position.z = f.b.z; }
     const seen = f.live ? it.caught || it.seen && sight.figure(it.x, it.z) : sight.figure(f.b?.x ?? f.s.x, f.b?.z ?? f.s.z), to = seen ? 1 : f.live && peek ? 0.35 : 0; f.o += Math.max(-dt * 5, Math.min(dt * 7, to - f.o)); f.m.visible = f.o > 0.01; f.m.material.opacity = f.o; f.m.material.depthWrite = f.o > 0.5; f.m.castShadow = f.o > 0.6; }
   near += (zoom - near) * Math.min(1, dt * 9); const tall = Math.max(104, 66 * h / w) / near, wide = tall * w / h, lead = Math.min(17, wide * 0.25), k = Math.min(1, dt * 2.6); cx += (kid.x + Math.cos(a) * lead - cx) * k; cz += (kid.z + Math.sin(a) * lead - cz) * k;

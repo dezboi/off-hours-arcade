@@ -1,6 +1,7 @@
 // node bike/test.mjs: rides the test neighborhood and checks the creature keeps to its rule.
 import assert from 'node:assert';
 import { NODES, links, houses, hedges, solid, fromRoad, turnTo, SIGNS_OUT, TOYS, START, STOPS, clear } from './js/streets.js';
+import { pace } from './js/sound.js';
 import { Sight, Kid, Creature, TOUCH, steady, Errand } from './js/rules.js';
 const { hypot, atan2, abs } = Math;
 assert(houses.length > 40, `only ${houses.length} houses`); for (const s of [START]) assert(fromRoad(s.x, s.z) < 15 && !solid.some((b) => hypot(b.x - s.x, b.z - s.z) < 10));
@@ -27,6 +28,8 @@ for (const s of [...TOYS, ...SIGNS_OUT]) assert(clear(s.x, s.z, 2), `${s.id} is 
 assert(new Set(stood).size > 2, `it only stood at ${[...new Set(stood)]}`);
 // The errand counts by whichever way it is ridden, and points straight at the stop.
 for (const way of [[4, 5, 2], [4, 1, 2], [8, 5, 2], [10, 6, 3, 0, 1, 2]]) { const kid = new Kid(), e = new Errand(STOPS), go = (list) => { for (const n of list) { let t = 0; while (hypot(NODES[n][0] - kid.x, NODES[n][1] - kid.z) > 8 && t++ < 3000) { kid.step(1 / 60, { go: 1, want: atan2(NODES[n][1] - kid.z, NODES[n][0] - kid.x) }); e.step(kid); } } }; assert(hypot(START.x - STOPS[0].x, START.z - STOPS[0].z) > 300); e.step(kid); assert(abs(turnTo(e.way, atan2(STOPS[0].z - kid.z, STOPS[0].x - kid.x))) < 1e-6); go([...way, 1]); assert.equal(e.i, 1, `${way}: store not reached`); go([4, 7]); assert(e.done, 'home not reached'); }
+// The warning gets quicker and louder all the way in.
+for (let f = 94; f > 9; f--) { const a = pace(f + 1), b = pace(f); assert(b.gap < a.gap && b.loud > a.loud && b.gap > 0.2 && b.loud <= 1); }
 // Stop anywhere just past it, and it still comes.
 for (const z of [75, 70, 60, 45, 20]) { const kid = new Kid(), it = new Creature(), sight = new Sight(); it.phase = 'stalking'; Object.assign(kid, { x: -4, z }); let t = 0; while (t < 20 && !it.caught) { t += 1 / 60; kid.step(1 / 60, {}); sight.aim(kid.x, kid.z, kid.h); it.step(1 / 60, kid, sight); } assert(it.caught, `stuck ${Math.hypot(it.x - kid.x, it.z - kid.z)} feet away with the kid at ${z}`); }
 // Stand still and it takes the kid. Look back often enough and it cannot. At full speed it never catches up.
