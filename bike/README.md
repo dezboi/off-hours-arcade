@@ -16,8 +16,8 @@ The user's idea, so far:
 - When the creature reaches the kid, the ride ends there: a brief flash, to startle, and then a fade to dark.
 - A ride begins with the player being told the errand: that the kid needs to go to school, run an errand for mother, and so on. Each errand gets its own message.
 - An arrow points to the destination, or to the next one when an errand has several. The player can take a different route, and the arrow still shows where to end up.
-- A sound warns the player that the creature is close: two low notes on a cello, in the manner of the Jaws theme. The notes are our own, since that theme is not ours to use.
-- Ideas to build (the user, 2027-01-01): a squeaky wheel when pedaling; other people walking around and sitting on porches, and kids playing in front yards, but no one else around when the entity reaches the player; errands that end in an actual parking lot where there are people, not at a random place in the middle of the street.
+- A sound warns the player that the creature is close: two low notes on a cello, in the manner of the Jaws theme. The notes are our own, since that theme is not ours to use. The user found the first version, made in code, too artificial and asked for a realistic cello about an octave lower (2027-01-01). That is below a cello's lowest string, so a double bass plays the notes with cellos an octave above. Getting quicker as it nears is right and stays.
+- Ideas to build (the user, 2027-01-01): a squeaky wheel when pedaling (done; the user then asked for longer gaps, softer and more varied); other people walking around and sitting on porches, and kids playing in front yards, but no one else around when the entity reaches the player; errands that end in an actual parking lot where there are people, not at a random place in the middle of the street.
 
 Still open: the rest of the errands and the title.
 
@@ -26,7 +26,8 @@ Still open: the rest of the errands and the title.
 - `js/osm.js`: the real street lookup. It asks OpenStreetMap's free Overpass servers, sends only a position rounded to about a block, and turns the answer into points and lines. The servers are often busy (on 2027-01-01 about half the tries failed), so a popular game would need its own. It keeps the last map for riding with no connection. The credit to OpenStreetMap contributors must stay on screen.
 - `js/samples.js`: real neighborhoods saved ahead of time, because a private claude.ai page can neither ask for a location nor reach the map servers.
 - `js/rules.js`: what the kid can see, how the bicycle moves, and what the creature does. Nothing in it is drawn. `node bike/test.mjs` checks that the creature never moves while any part of it is in sight.
-- `js/sound.js`: the cello, made in code. It plays only while the creature is moving, quicker and louder as it nears.
+- `js/strings.js`: the recorded bass and cello notes, mixed from VSCO 2 Community Edition (CC0, free to use).
+- `js/sound.js`: the warning and the wheel's squeak. The warning plays only while the creature is moving, quicker and louder as it nears.
 - `js/toys.js`: the ball, the tricycle and the whiffle bat.
 - `js/scenery.js`: draws the neighborhood and the kid, and dims what is out of sight.
 - `signs.html`, `js/viewer.js`: the page for looking at the eight disguises.
