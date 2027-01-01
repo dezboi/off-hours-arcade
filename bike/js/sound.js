@@ -22,7 +22,7 @@ export class Warning {
   // The chain: runs on under everything while the kid pedals, quicker with the bike, and dies away when they coast or stop.
   chain(v, pedaling) {
     if (!this.notes) return; const c = this.ctx; if (!this.links) { const s = this.links = c.createBufferSource(), g = this.run = c.createGain(); s.buffer = this.notes.chain; s.loop = true; s.loopStart = 0.15; s.loopEnd = 4.95; g.gain.value = 0; s.connect(g).connect(this.all); s.start(0, 0.15); }
-    this.links.playbackRate.setTargetAtTime(0.7 + 0.35 * Math.min(1, v / 22), c.currentTime, 0.15); if (pedaling !== this.turning) { this.turning = pedaling; this.run.gain.setTargetAtTime(pedaling ? 0.045 : 0, c.currentTime, pedaling ? 0.06 : 0.12); }
+    this.links.playbackRate.setTargetAtTime(0.85 + 0.18 * Math.min(1, v / 22), c.currentTime, 0.15); if (pedaling !== this.turning) { this.turning = pedaling; this.run.gain.setTargetAtTime(pedaling ? 0.026 : 0, c.currentTime, pedaling ? 0.06 : 0.12); }
   }
   // One dry wheel: the same soft squeak every eighth time it comes round, only while the kid is pedaling.
   squeak(rolled, pedaling) { const turn = Math.floor(rolled / 76); if (turn === this.turn) return; this.turn = turn; if (!turn || !pedaling || !this.notes || !this.on) return; const s = this.ctx.createBufferSource(), v = this.ctx.createGain(); s.buffer = this.notes.squeak; v.gain.value = 0.045; s.connect(v).connect(this.into); s.start(); }
