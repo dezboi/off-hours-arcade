@@ -72,7 +72,7 @@ export class Creature {
     // Among people, nothing happens. It is simply not there any more once it is out of sight, and it takes a while to come back.
     if (this.safe) { this.reach = 0; this.alone = 0; this.left = true; if (free && this.phase !== 'gone') { this.phase = 'gone'; this.x = this.z = 1e5; this.at = -1; this.entry = null; } return; }
     if (this.phase === 'gone') { this.phase = 'waiting'; } if (this.left && this.phase === 'waiting') { this.alone += dt; if (this.alone > 14 && this.onward(kid, sight)) { this.phase = 'second'; this.met = 0; this.left = false; return; } }
-    this.reach = !this.seen && this.phase === 'stalking' && far < TOUCH + 1.5 ? this.reach + dt : 0; if (this.reach > GRACE) { this.caught = true; return; } // a look back in time stops it
+    this.reach = !this.seen && !this.company && this.phase === 'stalking' && far < TOUCH + 1.5 ? this.reach + dt : 0; if (this.reach > GRACE) { this.caught = true; return; } // a look back in time stops it, and so does anyone else in view (company)
     if (this.phase === 'first' && this.met > 0.7) this.phase = 'waiting';
     if (this.phase === 'second') { if (this.met > 0.7) this.phase = 'stalking'; else if (free && far > 150) this.phase = 'waiting'; }
     if (free && (this.phase === 'waiting' || (this.phase === 'stalking' && far > 140)) && this.ahead(kid, sight)) { this.phase = 'second'; this.met = 0; return; }

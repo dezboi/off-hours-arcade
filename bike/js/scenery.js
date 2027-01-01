@@ -21,7 +21,7 @@ class Pile { // gathers colored shapes into one
   face(pts, color) { const c = new THREE.Color(color), [a, b, d] = pts.map((q) => new THREE.Vector3(...q)), n = b.clone().sub(a).cross(d.clone().sub(a)).normalize(); for (let i = 2; i < pts.length; i++) for (const q of [pts[0], pts[i - 1], pts[i]]) { this.p.push(...q); this.n.push(n.x, n.y, n.z); this.c.push(c.r, c.g, c.b); } }
   add(g, color, m) { g = g.index ? g.toNonIndexed() : g; if (m) g.applyMatrix4(m); const c = new THREE.Color(color); this.p.push(...g.attributes.position.array); this.n.push(...g.attributes.normal.array); for (let i = 0; i < g.attributes.position.count; i++) this.c.push(c.r, c.g, c.b); }
   box(f, x1, x2, y1, y2, z1, z2, color, top = color) { const q = (x, y, z) => f(x, y, z), F = [[[x1, y1, z2], [x2, y1, z2], [x2, y2, z2], [x1, y2, z2]], [[x2, y1, z1], [x1, y1, z1], [x1, y2, z1], [x2, y2, z1]], [[x2, y1, z2], [x2, y1, z1], [x2, y2, z1], [x2, y2, z2]], [[x1, y1, z1], [x1, y1, z2], [x1, y2, z2], [x1, y2, z1]]]; for (const w of F) this.face(w.map((v) => q(...v)), color); this.face([[x1, y2, z2], [x2, y2, z2], [x2, y2, z1], [x1, y2, z1]].map((v) => q(...v)), top); }
-  mesh(give) { const g = new THREE.BufferGeometry(); for (const [n, a] of [['position', this.p], ['normal', this.n], ['color', this.c]]) g.setAttribute(n, new THREE.Float32BufferAttribute(a, 3)); const m = new THREE.Mesh(g, dim(new THREE.MeshLambertMaterial({ vertexColors: true }), give)); m.castShadow = m.receiveShadow = true; return m; }
+  mesh(give, skin) { const g = new THREE.BufferGeometry(); for (const [n, a] of [['position', this.p], ['normal', this.n], ['color', this.c]]) g.setAttribute(n, new THREE.Float32BufferAttribute(a, 3)); const m = new THREE.Mesh(g, skin ?? dim(new THREE.MeshLambertMaterial({ vertexColors: true }), give)); m.castShadow = m.receiveShadow = true; return m; }
 }
 const WALLS = [0xe9dcc3, 0xb9cdd6, 0xd9b99a, 0xc9d2b0, 0xe6e2da, 0xd8a79a], ROOFS = [0x7a4a3c, 0x4f5661, 0x6b5b4b, 0x8a4038], DOORS = [0xa33a2c, 0x2f5d73, 0x3f6b48, 0xe0b23a];
 
@@ -65,12 +65,12 @@ function store(scene, flat, out) {
 
 // One of the people at the store. Faces +x. Everyone is made of three pieces: the body, and two legs that swing with the arms.
 const SKIN = [0xf0c8a4, 0x8a5a3c, 0xd9a47c, 0x5f3d2a, 0xe8b890], HAIR = [0x2b2320, 0x6b4a2e, 0xc9a25c, 0x1d1b1e, 0x9a9a9a, 0x7c3a22], TOPS = [0x3b6fa8, 0xc9543f, 0xe3b341, 0xe3b341, 0x6f9a5b, 0x8b6bb0, 0xe9e4d8, 0x2f8f8a, 0xc9543f, 0x566074], PANTS = [0x3b4454, 0x5a4a3c, 0x2e3a5a, 0x7a6f5e];
-export function someone(p) {
-  const k = p.f.look, g = new THREE.Group(), q = new THREE.Group(); g.add(q); q.scale.setScalar(p.f.small ? 0.92 : 1.42); const skin = SKIN[k * 3 % 5], top = TOPS[k], legs = PANTS[k % 4], M = (x, y, z, s = [1, 1, 1]) => new THREE.Matrix4().makeScale(...s).setPosition(x, y, z), part = (w, x, y, z) => { const m = w.mesh(3); m.position.set(x, y, z); q.add(m); return m; };
+export function someone(p, skinOf) { // skinOf: one see-through material for all of them, for people who fade from view
+  const k = p.f.look % 10, g = new THREE.Group(), q = new THREE.Group(); g.add(q); q.scale.setScalar(p.f.small ? 0.92 : 1.42); const skin = SKIN[k * 3 % 5], top = TOPS[k], legs = PANTS[k % 4], M = (x, y, z, s = [1, 1, 1]) => new THREE.Matrix4().makeScale(...s).setPosition(x, y, z), part = (w, x, y, z) => { const m = w.mesh(3, skinOf); m.position.set(x, y, z); q.add(m); return m; };
   const b = new Pile(); b.add(new THREE.CapsuleGeometry(0.5, 1.25, 4, 10), top, M(0, 3.2, 0, [0.72, 1, 1])); b.add(new THREE.SphereGeometry(0.47, 14, 10), skin, M(0.02, 4.85, 0)); b.add(new THREE.SphereGeometry(0.51, 14, 10), HAIR[k % 6], M(-0.09, 4.97, 0, [1, 0.92, 1.02])); b.add(new THREE.CylinderGeometry(0.17, 0.19, 0.4, 8), skin, M(0, 4.35, 0)); part(b, 0, 0, 0);
   const swing = [1, -1].map((s) => { const l = new Pile(); l.add(new THREE.CapsuleGeometry(0.22, 1.75, 3, 8), legs, M(0, -1.05, 0)); l.add(new THREE.CapsuleGeometry(0.17, 0.35, 3, 8).rotateZ(PI / 2), 0x2a2622, M(0.13, -2.1, 0)); const r = new Pile(); r.add(new THREE.CapsuleGeometry(0.15, 1.2, 3, 8), top, M(0, -0.72, 0)); r.add(new THREE.SphereGeometry(0.17, 8, 6), skin, M(0, -1.55, 0)); return { s, leg: part(l, 0, 2.3, s * 0.26), arm: part(r, 0, 3.95, s * 0.62) }; });
   if (p.f.cart) { const c = new Pile(), F = (x, y, z) => [x, y, z]; c.box(F, 1.1, 3.3, 1.5, 2.7, -0.75, 0.75, 0xb9bec6, 0x8d8f96); c.box(F, 1.2, 3.2, 0.5, 0.65, -0.65, 0.65, 0x9aa0a8); c.box(F, 0.95, 1.1, 2.6, 2.85, -0.8, 0.8, 0xb23a2e); for (const [x, z, h] of [[1.7, -0.3, 0.8], [2.4, 0.3, 1.1], [2.9, -0.2, 0.6]]) c.box(F, x - 0.3, x + 0.3, 2.6, 2.7 + h, z - 0.25, z + 0.25, 0xc99a5c); part(c, 0, 0, 0); }
-  g.pose = () => { g.visible = !p.inside; g.position.set(p.x, p.v > 65 ? 0.3 : 0.16, p.z); const t = p.going ? Math.sin(p.step * 1.15) * 0.55 : 0; g.rotation.y = -p.a; for (const { s, leg, arm } of swing) { leg.rotation.z = t * s; arm.rotation.z = p.f.cart ? 1.15 : -t * s * 0.8; } };
+  g.take = (q) => { p = q; }; g.pose = () => { g.visible = !p.inside; g.position.set(p.x, p.f.sit ? -1.05 : p.y ?? (p.v > 65 ? 0.3 : 0.16), p.z); const t = p.going ? Math.sin(p.step * 1.15) * 0.55 : 0; g.rotation.y = -p.a; for (const { s, leg, arm } of swing) { leg.rotation.z = p.f.sit ? 1.2 : t * s; arm.rotation.z = p.f.cart ? 1.15 : p.f.sit ? 0.5 : p.up ? 1.7 : -t * s * 0.8; } };
   return g;
 }
 
@@ -90,4 +90,9 @@ export function rider() {
     legs.forEach((l) => { const z = l.s * 0.24, hip = V([-0.45, 2.55, z]), foot = V([cos(-c + (l.s > 0 ? 0 : PI)) * 0.42, 0.95 + sin(-c + (l.s > 0 ? 0 : PI)) * 0.42, z * 1.2]), d = hip.distanceTo(foot), k = Math.sqrt(Math.max(0, 0.98 ** 2 - (d / 2) ** 2)), t = atan2(foot.y - hip.y, foot.x - hip.x), knee = hip.clone().add(foot).multiplyScalar(0.5).add(V([-sin(t) * k, cos(t) * k, 0])); l.thigh.aim(hip, knee); l.shin.aim(knee, foot); l.shoe.aim(foot, foot.clone().add(V([0.28, -0.02, 0]))); });
     g.position.set(kid.x, 0.14, kid.z); g.rotation.y = -kid.h; };
   return g;
+}
+// A porch chair for everyone who sits on one. It stays when they are gone.
+export function chairs(scene, list) {
+  if (!list.length) return; const P = new Pile(); for (const p of list) { const c = cos(p.a), s = sin(p.a), f = (x, y, z) => [p.x + c * x - s * z, y, p.z + s * x + c * z], w = 0xf1ede2; P.box(f, -1, 1.1, 1.7, 2, -1.1, 1.1, w); P.box(f, -1.25, -0.95, 1.7, 4.9, -1.1, 1.1, w); for (const z of [-1.1, 0.85]) { P.box(f, -1.2, -0.95, 0, 1.7, z, z + 0.25, w); P.box(f, 0.85, 1.1, 0, 3, z, z + 0.25, w); P.box(f, -1, 1.1, 2.9, 3.1, z - 0.05, z + 0.3, w); } }
+  scene.add(P.mesh(3));
 }
