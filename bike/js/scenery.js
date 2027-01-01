@@ -1,18 +1,19 @@
 // Draws the neighborhood: streets, houses, hedges, trees. Everything here is dimmed where the kid cannot see (see dim()).
 import * as THREE from '../lib/three.module.min.js';
-import { NODES, EDGES, links, ROAD, WALK, END, houses, hedges, trees, STORE, cars } from './streets.js';
+import { NODES, EDGES, links, ROAD, WALK, END, houses, hedges, trees, STORE, LAMPS, cars } from './streets.js';
 import { SIGHT } from './rules.js';
 const { cos, sin, hypot, atan2, PI } = Math;
 
 // What the kid sees, handed to every material: the middle, the way they look, and how far each of 720 looks gets.
-export const view = { eye: { value: new THREE.Vector3() }, rays: { value: new THREE.DataTexture(new Float32Array(720), 720, 1, THREE.RedFormat, THREE.FloatType) } };
+export const view = { eye: { value: new THREE.Vector3() }, rays: { value: new THREE.DataTexture(new Float32Array(720), 720, 1, THREE.RedFormat, THREE.FloatType) }, late: { value: 0 }, lamps: { value: Array.from({ length: 20 }, () => new THREE.Vector2(1e6, 1e6)) } };
 export function dim(m, give = 1.2) { // give: how far past the first wall still counts as seen, so the fronts and roofs of houses stay lit
-  m.onBeforeCompile = (s) => { s.uniforms.eye = view.eye; s.uniforms.rays = view.rays;
+  m.onBeforeCompile = (s) => { s.uniforms.eye = view.eye; s.uniforms.rays = view.rays; s.uniforms.late = view.late; s.uniforms.lamps = view.lamps;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vAt;').replace('#include <project_vertex>', '#include <project_vertex>\nvAt = (modelMatrix * vec4(transformed, 1.0)).xz;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vAt; uniform vec3 eye; uniform sampler2D rays; float ray(float i) { return texelFetch(rays, ivec2(int(mod(i, 720.0)), 0), 0).r; }')
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vAt; uniform vec3 eye; uniform sampler2D rays; uniform float late; uniform vec2 lamps[20]; float ray(float i) { return texelFetch(rays, ivec2(int(mod(i, 720.0)), 0), 0).r; }')
       .replace('#include <tonemapping_fragment>', `{ vec2 d = vAt - eye.xy; float l = length(d), a = atan(d.y, d.x), t = (a + PI) / (2.0 * PI) * 720.0, i = floor(t), r = mix(ray(i), ray(i + 1.0), t - i);
         float off = abs(mod(a - eye.z + PI, 2.0 * PI) - PI), lit = (1.0 - smoothstep(${(SIGHT.half - 0.16).toFixed(3)}, ${SIGHT.half.toFixed(3)}, off)) * (1.0 - smoothstep(r + ${give.toFixed(1)}, r + ${(give + 2).toFixed(1)}, l)); lit = max(lit, 1.0 - smoothstep(3.0, 7.0, l));
-        vec3 c = gl_FragColor.rgb; float g = dot(c, vec3(0.3, 0.55, 0.15)); gl_FragColor.rgb = mix(mix(vec3(g), c, 0.35) * vec3(0.17, 0.2, 0.33), c, lit); }\n#include <tonemapping_fragment>`); };
+        float pool = 0.0; if (late > 0.5) { for (int k = 0; k < 20; k++) pool = max(pool, 1.0 - smoothstep(${(SIGHT.pool * 0.55).toFixed(1)}, ${(SIGHT.pool + 2).toFixed(1)}, distance(vAt, lamps[k]))); lit *= max(pool, 1.0 - smoothstep(${(SIGHT.dark * 0.5).toFixed(1)}, ${(SIGHT.dark + 4).toFixed(1)}, l)); }
+        vec3 c = gl_FragColor.rgb; float g = dot(c, vec3(0.3, 0.55, 0.15)); gl_FragColor.rgb = mix(mix(vec3(g), c, 0.35) * vec3(0.17, 0.2, 0.33) * (1.0 - 0.45 * late + pool * 1.1), c, lit); gl_FragColor.rgb *= mix(vec3(1.0), vec3(2.7, 1.95, 1.0), pool * late); }\n#include <tonemapping_fragment>`); };
   m.customProgramCacheKey = () => `dim${give}`; return m;
 }
 
@@ -46,6 +47,8 @@ export function scenery(scene) {
   scene.add(H.mesh(27));
   const G = new Pile(); for (const h of hedges) G.box(out(h), -h.hx, h.hx, 0, 5, -h.hz, h.hz, 0x3c6b38, 0x4d8444);
   for (const t of trees) { const M = (x, y, z) => new THREE.Matrix4().makeTranslation(t.x + x * t.s, y * t.s, t.z + z * t.s); G.add(new THREE.CylinderGeometry(0.5 * t.s, 0.75 * t.s, 5 * t.s, 7), 0x6d4f38, M(0, 2.5, 0)); const c = [0x4f8a3e, 0x6a9a3a, 0xb9762f][t.c]; for (const [x, y, z, r] of [[0, 7.2, 0, 3.6], [1.9, 5.9, 1, 2.4], [-1.7, 6.1, -1.2, 2.5]]) G.add(new THREE.IcosahedronGeometry(r * t.s, 1), c, M(x, y, z)); }
+  const bulbs = new Pile(); for (const l of LAMPS) { if (l.wall) continue; const f = out(l); G.box(f, -0.22, 0.22, 0, 15, -0.22, 0.22, 0x59606b); G.box(f, 0, 4.6, 14.6, 15, -0.16, 0.16, 0x59606b); G.box(f, 3, 5.6, 14.3, 15.1, -0.55, 0.55, 0x59606b); bulbs.box(f, 3.2, 5.4, 13.9, 14.3, -0.45, 0.45, 0xffffff); }
+  { const m = bulbs.mesh(3.5, new THREE.MeshBasicMaterial({ color: SIGHT.late ? 0xffe2a0 : 0x8a8f96 })); m.castShadow = m.receiveShadow = false; scene.add(m); }
   scene.add(G.mesh(3.5)); if (STORE) ({ school, park }[STORE.kind] ?? store)(scene, flat, out);
 }
 

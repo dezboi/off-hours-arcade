@@ -3,7 +3,7 @@
 export const MADE_UP = { nodes: [[-300, -300], [0, -320], [280, -290], [-310, -50], [-10, -60], [275, -50], [-290, 200], [0, 210], [285, 200], [410, -40], [-150, 245], [15, 335]],
   edges: [[0, 1], [1, 2], [0, 3], [1, 4], [2, 5], [3, 4], [4, 5], [3, 6], [4, 7], [5, 8], [6, 10], [10, 7], [7, 8], [5, 9], [7, 11]] };
 export const ROAD = 11, WALK = 17, END = 25; // from the middle of the street: to the curb, to the far side of the sidewalk; and how wide a dead end is
-export const NODES = [], EDGES = [], links = [], houses = [], hedges = [], trees = [], solid = [], SIGNS_OUT = [], TOYS = [];
+export const NODES = [], EDGES = [], links = [], houses = [], hedges = [], trees = [], solid = [], SIGNS_OUT = [], TOYS = [], LAMPS = []; // LAMPS: the street lights, which are on in the evening
 export const cars = [], bumps = []; // parked cars stop a bicycle but not a look; bumps is everything that stops a bicycle
 export let STORE = null, OUT, START, FIRST, STOPS, real = false; // OUT: the top of the kid's own driveway, where the ride starts. START: the spot in the street nearby that the rest is planned from. Then where the creature is first met, the errand's stops, and whether these are real streets
 // What Mom needs from the store, a different thing each trip: ordinary at first, then less so.
@@ -96,7 +96,7 @@ function route(n) {
 
 // Sets everything out for an errand. Returns false if there are too few streets to ride.
 export function build(map, job = 'store') {
-  JOB = job; seed = 11; for (const a of [NODES, EDGES, links, houses, hedges, trees, solid, cars, bumps, SIGNS_OUT, TOYS]) a.length = 0; STORE = null; NODES.push(...map.nodes); EDGES.push(...map.edges); real = !!map.real;
+  JOB = job; seed = 11; for (const a of [NODES, EDGES, links, houses, hedges, trees, solid, cars, bumps, SIGNS_OUT, TOYS, LAMPS]) a.length = 0; STORE = null; NODES.push(...map.nodes); EDGES.push(...map.edges); real = !!map.real;
   links.push(...NODES.map(() => [])); EDGES.forEach(([a, b], e) => { for (const [n, to] of [[a, b], [b, a]]) links[n].push({ e, to, a: atan2(NODES[to][1] - NODES[n][1], NODES[to][0] - NODES[n][0]) }); });
   const all = streets();
   // Houses face the street, set back behind a lawn. Hedges run between some of them.
@@ -125,6 +125,10 @@ export function build(map, job = 'store') {
   for (const q of all) for (let d = 26 + rnd() * 12; d < q.long - 24; d += 24 + rnd() * 18) { const side = (SIDES[floor(rnd() * 8)] + rnd() * 2) * (rnd() < 0.5 ? 1 : -1), p = along(q.n, q.link, d, side), id = BAG[i % 9];
     if (!clear(p.x, p.z, 4) || inLot(p.x, p.z, 6) || HOME.near(p.x, p.z) < 11 || fromRoad(p.x, p.z) < 8 || [START, FIRST, ...SIGNS_OUT, ...TOYS].some((o) => hypot(o.x - p.x, o.z - p.z) < 15)) continue; i++;
     if (id === 'sign') SIGNS_OUT.push({ ...p, a: p.a + (rnd() < 0.5 ? PI : 0), id: IDS[floor(rnd() * 4)], color: HUES[floor(rnd() * 9)] }); else TOYS.push({ ...p, a: rnd() * 2 * PI, id, look: i }); }
+  // Street lights by the curb, on one side and then the other, far enough apart to leave dark stretches between them. The store has two over its door.
+  let side = 1; for (const q of all) for (let d = 30; d < q.long - 24; d += 125) for (const k of [0, 7, -7, 14]) { const p = along(q.n, q.link, d + k, 11.8 * side); if (!p || fromRoad(p.x, p.z) < 11.4 || !clear(p.x, p.z, 1) || inLot(p.x, p.z, 8) || HOME.near(p.x, p.z) < 11 || LAMPS.some((o) => hypot(o.x - p.x, o.z - p.z) < 70) || [START, FIRST, ...SIGNS_OUT, ...TOYS].some((o) => hypot(o.x - p.x, o.z - p.z) < 5)) continue;
+    LAMPS.push({ x: p.x, z: p.z, a: p.a - side * PI / 2 }); bumps.push({ x: p.x, z: p.z, a: 0, hx: 0.3, hz: 0.3 }); side = -side; break; }
+  if (STORE?.kind === 'store') for (const u of [-22, 22]) LAMPS.push({ ...STORE.at(u, 56), wall: true });
   return true;
 }
 build(MADE_UP);
