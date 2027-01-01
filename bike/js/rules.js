@@ -80,7 +80,7 @@ export class Ball {
 }
 
 // The creature. It only ever moves while no part of it, where it is or where it will be, is in the kid's sight.
-export const QUICK = 14, TOUCH = 7, GRACE = 1.5; // feet a second; how near it comes; how long it waits there, unseen, before it takes the kid
+export const QUICK = 14, TOUCH = 7, GRACE = 1.5, LINGER = 5; // feet a second; how near it comes; how long it waits there, unseen, before it takes the kid; how long a kid can stay in one spot before it comes
 const WHERE = [[24, -24, 14, -14], [14, -14], [-27, 27, -14, 14], [9, -9, 14], [-22, 22, 14]], DRIFT = [0, 13, -20, 0, -13, 20]; // feet from the middle of the street: in a yard, on the sidewalk, in the road
 export class Creature {
   constructor(turns = 0) { Object.assign(this, { x: FIRST.x, z: FIRST.z, a: FIRST.a + PI, phase: 'first', hid: 0, met: 0, moves: 0 }); this.trail = []; this.at = -1; this.entry = null; this.turns = turns; this.reach = 0; this.caught = false; this.off = 0; }
@@ -99,6 +99,9 @@ export class Creature {
     if (this.phase === 'first' && this.met > 0.7) this.phase = 'waiting';
     if (this.phase === 'second') { if (this.met > 0.7) this.phase = 'stalking'; else if (free && far > 150) this.phase = 'waiting'; }
     if (free && (this.phase === 'waiting' || (this.phase === 'stalking' && far > 140)) && this.ahead(kid, sight)) { this.phase = 'second'; this.met = 0; return; }
+    // A kid who lingers is come for, from behind, corner or no corner.
+    if (!this.spot || hypot(kid.x - this.spot[0], kid.z - this.spot[1]) > 12) { this.spot = [kid.x, kid.z]; this.idle = 0; } else this.idle += dt;
+    if (free && this.phase === 'waiting' && this.idle > LINGER && !(this.left && this.alone < 14) && (this.behind(kid) || this.along(kid))) return;
     // The park: it comes in after the kid, once.
     if (!this.parked && free && this.phase === 'waiting' && inLot(kid.x, kid.z, -8) && this.behind(kid)) { this.parked = true; return; }
     if (free && this.phase === 'stalking' && (far > TOUCH || this.at < 0)) this.follow(dt, kid, sight);
@@ -115,9 +118,15 @@ export class Creature {
     let best = null; for (const [n, list] of links.entries()) for (const l of list) { const t = (kid.x - NODES[n][0]) * cos(l.a) + (kid.z - NODES[n][1]) * sin(l.a), side = abs(-(kid.x - NODES[n][0]) * sin(l.a) + (kid.z - NODES[n][1]) * cos(l.a)); if (t < 0 || t > hypot(NODES[l.to][0] - NODES[n][0], NODES[l.to][1] - NODES[n][1]) || side > WALK || abs(turnTo(kid.h, l.a)) > 0.6) continue; if (!best || side < best.side) best = { n, l, t, side }; }
     if (!best) return false; for (let d = 128; d < 170; d += 6) for (const side of WHERE[this.turns % WHERE.length]) { const p = along(best.n, best.l, best.t + d, side); if (!p || sight.figure(p.x, p.z) || !this.fits(p.x, p.z)) continue; this.turns++; this.move(p.x, p.z, kid); return true; } return false;
   }
-  // While the kid is stopped with bike trouble, or in the park: back along the way they came, still a good way off, and out of sight.
+  // While the kid is stopped, with bike trouble or not, or in the park: back along the way they came, still a good way off, and out of sight.
   behind(kid) {
     for (let i = this.trail.length; i--;) { const [x, z] = this.trail[i], d = hypot(x - kid.x, z - kid.z); if (d < 104) continue; if (d > 138) break; for (const k of [0, 9, -9]) { const X = x + k * sin(kid.h), Z = z - k * cos(kid.h); if (this.sight?.figure(X, Z) || !this.fits(X, Z)) continue; this.move(X, Z, kid); Object.assign(this, { phase: 'stalking', at: -1, met: 0, left: false }); return true; } } return false;
+  }
+  // The same for a kid who has not ridden far enough to have a way back that long: down the street they are on, from behind them if it can.
+  along(kid) {
+    const ways = []; for (const [n, list] of links.entries()) for (const l of list) { const dx = kid.x - NODES[n][0], dz = kid.z - NODES[n][1], t = dx * cos(l.a) + dz * sin(l.a), side = abs(-dx * sin(l.a) + dz * cos(l.a)); if (t < 0 || t > hypot(NODES[l.to][0] - NODES[n][0], NODES[l.to][1] - NODES[n][1]) || side > 50) continue; ways.push({ n, l, t, rank: side - abs(turnTo(kid.h, l.a)) * 8 }); }
+    ways.sort((a, b) => a.rank - b.rank); for (const { n, l, t } of ways) for (let d = t + 104; d < t + 140; d += 5) for (const side of [0, 9, -9]) { const p = along(n, l, d, side); if (!p || hypot(p.x - kid.x, p.z - kid.z) < 96 || this.sight?.figure(p.x, p.z) || !this.fits(p.x, p.z)) continue;
+      const way = []; for (let s = d; s > t; s -= 3) { const q = along(n, l, s); if (!q) break; way.push([q.x, q.z]); } if (way.length < 20) continue; this.trail = [...way, [kid.x, kid.z]]; this.move(p.x, p.z, kid); Object.assign(this, { phase: 'stalking', at: -1, met: 0, left: false }); return true; } return false;
   }
   fits(x, z) { return !sheltered(x, z, SAFE) && clear(x, z, 4) && cars.every((c) => hypot(c.x - x, c.z - z) > max(c.hx, c.hz) + 3) && [...SIGNS_OUT, ...TOYS].every((s) => hypot(s.x - x, s.z - z) > 6); }
   follow(dt, kid, sight) { // along the way the kid came, off to one side at first, in from there as it gets close

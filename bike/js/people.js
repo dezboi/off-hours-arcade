@@ -23,7 +23,7 @@ export class Crowd {
   get blocks() { return this.all.filter((p) => !p.inside); }
 }
 
-// The neighbors: on porches, out walking, and children playing in front yards. They come and go only while the kid cannot see them, like the creature, and are gone wherever it is close.
+// The neighbors: on porches, out walking, and children playing in front yards. They come and go only while the kid cannot see them, like the creature, and are gone wherever it is close. Any the kid is looking at when it gets close go indoors.
 // Each group has who (the people) and may have a ball. Empty chairs and balls stay behind.
 const near = (a, b) => hypot(a.x - b.x, a.z - b.z);
 export class Neighbors {
@@ -39,6 +39,13 @@ export class Neighbors {
     // On the paper route they go in one by one as the papers go out (late: how much of the route each one sees). Someone is at the first three houses; by the time the kid gets to the others, nobody is.
     this.groups.forEach((g, i) => { g.late = g.paper === undefined ? 0.1 + 0.6 * ((i * 0.618) % 1) : g.paper < 3 ? (g.paper + 0.6) / 6 : (g.paper - 1.4) / 6; this.act(g, 0, { x: 1e6, z: 1e6 }); });
   }
+  // Going indoors, in plain sight: up from the chair or off the sidewalk, to the nearest front door, by its front walk.
+  leave(g, dt) {
+    let left = 0; for (const p of g.who) { if (!p.to) { const doors = houses.filter((h) => h !== HOME.h).map((h) => { const c = Math.cos(h.a), s = Math.sin(h.a), at = (x, z) => ({ x: h.x + c * x - s * z, z: h.z + s * x + c * z }); return { door: at(-6, -13.4), walk: at(-6, -27) }; }).sort((a, b) => near(a.door, p) - near(b.door, p)), d = doors[0]; p.was = { x: p.x, z: p.z, a: p.a, sit: p.f.sit }; p.f.sit = false; p.to = g.kind === 'walk' ? [d.walk, d.door] : [d.door]; }
+      const q = p.to[0]; if (!q) { p.inside = true; p.going = false; continue; } left++; const d = near(p, q), go = (p.f.small ? 9 : 6) * dt; if (d <= go) { Object.assign(p, { x: q.x, z: q.z }); p.to.shift(); continue; } Object.assign(p, { x: p.x + (q.x - p.x) / d * go, z: p.z + (q.z - p.z) / d * go, a: atan2(q.z - p.z, q.x - p.x), going: true }); p.step += go; }
+    if (g.ball) Object.assign(g.ball, g.rest, { y: 0 }); if (!left) { this.vanish(g); g.indoors = true; }
+  }
+  vanish(g) { g.here = false; if (g.ball) Object.assign(g.ball, g.rest, { y: 0 }); for (const p of g.who) if (p.was) { const { sit, ...at } = p.was; Object.assign(p, at, { inside: false, going: false, to: null, was: null }); p.f.sit = sit; } g.leaving = false; }
   act(g, dt, kid) { g.t += dt;
     if (g.kind === 'tag') g.who.forEach((p, i) => { const t = g.t * 1.15 + i * 2.3 + Math.sin(g.t * 0.9 + i) * 0.35, q = g.ring(t), r = g.ring(t + 0.05); Object.assign(p, q, { a: atan2(r.z - q.z, r.x - q.x), going: true }); p.step += 7.5 * dt; });
     if (g.kind === 'catch') { const u = g.t % 3.2, back = u >= 1.6, k = min(1, (u % 1.6) / 1.05), [p, q] = back ? [g.who[1], g.who[0]] : g.who; Object.assign(g.ball, { x: p.x + (q.x - p.x) * (0.1 + 0.8 * k), z: p.z + (q.z - p.z) * (0.1 + 0.8 * k), y: 3 + 5 * Math.sin(PI * k) }); }
@@ -49,7 +56,7 @@ export class Neighbors {
     if (it.phase === 'stalking') return near(it, kid) < 80 || near(it, p) < 130; return it.phase === 'second' && near(it, p) < 110; }
   step(dt, kid, sight, it, left) {
     this.company = false; for (const g of this.groups) { const seen = g.who.some((p) => sight.figure(p.x, p.z)); g.hid = seen ? 0 : g.hid + dt; const gone = this.lonely(g, it, kid, left);
-      if (g.here) { if (seen) this.company = true; if (gone && g.hid > 0.4) { g.here = false; if (g.ball) Object.assign(g.ball, g.rest, { y: 0 }); } else this.act(g, dt, kid); } else if (!gone && !seen && near(g.who[0], kid) > 145) g.here = true; }
+      if (g.here) { if (seen) this.company = true; if (gone && seen && it.phase === 'stalking' && near(it, kid) < 95) g.leaving = true; if (gone && g.hid > 0.4) this.vanish(g); else if (g.leaving) this.leave(g, dt); else this.act(g, dt, kid); } else if (!gone && !seen && near(g.who[0], kid) > 145) { g.here = true; g.indoors = false; } }
   }
   get blocks() { return this.groups.flatMap((g) => (g.here ? g.who : [])); }
   far(kid) { let d = 1e9; for (const g of this.groups) if (g.here && g.who[0].f.small) d = min(d, near(g.who[0], kid)); return d; } // how far off the nearest children playing are

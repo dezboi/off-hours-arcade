@@ -91,9 +91,10 @@ function guide(now) { const s = errand.stop; arrow.visible = !!s && !it.caught &
   arrow.position.set(kid.x + Math.cos(errand.way) * 9.5, 0.4, kid.z + Math.sin(errand.way) * 9.5); arrow.rotation.y = -errand.way; mark.position.set(s.x, 0, s.z); mark.children[0].scale.setScalar(s.r ? 0.58 : 1); drop3.position.y = 11 + (calm ? 0 : Math.sin(now / 300)); }
 const bike = rider(); let last = 0, near = zoom;
 function frame(now) {
-  requestAnimationFrame(frame); const dt = Math.min(0.05, (now - last) / 1000 || 0); last = now; if (!on || document.hidden) return;
+  requestAnimationFrame(frame); const dt = Math.min(0.25, (now - last) / 1000 || 0); last = now; if (!on || document.hidden) return;
   const w = canvas.clientWidth, h = canvas.clientHeight, px = Math.min(devicePixelRatio, 2); if (canvas.width !== Math.floor(w * px) || canvas.height !== Math.floor(h * px)) { gl.setPixelRatio(px); gl.setSize(w, h, false); }
-  live(dt); const a = kid.h + kid.look;
+  for (let left = dt; left > 1e-6; left -= 0.05) live(Math.min(0.05, left)); // a slow browser draws less often, but the ride keeps real time
+  const a = kid.h + kid.look;
   view.rays.value.image.data.set(sight.sweep()); view.rays.value.needsUpdate = true; view.eye.value.set(kid.x, kid.z, a); bike.pose(kid); guide(now); const riding = !waiting && !it.caught && !errand.done; warning.squeak(kid.rolled, riding && pedaling); warning.chain(kid.v, riding && pedaling); if (riding) warning.step(dt, it, Math.hypot(it.x - kid.x, it.z - kid.z));
   for (const o of others) { const to = o.g.here && sight.figure(o.p.x, o.p.z) ? 1 : 0; o.o += Math.max(-dt * 5, Math.min(dt * 7, to - o.o)); o.skin.opacity = o.o; o.skin.depthWrite = o.o > 0.5; if (o.o > 0.01) { o.p.up = o.g.kind === 'catch' && o.g.here; o.m.pose(); } o.m.visible = o.o > 0.01; if (o.shade !== o.o > 0.6) { o.shade = o.o > 0.6; o.m.traverse((q) => { q.castShadow = o.shade; }); } }
   for (const g of nb.groups) if (g.ball) { const b = balls.get(nb.groups.indexOf(g)); b.o += Math.max(-dt * 5, Math.min(dt * 7, (sight.figure(g.ball.x, g.ball.z) ? 1 : 0) - b.o)); b.m.position.set(g.ball.x, g.ball.y + 5 * BIG, g.ball.z); b.m.material.opacity = b.o; b.m.visible = b.o > 0.01; }
