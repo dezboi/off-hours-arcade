@@ -6,8 +6,12 @@ export const ROAD = 11, WALK = 17, END = 25; // from the middle of the street: t
 export const NODES = [], EDGES = [], links = [], houses = [], hedges = [], trees = [], solid = [], SIGNS_OUT = [], TOYS = [];
 export const cars = [], bumps = []; // parked cars stop a bicycle but not a look; bumps is everything that stops a bicycle
 export let STORE = null, OUT, START, FIRST, STOPS, real = false; // OUT: the top of the kid's own driveway, where the ride starts. START: the spot in the street nearby that the rest is planned from. Then where the creature is first met, the errand's stops, and whether these are real streets
+// What Mom needs from the store, a different thing each trip: ordinary at first, then less so.
+const WANTED = ['Mom needs a gallon of milk and a loaf of bread from the corner store.', 'Mom is out of eggs. She needs a dozen from the corner store.', 'Mom needs a stick of butter from the corner store. Dinner is already on the stove.',
+  'Mom needs birthday candles from the corner store. The cake is already frosted.', 'The dog is out of food. Mom needs a bag from the corner store.', 'Mom needs a can of tomato soup from the corner store. Your brother is home sick.',
+  'Mom needs batteries from the corner store. The flashlight is dead again.', 'Mom needs light bulbs from the corner store. The porch light keeps going out.', 'Mom needs tape from the corner store. She\u2019s putting up more flyers.'];
 // The errands: what the kid is told before the ride, and the place it goes to (stop). After school there is more to say (then).
-export const ERRANDS = { store: { stop: 'the corner store', told: 'Mom needs something from the corner store. Ride there, then come straight home.' },
+export const ERRANDS = { store: { stop: 'the corner store', told: WANTED.map((w) => `${w} Ride there, then come straight home.`) },
   school: { stop: 'school', told: 'Time for school. Ride there, then come straight home afterward.', then: 'School is out. Ride straight home.' },
   paper: { told: 'Time for your paper route. Ride up to each house and toss a paper, then come straight home.' },
   park: { stop: 'the park', told: 'Go play in the park, then come straight home.' } };
