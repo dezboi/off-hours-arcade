@@ -4,7 +4,8 @@ export const MADE_UP = { nodes: [[-300, -300], [0, -320], [280, -290], [-310, -5
   edges: [[0, 1], [1, 2], [0, 3], [1, 4], [2, 5], [3, 4], [4, 5], [3, 6], [4, 7], [5, 8], [6, 10], [10, 7], [7, 8], [5, 9], [7, 11]] };
 export const ROAD = 11, WALK = 17, END = 25; // from the middle of the street: to the curb, to the far side of the sidewalk; and how wide a dead end is
 export const NODES = [], EDGES = [], links = [], houses = [], hedges = [], trees = [], solid = [], SIGNS_OUT = [], TOYS = [];
-export let START, FIRST, STOPS, real = false; // where the ride starts, where the creature is first met, the errand's stops, and whether these are real streets
+export const cars = [], bumps = []; // parked cars stop a bicycle but not a look; bumps is everything that stops a bicycle
+export let STORE = null, START, FIRST, STOPS, real = false; // where the ride starts, where the creature is first met, the errand's stops, and whether these are real streets
 export const TOLD = 'Mom needs something from the corner store. Ride there, then come straight home.'; // what the kid is told before the ride
 
 const { hypot, abs, max, min, atan2, cos, sin, PI, floor } = Math;
@@ -39,15 +40,35 @@ function beginning(all) {
     const meet = [-14, 14, -24, 24].flatMap((q) => [104, 96, 112, 88].map((d) => along(n, link, from - d, q))).find((q) => q && clear(q.x, q.z, 3)); if (meet) best = { score, n, link, from, start, meet }; }
   return best;
 }
-// The corner nearest to d feet of riding away.
-function away(from, d) {
+// How far each corner is from one of them by street.
+function distances(from) {
   const far = NODES.map(() => Infinity), todo = new Set(NODES.keys()); far[from] = 0; while (todo.size) { let n = -1; for (const i of todo) if (n < 0 || far[i] < far[n]) n = i; if (far[n] === Infinity) break; todo.delete(n); for (const l of links[n]) far[l.to] = min(far[l.to], far[n] + gapTo(n, l.to)); }
-  return far.reduce((b, f, i) => (abs(f - d) < abs(far[b] - d) ? i : b), from);
+  return far;
+}
+
+// The corner store: a lot beside a street, 104 feet along it and reaching back 96 from its middle, with the store across the back facing the street.
+const WIDE = 52, FRONT = 70, DEEP = 96;
+function lot(o, s) { // o: the middle of the street in front; s: which side
+  const c = cos(o.a), n = sin(o.a), at = (u, v) => ({ x: o.x + c * u - n * v * s, z: o.z + n * u + c * v * s }), box = (u, v, hx, hz, t = 0) => ({ ...at(u, v), a: o.a + t, hx, hz });
+  return { o, s, at, turn: (h) => atan2(n * cos(h) + c * s * sin(h), c * cos(h) - n * s * sin(h)), local: (x, z) => [(x - o.x) * c + (z - o.z) * n, (-(x - o.x) * n + (z - o.z) * c) * s], front: at(0, FRONT), box: { ...box(0, FRONT + 12, 36, 12), a: s > 0 ? o.a : o.a + PI }, ground: box(0, (WALK + DEEP) / 2, WIDE, (DEEP - WALK) / 2),
+    cars: [[-46, 63, 0], [-36, 63, 1], [34, 63, 2], [45, 63, 3], [-9, 29, 4], [0, 29, 5], [20, 63, -1]].filter((k) => k[2] >= 0).map(([u, v, look]) => ({ ...box(u, v, 7.6, 3.3, PI / 2), look })) };
+}
+// On the lot, or within m feet of it, the street in front counting too.
+export const inLot = (x, z, m = 0) => { if (!STORE) return false; const [u, v] = STORE.local(x, z); return abs(u) < WIDE + m && v > (m ? -m : WALK - 1) && v < DEEP + m; };
+export const SAFE = 26; // this near the store nothing can happen to the kid
+function findLot(all, n, places) {
+  const far = distances(n); let best = null;
+  for (const q of all) for (let d = WIDE + 22; d < q.long - WIDE - 22; d += 14) { const o = along(q.n, q.link, d), e = [-WIDE, WIDE].map((k) => along(q.n, q.link, d + k)); if (e.some((p) => abs(turnTo(p.a, o.a)) > 0.08)) continue; const ride = min(far[q.n] + d, far[q.m] + q.long - d); if (ride < 330 || ride > 1700) continue;
+    for (const s of [1, -1]) { const L = lot(o, s); let score = abs(ride - 560) + (sin(o.a) * -s + cos(o.a) * s > 0 ? 400 : 0); // better to see its front than its back
+      for (const p of places) if (p.kind === 'store' || p.kind === 'parking') { const [u, v] = L.local(p.x, p.z); if (hypot(u, v - 60) < 110) score -= p.kind === 'store' ? 1200 : 500; } // where there really is one
+      if (best && score >= best.score) continue; const m = WIDE + SAFE + 20, near = ({ x, z }) => { const [u, v] = L.local(x, z); return abs(u) < m && abs(v) < DEEP + 40; }; if (near(START) || near(FIRST)) continue;
+      let ok = true; for (let u = -WIDE; ok && u <= WIDE; u += 13) for (let v = 30; v <= DEEP; v += 11) { const p = L.at(u, v); if (fromRoad(p.x, p.z) < min(v - 3, 21)) { ok = false; break; } } if (ok) best = { score, L }; } }
+  return best?.L ?? null;
 }
 
 // Sets everything out. Returns false if there are too few streets to ride.
 export function build(map) {
-  seed = 11; for (const a of [NODES, EDGES, links, houses, hedges, trees, solid, SIGNS_OUT, TOYS]) a.length = 0; NODES.push(...map.nodes); EDGES.push(...map.edges); real = !!map.real;
+  seed = 11; for (const a of [NODES, EDGES, links, houses, hedges, trees, solid, cars, bumps, SIGNS_OUT, TOYS]) a.length = 0; STORE = null; NODES.push(...map.nodes); EDGES.push(...map.edges); real = !!map.real;
   links.push(...NODES.map(() => [])); EDGES.forEach(([a, b], e) => { for (const [n, to] of [[a, b], [b, a]]) links[n].push({ e, to, a: atan2(NODES[to][1] - NODES[n][1], NODES[to][0] - NODES[n][0]) }); });
   const all = streets();
   // Houses face the street, set back behind a lawn. Hedges run between some of them.
@@ -58,14 +79,16 @@ export function build(map) {
   for (let i = hedges.length; i--;) if (houses.some((h) => clash(hedges[i], h))) hedges.splice(i, 1);
   for (let i = trees.length; i--;) if (houses.some((h) => clash({ x: trees[i].x, z: trees[i].z, a: 0, hx: 3, hz: 3 }, h))) trees.splice(i, 1);
   solid.push(...houses, ...hedges);
-  if (real) { const b = beginning(all); if (!b) return false; START = { ...b.start, a: b.start.a + PI }; FIRST = { ...b.meet, a: b.meet.a + PI, id: 'chaser', color: 'orange' }; const n = away(b.n, 560), l = links[n][0]; if (hypot(NODES[n][0] - START.x, NODES[n][1] - START.z) < 200) return false;
-    STOPS = [{ name: 'the corner store', ...along(n, l, min(30, gapTo(n, l.to) / 2)) }, { name: 'home', ...along(b.n, b.link, b.from - 10) }]; }
-  else { START = along(7, links[7].find((l) => l.to === 4), 24, 4); FIRST = spot(7, 4, 128, 14, 'chaser', 'orange'); STOPS = [{ name: 'the corner store', ...spot(2, 1, 30, 0) }, { name: 'home', ...spot(7, 4, 34, 0) }];
+  if (real) { const b = beginning(all); if (!b) return false; START = { ...b.start, a: b.start.a + PI }; FIRST = { ...b.meet, a: b.meet.a + PI, id: 'chaser', color: 'orange' }; STORE = findLot(all, b.n, map.places ?? []); if (!STORE) return false; STOPS = [{ name: 'home', ...along(b.n, b.link, b.from - 10) }]; }
+  else { START = along(7, links[7].find((l) => l.to === 4), 24, 4); FIRST = spot(7, 4, 128, 14, 'chaser', 'orange'); STOPS = [{ name: 'home', ...spot(7, 4, 34, 0) }]; STORE = lot(spot(2, 1, 140, 0), 1);
     SIGNS_OUT.push(spot(7, 4, 66, -14, 'diamond', 'orange'), spot(7, 4, 205, 14, 'aframe', 'yellow'), spot(4, 3, 150, 14, 'runner', 'yellow'), spot(4, 5, 130, -14, 'greeter', 'teal'), spot(4, 1, 120, 14, 'aframe', 'green'), spot(3, 0, 110, -14, 'diamond', 'yellow'), spot(3, 6, 120, 14, 'greeter', 'pink'), spot(5, 8, 110, 14, 'runner', 'blue'), spot(5, 2, 120, -14, 'aframe', 'orange'), spot(7, 8, 140, -14, 'diamond', 'pink'), spot(0, 1, 140, 14, 'runner', 'red'), spot(10, 7, 70, 14, 'aframe', 'white')); }
+  // The store takes the place of whatever stood there.
+  STOPS.unshift({ name: 'the corner store', ...STORE.at(0, 58), a: 0 }); for (const list of [houses, hedges]) for (let i = list.length; i--;) if (clash({ ...STORE.ground, hx: WIDE + 3, hz: STORE.ground.hz + 2 }, list[i])) list.splice(i, 1); for (let i = trees.length; i--;) if (inLot(trees[i].x, trees[i].z, 5)) trees.splice(i, 1);
+  for (let i = SIGNS_OUT.length; i--;) if (inLot(SIGNS_OUT[i].x, SIGNS_OUT[i].z, 6)) SIGNS_OUT.splice(i, 1); solid.length = 0; solid.push(...houses, ...hedges, STORE.box); cars.push(...STORE.cars); bumps.push(...solid, ...cars);
   // More signs, and toys, on the sidewalks, in the yards and here and there at the edge of the road. None of the signs ever moves.
   const SIDES = [14, 24, 27, 14, 22, 9, 25, 15], BAG = ['ball', 'sign', 'tricycle', 'bat', 'sign', 'ball', 'tricycle', 'sign', 'bat'], IDS = ['runner', 'greeter', 'diamond', 'aframe'], HUES = ['yellow', 'red', 'green', 'blue', 'orange', 'pink', 'teal', 'purple', 'white']; let i = 0;
   for (const q of all) for (let d = 26 + rnd() * 12; d < q.long - 24; d += 24 + rnd() * 18) { const side = (SIDES[floor(rnd() * 8)] + rnd() * 2) * (rnd() < 0.5 ? 1 : -1), p = along(q.n, q.link, d, side), id = BAG[i % 9];
-    if (!clear(p.x, p.z, 4) || fromRoad(p.x, p.z) < 8 || [START, FIRST, ...SIGNS_OUT, ...TOYS].some((o) => hypot(o.x - p.x, o.z - p.z) < 15)) continue; i++;
+    if (!clear(p.x, p.z, 4) || inLot(p.x, p.z, 6) || fromRoad(p.x, p.z) < 8 || [START, FIRST, ...SIGNS_OUT, ...TOYS].some((o) => hypot(o.x - p.x, o.z - p.z) < 15)) continue; i++;
     if (id === 'sign') SIGNS_OUT.push({ ...p, a: p.a + (rnd() < 0.5 ? PI : 0), id: IDS[floor(rnd() * 4)], color: HUES[floor(rnd() * 9)] }); else TOYS.push({ ...p, a: rnd() * 2 * PI, id, look: i }); }
   return true;
 }
