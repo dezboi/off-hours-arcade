@@ -20,12 +20,14 @@ button[aria-pressed=true]{background:#17181a;color:#f4c430}
 #back{position:fixed;right:22px;bottom:34px;width:96px;height:96px;border-radius:50%;padding:0;line-height:1.1}
 #stick{position:fixed;width:110px;height:110px;margin:-55px 0 0 -55px;border:3px solid #fff9;border-radius:50%;pointer-events:none;display:none}
 #stick i{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:#fffc}
+#goal{position:fixed;left:16px;bottom:34px;margin:0;max-width:calc(100% - 150px);font-size:18px;pointer-events:none;text-shadow:0 1px 4px #000}
 #over{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:22px;background:#000;opacity:0;visibility:hidden;}
 #over.flash{visibility:visible;background:#fff;animation:flash .5s ease-out}
 #over.dark{opacity:1;visibility:visible;transition:opacity 1.8s ease-in}
 @keyframes flash{0%,14%{opacity:.88}to{opacity:0}}
 @media(prefers-reduced-motion:reduce){#over.flash{animation:none}}
-#over>*{visibility:hidden;margin:0;font-size:22px}
+#over>*{visibility:hidden;margin:0 24px;max-width:400px;text-align:center;font-size:22px}
+#over.home{opacity:1;visibility:visible;background:#0009}
 #over.done>*{visibility:visible}
 </style>
 </head>
@@ -34,9 +36,10 @@ button[aria-pressed=true]{background:#17181a;color:#f4c430}
 <nav><button id="again">Start over</button><button id="peek" aria-pressed="false">Show creature</button></nav>
 <div id="zoom"><button id="in" aria-label="Zoom in">+</button><button id="out" aria-label="Zoom out">−</button></div>
 <p id="note" aria-live="polite">Setting out the signs…</p>
+<p id="goal"></p>
 <div id="stick"><i></i></div>
 <button id="back">Look back</button>
-<div id="over" role="alert"><p>The ride ends here.</p><button id="retry">Ride again</button></div>
+<div id="over" role="alert"><p id="said">The ride ends here.</p><button id="retry">Ride again</button></div>
 <script type="module" src="./js/ride.js"></script>
 </body>
 </html>

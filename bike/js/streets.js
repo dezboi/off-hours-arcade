@@ -36,6 +36,9 @@ const spot = (from, to, d, side, id, color) => ({ ...along(from, links[from].fin
 // The ordinary signs. They never move.
 export const SIGNS_OUT = [spot(7, 4, 66, -14, 'diamond', 'orange'), spot(7, 4, 205, 14, 'aframe', 'yellow'), spot(4, 3, 150, 14, 'runner', 'yellow'), spot(4, 5, 130, -14, 'greeter', 'teal'), spot(4, 1, 120, 14, 'aframe', 'green'), spot(3, 0, 110, -14, 'diamond', 'yellow'), spot(3, 6, 120, 14, 'greeter', 'pink'), spot(5, 8, 110, 14, 'runner', 'blue'), spot(5, 2, 120, -14, 'aframe', 'orange'), spot(7, 8, 140, -14, 'diamond', 'pink'), spot(0, 1, 140, 14, 'runner', 'red'), spot(10, 7, 70, 14, 'aframe', 'white')];
 export const START = along(7, links[7].find((l) => l.to === 4), 24, 4);
+// The test errand: to the corner store, then home. No shop is built yet, only a marker where it will be.
+export const TOLD = 'Mom needs something from the corner store. Ride there, then come straight home.'; // what the kid is told before the ride
+export const STOPS = [{ name: 'the corner store', ...along(2, links[2].find((l) => l.to === 1), 30, 0) }, { name: 'home', ...along(7, links[7].find((l) => l.to === 4), 34, 0) }];
 export const FIRST = spot(7, 4, 128, 14, 'chaser', 'orange'); // the creature, where it is first met
 
 // Nothing solid, and no tree, within r feet.

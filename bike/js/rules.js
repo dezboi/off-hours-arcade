@@ -41,6 +41,15 @@ export function steady(kid, want, key = false) {
   return out;
 }
 
+// The errand: stops to reach in order, by any way the player likes. way is straight toward the next one.
+export class Errand {
+  constructor(stops) { this.stops = stops; this.i = 0; }
+  get stop() { return this.stops[this.i]; }
+  get done() { return this.i >= this.stops.length; }
+  look(kid) { const dx = this.stop.x - kid.x, dz = this.stop.z - kid.z; this.far = hypot(dx, dz); this.way = atan2(dz, dx); }
+  step(kid) { if (this.done) return false; this.look(kid); if (this.far > 11) return false; this.i++; return true; }
+}
+
 // A loose ball rolls when the bicycle runs into it.
 export class Ball {
   constructor(s) { Object.assign(this, { s, x: s.x, z: s.z, vx: 0, vz: 0, r: 1.1 }); }

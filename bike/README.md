@@ -14,10 +14,12 @@ The user's idea, so far:
 - After the first test ride (2027-01-01): finding the creature closer when you look back is really creepy, so keep that. The neighborhood needs other things in it: a ball, a tricycle, a red whiffle bat, to name a few. Things are not always on the street but also on the sidewalk, in a yard and so on.
 - The ball, tricycle and bat are enough for the test ride, but the real game needs many more things in the neighborhood (the user, 2027-01-01). Which ones is still to be chosen.
 - When the creature reaches the kid, the ride ends there: a brief flash, to startle, and then a fade to dark.
+- A ride begins with the player being told the errand: that the kid needs to go to school, run an errand for mother, and so on. Each errand gets its own message.
+- An arrow points to the destination, or to the next one when an errand has several. The player can take a different route, and the arrow still shows where to end up.
 
 Still open: the rest of the errands, what warns the player that the creature is close, and the title.
 
-- `index.html`, `js/ride.js`: the test ride (the user's go-ahead, 2027-01-01). One made-up neighborhood, a stand-in kid, the sight rule and the first encounter, with the ball chaser as the creature. No errands, no sound, no real street lookup. When the creature reaches the kid there is a single flash, then a slow fade to black.
+- `index.html`, `js/ride.js`: the test ride (the user's go-ahead, 2027-01-01). One made-up neighborhood, a stand-in kid, the sight rule and the first encounter, with the ball chaser as the creature. One short errand (to a corner store and home, with only a marker for the store), no sound, no real street lookup. When the creature reaches the kid there is a single flash, then a slow fade to black.
 - `js/streets.js`: the streets as points and lines, and the houses, hedges and signs set out along them.
 - `js/rules.js`: what the kid can see, how the bicycle moves, and what the creature does. Nothing in it is drawn. `node bike/test.mjs` checks that the creature never moves while any part of it is in sight.
 - `js/toys.js`: the ball, the tricycle and the whiffle bat.
