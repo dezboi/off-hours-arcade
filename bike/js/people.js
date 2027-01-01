@@ -12,7 +12,7 @@ const FOLK = { store: [
     { look: 11, small: true, run: true, way: [[-46, 46], [-20, 54], [-44, 64], [-24, 43]], wait: 0.4 }, { look: 13, small: true, run: true, way: [[-46, 46], [-20, 54], [-44, 64], [-24, 43]], wait: 0.4, start: 1 },
     { look: 14, small: true, at: [44, 54], to: [41, 57] }, { look: 8, small: true, at: [40.5, 54.5], to: [43, 57] }, { look: 1, small: true, at: [43, 58.5], to: [42, 54] }, { look: 9, at: [-10, 66], to: [0, 50] }, { look: 6, at: [10, 66.5], to: [0, 50] }, { look: 4, way: [[-50, 14.5], [50, 14.5]], wait: 2 }] };
 export class Crowd {
-  constructor() { this.all = STORE ? FOLK[STORE.kind].map((f) => { const p = { f, i: f.start ?? 0, dir: 1, rest: 0, step: 0, going: false, inside: false }; [p.u, p.v] = f.at ?? f.way[p.i]; if (f.at) p.h = atan2(f.to[1] - p.v, f.to[0] - p.u); else p.h = 0; this.place(p); return p; }) : []; }
+  constructor() { this.all = STORE ? (FOLK[STORE.kind] ?? []).map((f) => { const p = { f, i: f.start ?? 0, dir: 1, rest: 0, step: 0, going: false, inside: false }; [p.u, p.v] = f.at ?? f.way[p.i]; if (f.at) p.h = atan2(f.to[1] - p.v, f.to[0] - p.u); else p.h = 0; this.place(p); return p; }) : []; }
   place(p) { Object.assign(p, STORE.at(p.u, p.v)); p.a = STORE.turn(p.h); }
   step(dt, kid) {
     for (const p of this.all) { const { f } = p; if (!f.way) continue; if (p.rest > 0) { p.rest -= dt; p.going = false; continue; } p.inside = false;
@@ -28,7 +28,7 @@ export class Crowd {
 const near = (a, b) => hypot(a.x - b.x, a.z - b.z);
 export class Neighbors {
   constructor() {
-    this.groups = []; let n = 0; const open = (pts, r) => pts.every((p) => clear(p.x, p.z, 1) && !inLot(p.x, p.z, 8) && near(p, START) > 26 && near(p, FIRST) > 24 && [...SIGNS_OUT, ...TOYS].every((s) => near(s, p) > r)), add = (kind, who, more = {}) => this.groups.push({ kind, who: who.map((w) => ({ f: { look: n++, small: kind === 'tag' || kind === 'catch', sit: kind === 'porch' }, step: 0, going: false, y: 0.05, ...w })), here: true, hid: 0, t: n * 1.7, ...more });
+    this.groups = []; let n = 0; const open = (pts, r) => pts.every((p) => clear(p.x, p.z, 1) && !inLot(p.x, p.z, 8) && !(STORE?.kind === 'park' && near(p, STORE.front) < 260) && near(p, START) > 26 && near(p, FIRST) > 24 && [...SIGNS_OUT, ...TOYS].every((s) => near(s, p) > r)), add = (kind, who, more = {}) => this.groups.push({ kind, who: who.map((w) => ({ f: { look: n++, small: kind === 'tag' || kind === 'catch', sit: kind === 'porch' }, step: 0, going: false, y: 0.05, ...w })), here: true, hid: 0, t: n * 1.7, ...more });
     for (const h of houses) { if (h === HOME.h) continue; const c = Math.cos(h.a), s = Math.sin(h.a), at = (x, z) => ({ x: h.x + c * x - s * z, z: h.z + s * x + c * z }), out = h.a - PI / 2, k = h.paper === undefined ? h.look % 9 : h.paper % 2; // a house's front is toward -z; out is the way it faces
       if (k < 3) { const who = (k ? [-10.4] : [-10.4, -14.6]).map((x) => ({ ...at(x, -14.6), a: out })); if (open(who, 4)) add('porch', who, { paper: h.paper }); }
       else if (k < 5) { const ring = Array.from({ length: 12 }, (_, i) => at(-9 + Math.cos(i * PI / 6) * 8, -21 + Math.sin(i * PI / 6) * 4.4)); if (open(ring, 4)) add('tag', [{}, {}], { ring: (t) => at(-9 + Math.cos(t) * 8, -21 + Math.sin(t) * 4.4) }); }
@@ -45,7 +45,8 @@ export class Neighbors {
     if (g.kind === 'walk') { const [p] = g.who, ahead = g.way(p.d + p.dir * 4); p.going = !(ahead && near(ahead, kid) < 5); if (p.going) { p.d += p.dir * 4.4 * dt; p.step += 4.4 * dt; } if (p.d > g.b) p.dir = -1; if (p.d < g.a) p.dir = 1; const q = g.way(p.d); Object.assign(p, { x: q.x, z: q.z, a: q.a + (p.dir < 0 ? PI : 0) }); }
   }
   // Nobody is about near the creature, nobody at all once it is close to the kid, and on the way home (left) nobody except around the store. On the paper route left is how much of it is done.
-  lonely(g, it, kid, left) { const [p] = g.who; if (STORE ? left && near(p, STORE.front) > 220 : left > g.late) return true; if (it.phase === 'stalking') return near(it, kid) < 80 || near(it, p) < 130; return it.phase === 'second' && near(it, p) < 110; }
+  lonely(g, it, kid, left) { const [p] = g.who; if (STORE?.kind === 'park' ? left : STORE ? left && near(p, STORE.front) > 220 : left > g.late) return true; // nobody is ever placed near the park
+    if (it.phase === 'stalking') return near(it, kid) < 80 || near(it, p) < 130; return it.phase === 'second' && near(it, p) < 110; }
   step(dt, kid, sight, it, left) {
     this.company = false; for (const g of this.groups) { const seen = g.who.some((p) => sight.figure(p.x, p.z)); g.hid = seen ? 0 : g.hid + dt; const gone = this.lonely(g, it, kid, left);
       if (g.here) { if (seen) this.company = true; if (gone && g.hid > 0.4) { g.here = false; if (g.ball) Object.assign(g.ball, g.rest, { y: 0 }); } else this.act(g, dt, kid); } else if (!gone && !seen && near(g.who[0], kid) > 145) g.here = true; }

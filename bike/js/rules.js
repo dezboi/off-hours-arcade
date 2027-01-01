@@ -1,5 +1,5 @@
 // The rules of the test ride, with nothing drawn: what the kid can see, how the bicycle moves, and what the creature does.
-import { NODES, links, along, fromRoad, turnTo, solid, SIGNS_OUT, TOYS, OUT, HOME, FIRST, ROAD, WALK, clear, bumps, inLot, SAFE } from './streets.js';
+import { NODES, links, along, fromRoad, turnTo, solid, SIGNS_OUT, TOYS, OUT, HOME, FIRST, ROAD, WALK, clear, bumps, cars, inLot, sheltered, SAFE } from './streets.js';
 const { hypot, abs, cos, sin, max, min, atan2, PI } = Math;
 export const SIGHT = { half: 66 * PI / 180, far: 125 }; // how far to each side, and how far ahead, the kid sees
 
@@ -88,7 +88,7 @@ export class Creature {
     if (this.caught) return;
     const last = this.trail.at(-1); if (!last || hypot(last[0] - kid.x, last[1] - kid.z) > 3) { this.trail.push([kid.x, kid.z]); if (this.trail.length > 400) { this.trail.shift(); this.at--; } }
     const n = NODES.findIndex((p, i) => links[i].length > 2 && hypot(p[0] - kid.x, p[1] - kid.z) < 34); if (n < 0) this.entry = null; else if (this.entry?.n !== n) this.entry = { n, a: atan2(NODES[n][1] - kid.z, NODES[n][0] - kid.x) };
-    this.sight = sight; this.seen = sight.figure(this.x, this.z); this.safe = inLot(kid.x, kid.z, SAFE); if (this.seen) { this.hid = 0; this.met += dt; this.at = -1; } else this.hid += dt;
+    this.sight = sight; this.seen = sight.figure(this.x, this.z); this.safe = sheltered(kid.x, kid.z, SAFE); if (this.seen) { this.hid = 0; this.met += dt; this.at = -1; } else this.hid += dt;
     const far = hypot(this.x - kid.x, this.z - kid.z), free = this.hid > 0.3; // the wait lets it fade from view first
     // Among people, nothing happens. It is simply not there any more once it is out of sight, and it takes a while to come back.
     if (this.safe) { this.reach = 0; this.alone = 0; this.left = true; if (free && this.phase !== 'gone') { this.phase = 'gone'; this.x = this.z = 1e5; this.at = -1; this.entry = null; } return; }
@@ -99,6 +99,8 @@ export class Creature {
     if (this.phase === 'first' && this.met > 0.7) this.phase = 'waiting';
     if (this.phase === 'second') { if (this.met > 0.7) this.phase = 'stalking'; else if (free && far > 150) this.phase = 'waiting'; }
     if (free && (this.phase === 'waiting' || (this.phase === 'stalking' && far > 140)) && this.ahead(kid, sight)) { this.phase = 'second'; this.met = 0; return; }
+    // The park: it comes in after the kid, once.
+    if (!this.parked && free && this.phase === 'waiting' && inLot(kid.x, kid.z, -8) && this.behind(kid)) { this.parked = true; return; }
     if (free && this.phase === 'stalking' && (far > TOUCH || this.at < 0)) this.follow(dt, kid, sight);
   }
   // Further down the street the kid is turning into.
@@ -113,11 +115,11 @@ export class Creature {
     let best = null; for (const [n, list] of links.entries()) for (const l of list) { const t = (kid.x - NODES[n][0]) * cos(l.a) + (kid.z - NODES[n][1]) * sin(l.a), side = abs(-(kid.x - NODES[n][0]) * sin(l.a) + (kid.z - NODES[n][1]) * cos(l.a)); if (t < 0 || t > hypot(NODES[l.to][0] - NODES[n][0], NODES[l.to][1] - NODES[n][1]) || side > WALK || abs(turnTo(kid.h, l.a)) > 0.6) continue; if (!best || side < best.side) best = { n, l, t, side }; }
     if (!best) return false; for (let d = 128; d < 170; d += 6) for (const side of WHERE[this.turns % WHERE.length]) { const p = along(best.n, best.l, best.t + d, side); if (!p || sight.figure(p.x, p.z) || !this.fits(p.x, p.z)) continue; this.turns++; this.move(p.x, p.z, kid); return true; } return false;
   }
-  // While the kid is stopped with bike trouble: back along the way they came, still a good way off, and out of sight.
+  // While the kid is stopped with bike trouble, or in the park: back along the way they came, still a good way off, and out of sight.
   behind(kid) {
     for (let i = this.trail.length; i--;) { const [x, z] = this.trail[i], d = hypot(x - kid.x, z - kid.z); if (d < 104) continue; if (d > 138) break; for (const k of [0, 9, -9]) { const X = x + k * sin(kid.h), Z = z - k * cos(kid.h); if (this.sight?.figure(X, Z) || !this.fits(X, Z)) continue; this.move(X, Z, kid); Object.assign(this, { phase: 'stalking', at: -1, met: 0, left: false }); return true; } } return false;
   }
-  fits(x, z) { return !inLot(x, z, SAFE) && clear(x, z, 4) && [...SIGNS_OUT, ...TOYS].every((s) => hypot(s.x - x, s.z - z) > 6); }
+  fits(x, z) { return !sheltered(x, z, SAFE) && clear(x, z, 4) && cars.every((c) => hypot(c.x - x, c.z - z) > max(c.hx, c.hz) + 3) && [...SIGNS_OUT, ...TOYS].every((s) => hypot(s.x - x, s.z - z) > 6); }
   follow(dt, kid, sight) { // along the way the kid came, off to one side at first, in from there as it gets close
     const T = this.trail; if (this.at < 0) { let best = 1e9; for (let i = T.length; i--;) { const d = hypot(T[i][0] - this.x, T[i][1] - this.z); if (d < best - 0.01) { best = d; this.at = i; } } this.path = [this.x, this.z]; this.ease = 0; this.off = DRIFT[this.turns++ % DRIFT.length]; }
     let go = QUICK * dt, [x, z] = this.path; if (hypot(x - kid.x, z - kid.z) <= TOUCH) return; while (go > 0 && this.at < T.length) { const [tx, tz] = T[this.at], d = hypot(tx - x, tz - z); if (d <= go) { x = tx; z = tz; go -= d; this.at++; } else { x += (tx - x) / d * go; z += (tz - z) / d * go; go = 0; } }

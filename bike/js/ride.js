@@ -14,8 +14,11 @@ const scene = new THREE.Scene(), cam = new THREE.OrthographicCamera(-1, 1, 1, -1
 scene.background = new THREE.Color(0x20242c); scene.add(new THREE.HemisphereLight(0xe3ebff, 0x95886f, 1.7)); const sun = new THREE.DirectionalLight(0xffe9c9, 2.5); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.25; scene.add(sun, sun.target);
 const sight = new Sight(), figs = []; let town = null, crowd, nb, folk = [], others = [], toys = [], firm = [], ending = 0, waiting = true, inside = false, ready = 0, errand, kid, it, trouble, peek = false, on = false, cx, cz;
 // The errands come round by themselves, a different one after every ride. Which is next is remembered.
-const ORDER = ['school', 'store', 'paper']; let job = ORDER[0]; try { const k = localStorage.getItem('ride-errand'); if (ORDER.includes(k)) job = k; } catch { /* no storage here */ }
-function another() { for (let i = 0; i < ORDER.length; i++) { job = ORDER[(ORDER.indexOf(job) + 1) % ORDER.length]; if (build(current, job)) break; } try { localStorage.setItem('ride-errand', job); } catch { /* no storage here */ } }
+const ORDER = ['school', 'store', 'paper', 'park']; let job = ORDER[0]; try { const k = localStorage.getItem('ride-errand'); if (ORDER.includes(k)) job = k; } catch { /* no storage here */ }
+const keep = () => { try { localStorage.setItem('ride-errand', job); } catch { /* no storage here */ } };
+function another() { for (let i = 0; i < ORDER.length; i++) { job = ORDER[(ORDER.indexOf(job) + 1) % ORDER.length]; if (build(current, job)) break; } keep(); }
+// Being caught ends the game: back to the splash screen, the story and the first errand.
+function afresh() { job = ORDER[0]; if (!build(current, job)) another(); setOut(); begin(); quiet(); waiting = true; told1 = false; $('over').className = 'tell'; const s = $('scroll').style; s.animation = 'none'; void $('scroll').offsetWidth; s.animation = ''; $('story').className = ''; $('splash').className = 'back'; $('enter').focus({ preventScroll: true }); }
 const TAP = (what) => (matchMedia('(pointer: coarse)').matches ? `Tap to ${what}` : `Press any key to ${what}`);
 // Words on the screen: how they look, and how long before a tap counts, so that one meant for the ride does not skip them.
 function show(look, secs = 0.5) { $('over').className = ''; void $('over').offsetWidth; $('over').className = `${look} done`; ready = performance.now() + secs * 1000; $('retry').focus({ preventScroll: true }); }
@@ -58,7 +61,7 @@ function wish() {
 }
 
 // The ride ends: one flash, with what was behind you in it, then a slow fade to black. Only ever one flash, and none for people who ask for less motion.
-function end() { quiet(); $('said').textContent = 'The ride ends here.'; $('retry').textContent = TAP('go on'); const d = Math.hypot(it.x - kid.x, it.z - kid.z) || 1; it.x = kid.x + (it.x - kid.x) / d * 4.5; it.z = kid.z + (it.z - kid.z) / d * 4.5; it.a = Math.atan2(kid.z - it.z, kid.x - it.x);
+function end() { quiet(); job = ORDER[0]; keep(); $('said').textContent = 'The ride ends here.'; $('retry').textContent = TAP('go on'); const d = Math.hypot(it.x - kid.x, it.z - kid.z) || 1; it.x = kid.x + (it.x - kid.x) / d * 4.5; it.z = kid.z + (it.z - kid.z) / d * 4.5; it.a = Math.atan2(kid.z - it.z, kid.x - it.x);
   warning.sting(); $('over').className = 'flash'; ending = setTimeout(() => { $('over').className = 'dark'; ending = setTimeout(() => { $('over').className = 'dark done'; ready = performance.now() + 600; $('retry').focus({ preventScroll: true }); }, 2500); }, 750); }
 function home() { quiet(); $('said').textContent = 'You made it home.'; $('retry').textContent = TAP('go on'); show('home', 1.2); ending = -1; }
 // At school: the bell, a fade, and then it is time to go home. The kid is by the door, facing the street.
@@ -66,7 +69,7 @@ function lessons() { quiet(); waiting = inside = true; warning.ring(); $('over')
   ending = setTimeout(() => { $('said').textContent = ERRANDS[job].then; $('retry').textContent = TAP('ride home'); $('over').className = ''; show('tell'); }, 900); }, 1300); }
 // A tap anywhere, or any key, moves things along: from the end of one ride to the next errand, and from the errand into the scene. The words fade out first, then the black lifts.
 function go() {
-  if (performance.now() < ready || !$('over').classList.contains('done') || $('retry').disabled) return; ready = Infinity; warning.start(); if (!waiting) { another(); setOut(); tell(); return; }
+  if (performance.now() < ready || !$('over').classList.contains('done') || $('retry').disabled) return; ready = Infinity; warning.start(); if (it.caught) { afresh(); return; } if (!waiting) { another(); setOut(); tell(); return; }
   $('over').className = 'tell going'; ending = setTimeout(() => { ending = 0; inside = waiting = false; $('over').className = 'lift'; if (!hinted) { hinted = true; say($('note').textContent, 9); } }, 700);
 }
 $('over').onclick = (e) => { if ($('pick').hidden ? !e.target.closest('#streets') : e.target.closest('#retry')) go(); }; $('streets').onclick = () => { $('pick').hidden = !$('pick').hidden; };
@@ -91,7 +94,7 @@ function frame(now) {
   view.rays.value.image.data.set(sight.sweep()); view.rays.value.needsUpdate = true; view.eye.value.set(kid.x, kid.z, a); bike.pose(kid); guide(now); const riding = !waiting && !it.caught && !errand.done; warning.squeak(kid.rolled, riding && pedaling); warning.chain(kid.v, riding && pedaling); if (riding) warning.step(dt, it, Math.hypot(it.x - kid.x, it.z - kid.z));
   for (const o of others) { const to = o.g.here && sight.figure(o.p.x, o.p.z) ? 1 : 0; o.o += Math.max(-dt * 5, Math.min(dt * 7, to - o.o)); o.skin.opacity = o.o; o.skin.depthWrite = o.o > 0.5; if (o.o > 0.01) { o.p.up = o.g.kind === 'catch' && o.g.here; o.m.pose(); } o.m.visible = o.o > 0.01; if (o.shade !== o.o > 0.6) { o.shade = o.o > 0.6; o.m.traverse((q) => { q.castShadow = o.shade; }); } }
   for (const g of nb.groups) if (g.ball) { const b = balls.get(nb.groups.indexOf(g)); b.o += Math.max(-dt * 5, Math.min(dt * 7, (sight.figure(g.ball.x, g.ball.z) ? 1 : 0) - b.o)); b.m.position.set(g.ball.x, g.ball.y + 5 * BIG, g.ball.z); b.m.material.opacity = b.o; b.m.visible = b.o > 0.01; }
-  fly(dt); for (const p of folk) p.pose(); warning.street(waiting || it.caught || errand.done ? 1e9 : nb.far(kid)); warning.store(!STORE || waiting || it.caught || errand.done ? 1e9 : Math.hypot(STORE.front.x - kid.x, STORE.front.z - kid.z), job);
+  fly(dt); for (const p of folk) p.pose(); warning.street(waiting || it.caught || errand.done ? 1e9 : nb.far(kid)); warning.store(!STORE || job === 'park' || waiting || it.caught || errand.done ? 1e9 : Math.hypot(STORE.front.x - kid.x, STORE.front.z - kid.z), job);
   for (const f of figs) { if (f.live) { f.m.position.set(it.x, 0.05, it.z); f.m.rotation.y = -it.a; } if (f.b?.rolled) { const b = f.b; f.m.position.x = b.x; f.m.position.z = b.z; if (b.vx || b.vz) f.m.rotateOnWorldAxis(axle.set(b.vz, 0, -b.vx).normalize(), b.rolled / (5 * BIG)); b.rolled = 0; } else if (f.b) { f.m.position.x = f.b.x; f.m.position.z = f.b.z; }
     const seen = f.live ? it.caught || it.seen && sight.figure(it.x, it.z) : sight.figure(f.b?.x ?? f.s.x, f.b?.z ?? f.s.z), to = seen ? 1 : f.live && peek ? 0.35 : 0; f.o += Math.max(-dt * 5, Math.min(dt * 7, to - f.o)); f.m.visible = f.o > 0.01; f.m.material.opacity = f.o; f.m.material.depthWrite = f.o > 0.5; f.m.castShadow = f.o > 0.6; }
   near += (zoom - near) * Math.min(1, dt * 9); const tall = Math.max(104, 66 * h / w) / near, wide = tall * w / h, lead = Math.min(17, wide * 0.25), k = Math.min(1, dt * 2.6); cx += (kid.x + Math.cos(a) * lead - cx) * k; cz += (kid.z + Math.sin(a) * lead - cz) * k;
