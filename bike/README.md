@@ -1,0 +1,16 @@
+# Bicycle game (no title yet)
+
+Being designed with the user since 2027-01-01. Nothing here is playable yet: `index.html` is a page for looking at the disguises, and the folder is not on the landing page.
+
+The user's idea, so far:
+
+- A kid rides a bicycle through an isometric neighborhood. The streets are laid out like a real neighborhood's, looked up from a GPS position. The layout does not have to be exact.
+- Somewhere in the neighborhood is a trans-dimensional creature that eats kids. It is disguised as a "Kids at Play" figure or a street sign. The kid rides through and avoids it.
+- The disguises come in a variety of colors, but each is one solid color, so it looks like molded plastic. The running kid is yellow. No brand names.
+
+Still open: what the kid is riding toward, how a player can tell the creature from an ordinary sign, and the title.
+
+- `js/signs.js`: the eight disguises, built from the user's drawings (sizes in inches), and the colors.
+- `js/mold.js`: wraps a smooth plastic skin around soft shapes, and draws the raised lettering.
+- `js/viewer.js`: the page for looking at them.
+- `lib/`: [three.js](https://threejs.org) r171, MIT licence.
