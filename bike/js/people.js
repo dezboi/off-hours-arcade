@@ -53,10 +53,10 @@ export class Neighbors {
   }
   // Nobody is about near the creature, nobody at all once it is close to the kid, and on the way home (left) nobody except around the store. On the paper route left is how much of it is done.
   lonely(g, it, kid, left) { const [p] = g.who; if (STORE?.kind === 'park' ? left : STORE ? left && near(p, STORE.front) > 220 : left > g.late) return true; // nobody is ever placed near the park
-    if (it.phase === 'stalking') return near(it, kid) < 80 || near(it, p) < 130; return it.phase === 'second' && near(it, p) < 110; }
+    if (it.phase === 'home') return near(it, p) < 160; if (it.phase === 'stalking') return near(it, kid) < 80 || near(it, p) < 130; return it.phase === 'second' && near(it, p) < 110; }
   step(dt, kid, sight, it, left) {
     this.company = false; for (const g of this.groups) { const seen = g.who.some((p) => sight.figure(p.x, p.z)); g.hid = seen ? 0 : g.hid + dt; const gone = this.lonely(g, it, kid, left);
-      if (g.here) { if (seen) this.company = true; if (gone && seen && it.phase === 'stalking' && near(it, kid) < 95) g.leaving = true; if (gone && g.hid > 0.4) this.vanish(g); else if (g.leaving) this.leave(g, dt); else this.act(g, dt, kid); } else if (!gone && !seen && near(g.who[0], kid) > 145) { g.here = true; g.indoors = false; } }
+      if (g.here) { if (seen) this.company = true; if (gone && seen && (it.phase === 'home' || it.phase === 'stalking' && near(it, kid) < 95)) g.leaving = true; if (gone && g.hid > 0.4) this.vanish(g); else if (g.leaving) this.leave(g, dt); else this.act(g, dt, kid); } else if (!gone && !seen && near(g.who[0], kid) > 145) { g.here = true; g.indoors = false; } }
   }
   get blocks() { return this.groups.flatMap((g) => (g.here ? g.who : [])); }
   far(kid) { let d = 1e9; for (const g of this.groups) if (g.here && g.who[0].f.small) d = min(d, near(g.who[0], kid)); return d; } // how far off the nearest children playing are

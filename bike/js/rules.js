@@ -55,12 +55,22 @@ export class Kid {
 // An arrow key points halfway between two streets, so it has a wider catch and keeps to whichever is nearer the way the kid is going.
 export function steady(kid, want, key = false) {
   const g = kid.goal; if (g && inLot(g.x, g.z) && inLot(kid.x, kid.z, 8)) { const a = atan2(g.z - kid.z, g.x - kid.x); if (abs(turnTo(want, a)) < (key ? 1 : 0.42)) return a; } // the same help into the store's lot
-  if (g?.name === 'home' && hypot(g.x - kid.x, g.z - kid.z) < 52) { const a = atan2(g.z - kid.z, g.x - kid.x); if (abs(turnTo(want, a)) < (key ? 0.9 : 0.5)) return a; } // and up the driveway
+  if (g?.name === 'home' && !kid.wary && hypot(g.x - kid.x, g.z - kid.z) < 52) { const a = atan2(g.z - kid.z, g.x - kid.x); if (abs(turnTo(want, a)) < (key ? 0.9 : 0.5)) return a; } // and up the driveway
   if (g && g.name !== 'home' && HOME.near(kid.x, kid.z) < 8 && fromRoad(kid.x, kid.z) > 5 && hypot(kid.x - HOME.stop.x, kid.z - HOME.stop.z) < 30) { const a = atan2(HOME.street.z - kid.z, HOME.street.x - kid.x); if (abs(turnTo(want, a)) < (key ? 1.7 : 0.8)) return a; } // and down it at the start
-  let best = key ? 1.3 : 0.42, out = want; if (fromRoad(kid.x, kid.z) > WALK + 4) return want;
-  for (const [n, list] of links.entries()) for (const l of list) { const [ax, az] = NODES[n], [bx, bz] = NODES[l.to], t = (kid.x - ax) * cos(l.a) + (kid.z - az) * sin(l.a), side = -(kid.x - ax) * sin(l.a) + (kid.z - az) * cos(l.a), turn = abs(turnTo(want, l.a)) + (key ? abs(turnTo(kid.h, l.a)) * 0.1 : 0); if (t < -WALK || t > hypot(bx - ax, bz - az) - 4 || abs(side) > WALK + 4 || turn > best) continue;
-    best = turn; const over = abs(side) - 6; out = l.a - (over > 0 ? Math.sign(side) * min(0.5, over * 0.07) : 0); }
-  return out;
+  if (fromRoad(kid.x, kid.z) > WALK + 4) { kid.press = null; return want; }
+  if (!key) { kid.press = null; const s = street(kid, want, 0.42); if (!s) return want; const d = turnTo(s.a, want); return s.out + d * max(0, (abs(d) - 0.2) / 0.22); } // a small slip of the thumb is put right, a bigger push moves the bicycle across the street
+  // Two arrow keys can mean the same street. The one the kid is riding by keeps to it. Pressing the other one means to turn off: at a corner into the other street, and anywhere else straight the way the key points.
+  const s = street(kid, want, 1.3, 0.1), old = kid.press; if (old && abs(turnTo(old.want, want)) < 0.3) old.want = want; else kid.press = { want, off: !!(s && kid.keep && kid.v > 4 && abs(turnTo(kid.h, s.a)) < 0.4 && abs(turnTo(kid.keep.a, s.a)) < 0.4 && abs(turnTo(kid.keep.want, want)) > 0.3), h: kid.h };
+  if (kid.press.off) { const other = street(kid, want, 1.3, 0, kid.press.h); if (other) { kid.keep = { want, a: other.a }; kid.press.turned = true; return other.out; }
+    if (kid.press.turned) return s ? s.out : want;
+    const near = NODES.some(([x, z], n) => { const dx = x - kid.x, dz = z - kid.z; return hypot(dx, dz) < 45 && dx * cos(kid.press.h) + dz * sin(kid.press.h) > 0 && links[n].some((l) => abs(turnTo(want, l.a)) < 1.3 && abs(turnTo(kid.press.h, l.a)) > 0.6); }); return near && s ? s.out : want; }
+  if (!s) return want; kid.keep = { want, a: s.a }; return s.out;
+}
+// The street here that runs nearest to a way, if any is within a given angle of it. not: a way already being ridden, to be left out.
+function street(kid, want, within, hold = 0, not = null) {
+  let best = within, got = null; for (const [n, list] of links.entries()) for (const l of list) { const [ax, az] = NODES[n], [bx, bz] = NODES[l.to], t = (kid.x - ax) * cos(l.a) + (kid.z - az) * sin(l.a), side = -(kid.x - ax) * sin(l.a) + (kid.z - az) * cos(l.a), turn = abs(turnTo(want, l.a)) + abs(turnTo(kid.h, l.a)) * hold; if (t < -WALK || t > hypot(bx - ax, bz - az) - 4 || abs(side) > WALK + 4 || turn > best || (not !== null && abs(turnTo(not, l.a)) < 0.6)) continue;
+    best = turn; const over = abs(side) - 6; got = { a: l.a, out: l.a - (over > 0 ? Math.sign(side) * min(0.5, over * 0.07) : 0) }; }
+  return got;
 }
 
 // The errand: stops to reach in order, by any way the player likes. way is straight toward the next one.
@@ -92,6 +102,10 @@ export class Creature {
     const far = hypot(this.x - kid.x, this.z - kid.z), free = this.hid > 0.3; // the wait lets it fade from view first
     // Among people, nothing happens. It is simply not there any more once it is out of sight, and it takes a while to come back.
     if (this.safe) { this.reach = 0; this.alone = 0; this.left = true; if (free && this.phase !== 'gone') { this.phase = 'gone'; this.x = this.z = 1e5; this.at = -1; this.entry = null; } return; }
+    // Some days it is home first, standing in the kid's own safe place (lurk). Riding up to it is the end. Once the kid has seen it there and looks away, it is somewhere nearby instead.
+    const own = hypot(HOME.stop.x - kid.x, HOME.stop.z - kid.z);
+    if (this.phase === 'home') { if (far < 9) { this.caught = true; return; } if (free && this.met > 0.7 && far < 90) this.slip(kid, sight); return; }
+    if (this.lurk && this.homeward && this.phase !== 'first' && free && own > 110 && own < 240 && (far > 50 || this.phase === 'gone') && !sight.figure(HOME.stop.x, HOME.stop.z)) { this.lurk = false; this.move(HOME.stop.x, HOME.stop.z, kid); this.a = OUT.a; Object.assign(this, { phase: 'home', met: 0, at: -1, left: false, reach: 0 }); return; }
     if (this.phase === 'gone') { this.phase = 'waiting'; } if (this.left && this.phase === 'waiting') { this.alone += dt; if (this.alone > 14 && this.onward(kid, sight)) { this.phase = 'second'; this.met = 0; this.left = false; return; } }
     this.reach = !this.seen && !this.company && this.phase === 'stalking' && far < TOUCH + 1.5 ? this.reach + dt : 0; if (this.reach > GRACE) { this.caught = true; return; } // a look back in time stops it, and so does anyone else in view (company)
     // Not met yet, and the kid is riding some other way: it is standing ahead of them on that street instead.
@@ -105,6 +119,13 @@ export class Creature {
     // The park: it comes in after the kid, once.
     if (!this.parked && free && this.phase === 'waiting' && inLot(kid.x, kid.z, -8) && this.behind(kid)) { this.parked = true; return; }
     if (free && this.phase === 'stalking' && (far > TOUCH || this.at < 0)) this.follow(dt, kid, sight);
+  }
+  // Out of the kid's safe place, to somewhere close by: not where they are looking, nor where they will be looking when they face forward again.
+  slip(kid, sight) {
+    let best = null; for (let d = 36; d <= 76; d += 8) for (let k = 1.6; k <= PI; k += 0.1) for (const s of [1, -1]) { const a = kid.h + k * s, x = kid.x + cos(a) * d, z = kid.z + sin(a) * d; if (hypot(x - HOME.stop.x, z - HOME.stop.z) < 30 || sight.figure(x, z) || !this.fits(x, z)) continue;
+      const score = abs(d - 48) + (reach(solid, x, z, -cos(a), -sin(a), d) < d - 0.5 ? 200 : 0) + ((this.turns + (s > 0)) % 2) * 6; if (!best || score < best.score) best = { x, z, score }; }
+    this.turns++; if (best) { this.move(best.x, best.z, kid); this.trail = [[best.x, best.z], [kid.x, kid.z]]; Object.assign(this, { phase: 'stalking', at: 1, path: [best.x, best.z], ease: 0, off: 0, met: 0 }); return; }
+    if (!this.behind(kid)) { this.x = this.z = 1e5; this.phase = 'waiting'; }
   }
   // Further down the street the kid is turning into.
   ahead(kid, sight) {
