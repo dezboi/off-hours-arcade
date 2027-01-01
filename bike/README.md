@@ -10,6 +10,7 @@ The user's idea, so far:
 - Colors change in the game for variety. The ball chaser is the creepiest (the user agrees).
 - Each ride is an errand. So far: going to school or coming home from it, going to play in the park, running to the corner store to get something for mother, a paper route. More to come.
 - The player tells the creature from an ordinary sign because it moves when unseen. Unseen means out of the kid's sight: behind the kid, or behind houses and hedges, the street goes dim and any figures there fade from view.
+- The very first encounter on an errand: the figure is standing there, and then the same one is on an adjoining street, further down. It keeps its shape and color so the player recognizes it.
 
 Still open: the rest of the errands, what warns the player that the creature is close, what happens when it catches the kid, and the title.
 
