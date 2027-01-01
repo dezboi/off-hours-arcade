@@ -40,11 +40,11 @@ function wish() {
 
 // The ride ends: one flash, with what was behind you in it, then a slow fade to black. Only ever one flash, and none for people who ask for less motion.
 function end() { quiet(); $('said').textContent = 'The ride ends here.'; $('retry').textContent = 'Ride again'; const d = Math.hypot(it.x - kid.x, it.z - kid.z) || 1; it.x = kid.x + (it.x - kid.x) / d * 4.5; it.z = kid.z + (it.z - kid.z) / d * 4.5; it.a = Math.atan2(kid.z - it.z, kid.x - it.x);
-  $('over').className = 'flash'; ending = setTimeout(() => { $('over').className = 'dark'; ending = setTimeout(() => { $('over').className = 'dark done'; $('retry').focus(); }, 2500); }, 750); }
+  warning.sting(); $('over').className = 'flash'; ending = setTimeout(() => { $('over').className = 'dark'; ending = setTimeout(() => { $('over').className = 'dark done'; $('retry').focus(); }, 2500); }, 750); }
 function home() { quiet(); $('said').textContent = 'You made it home.'; $('retry').textContent = 'Ride again'; $('over').className = 'home done'; ending = setTimeout(() => $('retry').focus(), 1200); }
 $('retry').onclick = (e) => { e.currentTarget.blur(); if (!waiting) { tell(); return; } waiting = false; $('pick').hidden = true; warning.start(); $('over').className = ''; if (!hinted) { hinted = true; $('note').style.opacity = 1; setTimeout(() => { $('note').style.opacity = 0; }, 9000); } };
 // Each ride opens with the kid being told the errand. Nothing moves until the button is pressed.
-function tell() { begin(); quiet(); waiting = true; $('pick').hidden = false; $('said').textContent = TOLD; $('retry').textContent = 'Start riding'; $('over').className = 'home done'; $('retry').focus(); }
+function tell() { begin(); quiet(); warning.hush(); waiting = true; $('pick').hidden = false; $('said').textContent = TOLD; $('retry').textContent = 'Start riding'; $('over').className = 'home done'; $('retry').focus(); }
 function live(dt) { if (waiting) { sight.aim(kid.x, kid.z, kid.h); it.seen = sight.figure(it.x, it.z); errand.look(kid); return; } if (it.caught) { if (!ending) end(); return; } if (errand.done) { if (!ending) home(); return; } errand.step(kid); kid.step(dt, wish(), it.seen ? [...firm, it] : firm); for (const b of toys) if (b.step) b.rolled = (b.rolled || 0) + b.step(dt, kid); sight.aim(kid.x, kid.z, kid.h + kid.look); it.step(dt, kid, sight); }
 // The arrow lies on the ground ahead of the kid and points straight at the next stop, which has a ring and a marker over it. Neither is ever dimmed.
 const gold = new THREE.MeshBasicMaterial({ color: 0xffd02e }), ink = new THREE.MeshBasicMaterial({ color: 0x17181a }), arrow = new THREE.Group(), mark = new THREE.Group(), drop3 = new THREE.Group();
