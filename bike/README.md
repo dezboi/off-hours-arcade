@@ -21,8 +21,10 @@ The user's idea, so far:
 
 Still open: the rest of the errands and the title.
 
-- `index.html`, `js/ride.js`: the test ride (the user's go-ahead, 2027-01-01). One made-up neighborhood, a stand-in kid, the sight rule and the first encounter, with the ball chaser as the creature. One short errand (to a corner store and home, with only a marker for the store), no real street lookup. When the creature reaches the kid there is a single flash, then a slow fade to black.
-- `js/streets.js`: the streets as points and lines, and the houses, hedges and signs set out along them.
+- `index.html`, `js/ride.js`: the test ride (the user's go-ahead, 2027-01-01). A made-up neighborhood, two saved real ones or the player's own streets; a stand-in kid, the sight rule and the first encounter, with the ball chaser as the creature. One short errand (to a corner store and home, with only a marker for the store). When the creature reaches the kid there is a single flash, then a slow fade to black.
+- `js/streets.js`: the streets as points and lines, and the houses, hedges, signs and toys set out along them, for any map.
+- `js/osm.js`: the real street lookup. It asks OpenStreetMap's free Overpass servers, sends only a position rounded to about a block, and turns the answer into points and lines. The servers are often busy (on 2027-01-01 about half the tries failed), so a popular game would need its own. It keeps the last map for riding with no connection. The credit to OpenStreetMap contributors must stay on screen.
+- `js/samples.js`: real neighborhoods saved ahead of time, because a private claude.ai page can neither ask for a location nor reach the map servers.
 - `js/rules.js`: what the kid can see, how the bicycle moves, and what the creature does. Nothing in it is drawn. `node bike/test.mjs` checks that the creature never moves while any part of it is in sight.
 - `js/sound.js`: the cello, made in code. It plays only while the creature is moving, quicker and louder as it nears.
 - `js/toys.js`: the ball, the tricycle and the whiffle bat.

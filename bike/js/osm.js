@@ -2,7 +2,7 @@
 // points and lines the made-up neighborhood uses. Map data (c) OpenStreetMap contributors, openstreetmap.org/copyright
 const { hypot, abs, cos, sin, atan2, PI } = Math;
 export const SERVERS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
-export const question = (lat, lon, m) => { const at = `(around:${m},${lat},${lon})`; return `[out:json][timeout:20];(way["highway"~"^(residential|living_street|unclassified|tertiary|secondary|primary)$"]["tunnel"!="yes"]${at};way["amenity"~"^(parking|school)$"]${at};way["leisure"~"^(park|playground)$"]${at};nwr["shop"~"^(convenience|supermarket|general)$"]${at};);out geom;`; };
+export const question = (lat, lon, m) => { const at = `(around:${m},${lat},${lon})`; return `[out:json][timeout:12];(way["highway"~"^(residential|living_street|unclassified|tertiary|secondary|primary)$"]["tunnel"!="yes"]${at};way["amenity"~"^(parking|school)$"]${at};way["leisure"~"^(park|playground)$"]${at};nwr["shop"~"^(convenience|supermarket|general)$"]${at};);out geom;`; };
 
 export function toMap(json, lat, lon, reach = 800) { // reach: how far from the middle to keep, in feet
   const FT = 3.28084, kx = 111320 * cos(lat * PI / 180) * FT, kz = 110950 * FT, flat = (p) => [(p.lon - lon) * kx, (lat - p.lat) * kz], ways = json.elements.filter((e) => e.type === 'way' && e.geometry && e.tags?.highway);
@@ -28,7 +28,7 @@ export function toMap(json, lat, lon, reach = 800) { // reach: how far from the 
 export async function lookUp(lat, lon, check) {
   const La = +lat.toFixed(3), Lo = +lon.toFixed(3); let why = 'offline';
   for (const [m, reach] of [[300, 800], [600, 1700]]) { let json = null;
-    for (const s of SERVERS) { try { const r = await fetch(s, { method: 'POST', body: new URLSearchParams({ data: question(La, Lo, m) }), signal: AbortSignal.timeout(25000) }); if (!r.ok) { why = 'busy'; continue; } json = await r.json(); break; } catch { /* try the other one */ } }
+    for (const s of [...SERVERS, ...SERVERS]) { try { const r = await fetch(s, { method: 'POST', body: new URLSearchParams({ data: question(La, Lo, m) }), signal: AbortSignal.timeout(15000) }); if (!r.ok) { why = 'busy'; continue; } json = await r.json(); break; } catch { /* try the next: they are free and often busy */ } }
     if (!json) throw new Error(why); const map = toMap(json, La, Lo, reach); if (check(map)) return map; } // few streets: look wider once
   throw new Error('few');
 }
