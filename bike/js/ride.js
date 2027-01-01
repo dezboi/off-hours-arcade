@@ -16,7 +16,10 @@ const sight = new Sight(), figs = []; let town = null, crowd, nb, folk = [], oth
 // The errands come round by themselves, a different one after every ride. Which is next is remembered.
 const ORDER = ['school', 'store', 'paper', 'park']; let job = ORDER[0]; try { const k = localStorage.getItem('ride-errand'); if (ORDER.includes(k)) job = k; } catch { /* no storage here */ }
 const keep = () => { try { localStorage.setItem('ride-errand', job); } catch { /* no storage here */ } };
-function another() { for (let i = 0; i < ORDER.length; i++) { job = ORDER[(ORDER.indexOf(job) + 1) % ORDER.length]; if (build(current, job)) break; } keep(); }
+// The store has a list of things to fetch. The next trip gets the next one, in this game or a later one.
+let trips = 0; try { trips = Math.floor(+localStorage.getItem('ride-store')) || 0; } catch { /* no storage here */ }
+const telling = () => { const t = ERRANDS[job].told; return Array.isArray(t) ? t[trips % t.length] : t; }, spent = () => { if (job !== 'store') return; trips++; try { localStorage.setItem('ride-store', trips); } catch { /* no storage here */ } };
+function another() { spent(); for (let i = 0; i < ORDER.length; i++) { job = ORDER[(ORDER.indexOf(job) + 1) % ORDER.length]; if (build(current, job)) break; } keep(); }
 // Being caught ends the game: back to the splash screen, the story and the first errand.
 function afresh() { job = ORDER[0]; if (!build(current, job)) another(); setOut(); begin(); quiet(); waiting = true; told1 = false; $('over').className = 'tell'; const s = $('scroll').style; s.animation = 'none'; void $('scroll').offsetWidth; s.animation = ''; $('story').className = ''; $('splash').className = 'back'; $('enter').focus({ preventScroll: true }); }
 const TAP = (what) => (matchMedia('(pointer: coarse)').matches ? `Tap to ${what}` : `Press any key to ${what}`);
@@ -61,7 +64,7 @@ function wish() {
 }
 
 // The ride ends: one flash, with what was behind you in it, then a slow fade to black. Only ever one flash, and none for people who ask for less motion.
-function end() { quiet(); job = ORDER[0]; keep(); $('said').textContent = 'The ride ends here.'; $('retry').textContent = TAP('go on'); const d = Math.hypot(it.x - kid.x, it.z - kid.z) || 1; it.x = kid.x + (it.x - kid.x) / d * 4.5; it.z = kid.z + (it.z - kid.z) / d * 4.5; it.a = Math.atan2(kid.z - it.z, kid.x - it.x);
+function end() { quiet(); spent(); job = ORDER[0]; keep(); $('said').textContent = 'The ride ends here.'; $('retry').textContent = TAP('go on'); const d = Math.hypot(it.x - kid.x, it.z - kid.z) || 1; it.x = kid.x + (it.x - kid.x) / d * 4.5; it.z = kid.z + (it.z - kid.z) / d * 4.5; it.a = Math.atan2(kid.z - it.z, kid.x - it.x);
   warning.sting(); $('over').className = 'flash'; ending = setTimeout(() => { $('over').className = 'dark'; ending = setTimeout(() => { $('over').className = 'dark done'; ready = performance.now() + 600; $('retry').focus({ preventScroll: true }); }, 2500); }, 750); }
 function home() { quiet(); $('said').textContent = 'You made it home.'; $('retry').textContent = TAP('go on'); show('home', 1.2); ending = -1; }
 // At school: the bell, a fade, and then it is time to go home. The kid is by the door, facing the street.
@@ -75,7 +78,7 @@ function go() {
 $('over').onclick = (e) => { if ($('pick').hidden ? !e.target.closest('#streets') : e.target.closest('#retry')) go(); }; $('streets').onclick = () => { $('pick').hidden = !$('pick').hidden; };
 addEventListener('keydown', (e) => { if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || ['Tab', 'Shift', 'Escape'].includes(e.key) || /INPUT|SELECT/.test(e.target.tagName) || e.target.closest?.('nav, #zoom, #pick, #streets')) return; if (!$('story').classList.contains('gone')) { e.preventDefault(); skip(); } else if ($('over').classList.contains('done') && $('pick').hidden) { e.preventDefault(); go(); } });
 // Each ride opens with the kid being told the errand. Nothing moves until the button is pressed.
-function tell() { begin(); quiet(); warning.hush(); waiting = true; $('pick').hidden = true; $('said').textContent = ERRANDS[job].told; $('retry').textContent = TAP('ride'); show('tell'); }
+function tell() { begin(); quiet(); warning.hush(); waiting = true; $('pick').hidden = true; $('said').textContent = telling(); $('retry').textContent = TAP('ride'); show('tell'); }
 function live(dt) { if (waiting) { sight.aim(kid.x, kid.z, kid.h); it.seen = sight.figure(it.x, it.z); errand.look(kid); return; } if (it.caught) { if (!ending) end(); return; } if (errand.done) { if (!ending) home(); return; } if (errand.step(kid)) { if (papers.length && !errand.done) toss(errand.i - 1); if (errand.i === 1 && ERRANDS[job].then) { errand.look(kid); lessons(); return; } } kid.goal = errand.stop; crowd.step(dt, kid); const did = trouble.step(dt, kid, it, trouble.kind === 'flat' ? tapped : working, errand.far); if (did === 'stroke' || kid.look > 0.5) tapped = false; mend(did); // a tap during a stroke counts for the next one
   kid.step(dt, wish(), [...firm, ...crowd.blocks, ...nb.blocks, ...(it.seen ? [it] : [])]); for (const b of toys) if (b.step) b.rolled = (b.rolled || 0) + b.step(dt, kid); sight.aim(kid.x, kid.z, kid.h + kid.look); nb.step(dt, kid, sight, it, STORE ? errand.i > 0 : errand.i / papers.length); it.company = nb.company; it.step(dt, kid, sight); }
 // The arrow lies on the ground ahead of the kid and points straight at the next stop, which has a ring and a marker over it. Neither is ever dimmed.
