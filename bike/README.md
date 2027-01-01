@@ -12,6 +12,7 @@ The user's idea, so far:
 - The player tells the creature from an ordinary sign because it moves when unseen. Unseen means out of the kid's sight: behind the kid, or behind houses and hedges, the street goes dim and any figures there fade from view.
 - The very first encounter on an errand: the figure is standing there, and then the same one is on an adjoining street, further down. It keeps its shape and color so the player recognizes it.
 - After the first test ride (2027-01-01): finding the creature closer when you look back is really creepy, so keep that. The neighborhood needs other things in it: a ball, a tricycle, a red whiffle bat, to name a few. Things are not always on the street but also on the sidewalk, in a yard and so on.
+- The ball, tricycle and bat are enough for the test ride, but the real game needs many more things in the neighborhood (the user, 2027-01-01). Which ones is still to be chosen.
 
 Still open: the rest of the errands, what warns the player that the creature is close, what happens when it catches the kid, and the title.
 
