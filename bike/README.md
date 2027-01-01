@@ -30,9 +30,9 @@ Still open: the rest of the errands and the title.
 - `js/osm.js`: the real street lookup. It asks OpenStreetMap's free Overpass servers, sends only a position rounded to about a block, and turns the answer into points and lines. The servers are often busy (on 2027-01-01 about half the tries failed), so a popular game would need its own. It keeps the last map for riding with no connection. The credit to OpenStreetMap contributors must stay on screen.
 - `js/zips.js`: where every US ZIP code is, built in so a ZIP is never looked up online. It takes ZIP+4 but uses only the first five digits, since where the last four are is not in any free list. The user asked for the ZIP option on 2027-01-01, because finding their location did not work for them.
 - `js/people.js`: the people at the store, and the neighbors: where they are and when they are gone.
-- `js/play.js`: the sound of children playing, from CC0 recordings on OpenGameArt (listed in the file).
+- `js/play.js`: the sound of children playing, from a public domain recording of a park playground in Graz (named in the file).
 - `js/market.js`: the store's sound, mixed from CC0 recordings on OpenGameArt (listed in the file).
-- `js/school.js`: the sound of the schoolyard and the bell, from CC0 recordings on OpenGameArt (listed in the file).
+- `js/school.js`: the sound of the schoolyard, from the same park recording, and the bell, a CC0 recording on OpenGameArt (both named in the file). The user heard an earlier version as indoors: outdoor sounds get no echo.
 - `js/samples.js`: real neighborhoods saved ahead of time, because a private claude.ai page can neither ask for a location nor reach the map servers.
 - `js/rules.js`: what the kid can see, how the bicycle moves, and what the creature does. Nothing in it is drawn. `node bike/test.mjs` checks that the creature never moves while any part of it is in sight.
 - `js/strings.js`: the recorded bass and cello notes, mixed from VSCO 2 Community Edition (CC0, free to use), and the wheel's squeak, a slowed-down door hinge from 100 CC0 SFX on OpenGameArt (CC0), and the chain, from 80 CC0 RPG SFX there (CC0).
