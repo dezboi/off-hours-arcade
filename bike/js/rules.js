@@ -34,12 +34,18 @@ export class Trouble {
     return what;
   }
 }
+// Panic: while the bicycle is broken down and the creature is close, the kid can toss it to the ground and run home, sprinting at first. It comes at the same pace as ever, by the same rules, a little quicker than the kid can run. The trip is off, and the bicycle stays where it fell.
+export const RUN = 11.5, SPRINT = 20, BURST = 2.2, NEAR = 78; // feet a second on foot; the same at first, and for how many seconds before it eases off; how close it is when the button shows
+export const scared = (kid, it, trouble, was) => !!trouble.kind && !kid.foot && trouble.stopped && it.phase === 'stalking' && !it.caught && hypot(it.x - kid.x, it.z - kid.z) < NEAR * (was ? 1.4 : 1);
+export function panic(kid, it, trouble, errand) {
+  Object.assign(trouble, { kind: null, fixing: false, stroke: 0, next: Infinity }); Object.assign(kid, { trouble: null, foot: 0.001, left: { x: kid.x, z: kid.z, h: kid.h }, v: 0 }); errand.i = errand.stops.length - 1; it.lurk = false;
+}
 export class Kid {
   constructor(at = OUT) { Object.assign(this, { x: at.x, z: at.z, h: at.a, v: 0, want: at.a, look: 0, lean: 0, rolled: 0, trouble: null }); }
   // go: how hard to pedal, 0 to 1. want: the way to go. back: looking over the shoulder.
   step(dt, { go = 0, want = this.h, back = false }, blocks = []) {
     this.want = want; this.look += max(-dt * 9, min(dt * 9, (back ? PI : 0) - this.look));
-    const top = (inLot(this.x, this.z) ? 15 : fromRoad(this.x, this.z) > ROAD + 6.5 ? 11 : 22) * go * (back ? 0.45 : 1) * (this.trouble?.hold ? 0 : 1), slow = this.trouble?.kind === 'flat' ? LIMP : 99, aim = min(top, slow); this.v += max((this.trouble ? -7 : -26) * dt, min(13 * dt, aim - this.v)); // with something wrong it coasts to a stop
+    if (this.foot) this.foot += dt; const top = (this.foot ? RUN + (SPRINT - RUN) * max(0, min(1, BURST + 1 - this.foot)) : inLot(this.x, this.z) ? 15 : fromRoad(this.x, this.z) > ROAD + 6.5 ? 11 : 22) * go * (back ? this.foot ? 0.55 : 0.45 : 1) * (this.trouble?.hold ? 0 : 1), slow = this.trouble?.kind === 'flat' ? LIMP : 99, aim = min(top, slow); this.v += max((this.trouble ? -7 : -26) * dt, min((this.foot ? 34 : 13) * dt, aim - this.v)); // with something wrong it coasts to a stop
     if (!go && this.v < 0.3) this.v = 0;
     const d = turnTo(this.h, want), turn = this.v > 0.4 ? max(-2.9, min(2.9, d * 7)) * min(1, 0.35 + this.v / 10) : 0; this.h += abs(turn * dt) > abs(d) ? d : turn * dt; this.lean += (turn * this.v * 0.011 - this.lean) * min(1, dt * 8);
     this.x += cos(this.h) * this.v * dt; this.z += sin(this.h) * this.v * dt; this.rolled += this.v * dt;
