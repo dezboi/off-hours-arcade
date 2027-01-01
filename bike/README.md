@@ -1,6 +1,6 @@
 # Bicycle game (no title yet)
 
-Being designed with the user since 2027-01-01. Nothing here is playable yet: `index.html` is a page for looking at the disguises, and the folder is not on the landing page.
+Being designed with the user since 2027-01-01. There is a small test ride; the folder is not on the landing page.
 
 The user's idea, so far:
 
@@ -14,7 +14,12 @@ The user's idea, so far:
 
 Still open: the rest of the errands, what warns the player that the creature is close, what happens when it catches the kid, and the title.
 
+- `index.html`, `js/ride.js`: the test ride (the user's go-ahead, 2027-01-01). One made-up neighborhood, a stand-in kid, the sight rule and the first encounter, with the ball chaser as the creature. No errands, no sound, no real street lookup, and nothing happens when the creature reaches the kid.
+- `js/streets.js`: the streets as points and lines, and the houses, hedges and signs set out along them.
+- `js/rules.js`: what the kid can see, how the bicycle moves, and what the creature does. Nothing in it is drawn. `node bike/test.mjs` checks that the creature never moves while any part of it is in sight.
+- `js/scenery.js`: draws the neighborhood and the kid, and dims what is out of sight.
+- `signs.html`, `js/viewer.js`: the page for looking at the eight disguises.
+- `art/`: the user's pictures. `icon-idea.jpg` (the caution sign) is for the game's icon, web and iPhone. `splash-stars.jpg` and `splash-street.jpg` could be splash screens. All for later. They read "Caution: Kids at Play, a cosmic horror game"; the user has not said whether that is the title.
 - `js/signs.js`: the eight disguises, built from the user's drawings (sizes in inches), and the colors.
 - `js/mold.js`: wraps a smooth plastic skin around soft shapes, and draws the raised lettering.
-- `js/viewer.js`: the page for looking at them.
 - `lib/`: [three.js](https://threejs.org) r171, MIT licence.

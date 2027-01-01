@@ -1,0 +1,70 @@
+// The rules of the test ride, with nothing drawn: what the kid can see, how the bicycle moves, and what the creature does.
+import { NODES, links, along, fromRoad, turnTo, solid, SIGNS_OUT, START, FIRST, ROAD, WALK } from './streets.js';
+const { hypot, abs, cos, sin, max, min, atan2, PI } = Math;
+export const SIGHT = { half: 66 * PI / 180, far: 125 }; // how far to each side, and how far ahead, the kid sees
+
+// How far a look from x z toward dx dz gets before a house or hedge stops it.
+function reach(list, x, z, dx, dz, far) { let best = far;
+  for (const b of list) { const c = cos(b.a), s = sin(b.a), px = (x - b.x) * c + (z - b.z) * s, pz = -(x - b.x) * s + (z - b.z) * c, vx = dx * c + dz * s, vz = -dx * s + dz * c; let t0 = 0, t1 = best;
+    for (const [p, v, h] of [[px, vx, b.hx], [pz, vz, b.hz]]) { if (abs(v) < 1e-9) { if (abs(p) > h) t1 = -1; continue; } const a = (-h - p) / v, e = (h - p) / v; t0 = max(t0, min(a, e)); t1 = min(t1, max(a, e)); } if (t0 <= t1) best = min(best, t0); }
+  return best; }
+export class Sight {
+  constructor() { this.near = []; this.rays = new Float32Array(720); }
+  aim(x, z, a) { Object.assign(this, { x, z, a }); this.near = solid.filter((b) => hypot(b.x - x, b.z - z) < SIGHT.far + 24); }
+  sweep() { for (let i = 0; i < 720; i++) { const t = i / 720 * 2 * PI - PI; this.rays[i] = reach(this.near, this.x, this.z, cos(t), sin(t), SIGHT.far); } return this.rays; }
+  point(x, z) { const dx = x - this.x, dz = z - this.z, d = hypot(dx, dz); if (d < 0.1) return true; return d < SIGHT.far && abs(turnTo(this.a, atan2(dz, dx))) < SIGHT.half && reach(this.near, this.x, this.z, dx / d, dz / d, d) > d - 0.5; }
+  figure(x, z) { const d = hypot(x - this.x, z - this.z) || 1, u = -(z - this.z) / d * 2.4, v = (x - this.x) / d * 2.4; return this.point(x, z) || this.point(x + u, z + v) || this.point(x - u, z - v); } // any part of a figure
+}
+
+export class Kid {
+  constructor() { Object.assign(this, { x: START.x, z: START.z, h: START.a, v: 0, want: START.a, look: 0, lean: 0, rolled: 0 }); }
+  // go: how hard to pedal, 0 to 1. want: the way to go. back: looking over the shoulder.
+  step(dt, { go = 0, want = this.h, back = false }, blocks = []) {
+    this.want = want; this.look += max(-dt * 9, min(dt * 9, (back ? PI : 0) - this.look));
+    const top = (fromRoad(this.x, this.z) > ROAD + 6.5 ? 11 : 22) * go * (back ? 0.45 : 1); this.v += max(-26 * dt, min(13 * dt, top - this.v)); if (!go && this.v < 0.3) this.v = 0;
+    const d = turnTo(this.h, want), turn = this.v > 0.4 ? max(-2.9, min(2.9, d * 7)) * min(1, 0.35 + this.v / 10) : 0; this.h += abs(turn * dt) > abs(d) ? d : turn * dt; this.lean += (turn * this.v * 0.011 - this.lean) * min(1, dt * 8);
+    this.x += cos(this.h) * this.v * dt; this.z += sin(this.h) * this.v * dt; this.rolled += this.v * dt;
+    const bump = (px, pz) => { const along = px * cos(this.h) + pz * sin(this.h); this.x += px; this.z += pz; if (along < 0) this.v *= max(0, 1 - dt * 5); };
+    for (const b of solid) { if (abs(b.x - this.x) > 26 || abs(b.z - this.z) > 26) continue; const c = cos(b.a), s = sin(b.a), u = (this.x - b.x) * c + (this.z - b.z) * s, w = -(this.x - b.x) * s + (this.z - b.z) * c, ox = b.hx + 2.2 - abs(u), oz = b.hz + 2.2 - abs(w); if (ox <= 0 || oz <= 0) continue;
+      if (ox < oz) { const m = ox * Math.sign(u || 1); bump(m * c, m * s); } else { const m = oz * Math.sign(w || 1); bump(-m * s, m * c); } }
+    for (const b of blocks) { const dx = this.x - b.x, dz = this.z - b.z, l = hypot(dx, dz) || 1; if (l < 3.6) bump(dx / l * (3.6 - l), dz / l * (3.6 - l)); }
+    const r = fromRoad(this.x, this.z); if (r > 78) { const e = 0.5, gx = fromRoad(this.x + e, this.z) - r, gz = fromRoad(this.x, this.z + e) - r, l = hypot(gx, gz) || 1; bump(-gx / l * (r - 78), -gz / l * (r - 78)); }
+  }
+}
+
+// A thumb is not exact, so a way that is nearly down a street becomes down that street, easing back to the road if the bicycle has strayed.
+export function steady(kid, want) {
+  let best = 0.42, out = want; if (fromRoad(kid.x, kid.z) > WALK + 4) return want;
+  for (const [n, list] of links.entries()) for (const l of list) { const [ax, az] = NODES[n], [bx, bz] = NODES[l.to], t = (kid.x - ax) * cos(l.a) + (kid.z - az) * sin(l.a), side = -(kid.x - ax) * sin(l.a) + (kid.z - az) * cos(l.a), turn = abs(turnTo(want, l.a)); if (t < -WALK || t > hypot(bx - ax, bz - az) - 4 || abs(side) > WALK + 4 || turn > best) continue;
+    best = turn; const over = abs(side) - 6; out = l.a - (over > 0 ? Math.sign(side) * min(0.5, over * 0.07) : 0); }
+  return out;
+}
+
+// The creature. It only ever moves while no part of it, where it is or where it will be, is in the kid's sight.
+export const QUICK = 14, TOUCH = 7;
+export class Creature {
+  constructor() { Object.assign(this, { x: FIRST.x, z: FIRST.z, a: FIRST.a + PI, phase: 'first', hid: 0, met: 0, moves: 0 }); this.trail = []; this.at = -1; this.entry = null; }
+  step(dt, kid, sight) {
+    const last = this.trail.at(-1); if (!last || hypot(last[0] - kid.x, last[1] - kid.z) > 3) { this.trail.push([kid.x, kid.z]); if (this.trail.length > 400) { this.trail.shift(); this.at--; } }
+    const n = NODES.findIndex((p, i) => links[i].length > 2 && hypot(p[0] - kid.x, p[1] - kid.z) < 34); if (n < 0) this.entry = null; else if (this.entry?.n !== n) this.entry = { n, a: atan2(NODES[n][1] - kid.z, NODES[n][0] - kid.x) };
+    this.seen = sight.figure(this.x, this.z); if (this.seen) { this.hid = 0; this.met += dt; this.at = -1; } else this.hid += dt;
+    const far = hypot(this.x - kid.x, this.z - kid.z), free = this.hid > 0.3; // the wait lets it fade from view first
+    if (this.phase === 'first' && this.met > 0.7) this.phase = 'waiting';
+    if (this.phase === 'second') { if (this.met > 0.7) this.phase = 'stalking'; else if (free && far > 150) this.phase = 'waiting'; }
+    if (free && (this.phase === 'waiting' || (this.phase === 'stalking' && far > 140)) && this.ahead(kid, sight)) { this.phase = 'second'; this.met = 0; return; }
+    if (free && this.phase === 'stalking' && far > TOUCH) this.follow(dt, kid, sight);
+  }
+  // Further down the street the kid is turning into.
+  ahead(kid, sight) {
+    if (!this.entry) return false; const { n, a } = this.entry;
+    for (const l of links[n]) { const bend = abs(turnTo(a, l.a)); if (bend < 0.6 || bend > 2.5 || abs(turnTo(kid.want, l.a)) > 0.95) continue;
+      for (let d = 60; d < 112; d += 6) for (const side of [14, -14]) { const p = along(n, l, d, side); if (!p || sight.figure(p.x, p.z) || SIGNS_OUT.some((s) => hypot(s.x - p.x, s.z - p.z) < 9)) continue; this.move(p.x, p.z, kid); return true; } }
+    return false;
+  }
+  follow(dt, kid, sight) { // along the way the kid came
+    const T = this.trail; if (this.at < 0) { let best = 1e9; for (let i = T.length; i--;) { const d = hypot(T[i][0] - this.x, T[i][1] - this.z); if (d < best - 0.01) { best = d; this.at = i; } } }
+    let go = QUICK * dt, { x, z } = this; while (go > 0 && this.at < T.length) { const [tx, tz] = T[this.at], d = hypot(tx - x, tz - z); if (d <= go) { x = tx; z = tz; go -= d; this.at++; } else { x += (tx - x) / d * go; z += (tz - z) / d * go; go = 0; } }
+    if (!sight.figure(x, z)) this.move(x, z, kid);
+  }
+  move(x, z, kid) { this.x = x; this.z = z; this.a = atan2(kid.z - z, kid.x - x); this.moves++; }
+}
