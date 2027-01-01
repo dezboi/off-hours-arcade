@@ -5,6 +5,12 @@
 <title>Test ride</title>
 <meta name="claude:search" content="A small rideable 3D test for a bicycle game. Steer a kid on a bike through a made-up isometric neighborhood while a molded-plastic street figure moves only when it is out of the kid's sight. Streets behind the kid and behind houses go dim. Also: bike riding prototype, creepy street sign game, stalker that moves when unseen.">
 <meta name="robots" content="noindex">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <style>
 *{box-sizing:border-box}
@@ -100,6 +106,8 @@ button:disabled{opacity:.5}
   const enter = () => { if (failed) location.reload(); else splash.className = 'gone'; };
   splash.onclick = enter;
   addEventListener('keydown', (e) => { if (splash.className === 'gone' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || ['Tab', 'Shift', 'Escape'].includes(e.key)) return; e.preventDefault(); e.stopImmediatePropagation(); enter(); });
+  // Offline play: sw.js keeps a copy of the game on the phone.
+  if ('serviceWorker' in navigator && self === top) addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
   import('./js/ride.js').catch((e) => {
     console.error(e); failed = true; let gl = null; try { gl = document.createElement('canvas').getContext('webgl2'); } catch { /* none */ }
     $('enter').textContent = gl ? 'The game did not load properly. Tap or click to try again.' : 'This browser has its 3D graphics turned off, and the game needs them. In the browser\u2019s settings, under System, turn on graphics acceleration and restart the browser.';
