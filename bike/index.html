@@ -44,6 +44,15 @@ button:disabled{opacity:.5}
 #credit a{color:#fff}
 #over.home{opacity:1;visibility:visible;background:#0009}
 #over.done>*{visibility:visible}
+#story{position:fixed;inset:0;z-index:5;display:grid;place-content:safe center;justify-items:center;gap:20px;padding:24px;overflow:auto;background:#000;font-size:20px;line-height:1.45;transition:opacity .8s}
+#story p{margin:0;width:100%;max-width:420px;animation:tell 1.4s ease-out both}
+#story p:nth-child(2){animation-delay:2.6s}
+#story p:nth-child(3){animation-delay:5.2s}
+#story button{margin-top:10px}
+@media(max-height:620px){#story{font-size:16px;gap:14px}}
+#story.gone{opacity:0;pointer-events:none;visibility:hidden;transition:opacity .8s,visibility 0s .8s}
+@keyframes tell{from{opacity:0}}
+@media(prefers-reduced-motion:reduce){#story p{animation:none}}
 </style>
 </head>
 <body>
@@ -57,6 +66,7 @@ button:disabled{opacity:.5}
 <button id="fix" hidden>Pump</button>
 <button id="back">Look back</button>
 <div id="over" role="alert"><p id="said">The ride ends here.</p><div id="pick" hidden><label for="job">Errand</label><select id="job"></select><label for="where">Where to ride</label><select id="where"></select><form id="byzip" hidden><input id="zip" aria-label="ZIP code" placeholder="ZIP code" inputmode="numeric" autocomplete="postal-code" maxlength="10"><button id="find">Find streets</button></form><small>A ZIP code or your location is sent, as a rough spot on the map, to OpenStreetMap’s lookup service.</small></div><button id="retry">Ride again</button></div>
+<div id="story"><p>In your neighborhood, the word is getting about something strange happening. No two stories from neighborhood kids are the same, but it always feels like someone is chasing them.</p><p>Concerned parents have ordered kid-friendly caution signs from the same online company; they have been placed everywhere.</p><p>But now, kids seem to be disappearing…</p><button id="onward" disabled>Setting out the signs…</button></div>
 <script type="module" src="./js/ride.js"></script>
 </body>
 </html>
