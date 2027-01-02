@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 const root = fileURLToPath(new URL('..', import.meta.url)), check = process.argv.includes('--check');
 const template = readFileSync(join(root, 'tools/sw-template.js'), 'utf8');
-const skip = /(^|\/)\.|(^|\/)(sw\.js|index\.html|package\.json|test\.mjs|[^/]*LICENSE|OFL[^/]*|README\.md)$/;
+const skip = /(^|\/)\.|(^|\/)(sw\.js|index\.html|package\.json|(test|stamp)\.mjs|art\/(icon-idea|splash-stars)\.jpg|[^/]*LICENSE|OFL[^/]*|README\.md)$/;
 let stale = 0;
 for (const g of readdirSync(root).filter((d) => existsSync(join(root, d, 'icon.svg'))).sort()) {
   const files = readdirSync(join(root, g), { recursive: true, withFileTypes: true }).filter((f) => f.isFile())

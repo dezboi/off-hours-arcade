@@ -538,6 +538,51 @@
     @media (prefers-reduced-motion: reduce) {
       .nowhere::after { animation: none; display: none; }
     }
+    .more { display: flex; flex-direction: column; align-items: center; gap: 1rem; }
+    /* ---- CAUTION: KIDS AT PLAY: a yellow road sign, and a shadow that creeps across it, stopping and starting ---- */
+    .caution {
+      position: relative;
+      display: inline-block;
+      overflow: hidden;
+      font-family: "Exo 2", system-ui, sans-serif;
+      font-weight: 700;
+      font-size: clamp(.7rem, 3.4vw, .95rem);
+      letter-spacing: .16em;
+      text-align: center;
+      text-transform: uppercase;
+      text-decoration: none;
+      color: #17181a;
+      padding: .75em 1.3em;
+      background: #f4c430;
+      border-radius: 10px;
+      box-shadow: inset 0 0 0 3px #f4c430, inset 0 0 0 5px #17181a;
+      isolation: isolate;
+    }
+    .caution::after {
+      content: "";
+      position: absolute;
+      left: -2.6em; top: 0;
+      width: 2.6em; height: 100%;
+      background: linear-gradient(90deg, rgba(60,25,0,0), rgba(60,25,0,.5) 50%, rgba(60,25,0,0));
+      animation: caution-creep 7s infinite;
+      pointer-events: none;
+      z-index: -1;
+    }
+    .caution:hover, .caution:focus-visible {
+      outline: 2px solid #fff;
+      outline-offset: 3px;
+      background: #ffd95a;
+    }
+    .caution:hover::after, .caution:focus-visible::after { animation-duration: 2.5s; }
+    @keyframes caution-creep {
+      0%, 10% { left: -2.6em; }
+      25%, 40% { left: 22%; }
+      52%, 70% { left: 55%; }
+      85%, 100% { left: 100%; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .caution::after { animation: none; display: none; }
+    }
   </style>
 </head>
 <body>
@@ -561,8 +606,9 @@
       </div>
     </nav>
   </div>
-  <nav aria-label="More games">
+  <nav class="more" aria-label="More games">
     <a class="nowhere" href="isometry/">‽ Nowhere &amp; Back Again</a>
+    <a class="caution" href="bike/">‽ Caution: Kids at Play</a>
   </nav>
 </body>
 </html>
