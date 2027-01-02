@@ -20,6 +20,8 @@ One-thumb arcade games for phones held upright, made alongside Interrobang. This
 
 Each game's own README has its controls and details.
 
+The Developer Notes page (`notes/`, linked at the bottom of the landing page) is the user's own writing about each game; keep the wording theirs.
+
 ## Playing locally
 The games are plain web pages: serve the repo with `python3 -m http.server` and open `/hivefall/`, `/riftwing/`, `/bulwark/`, `/overclock/`, `/swell/`, `/blastway/`, `/lowpass/`, `/hivebreak/`, `/pop-palooza/`, `/mcw/`, `/isometry/` or `/bike/`. RIFTWING, BULWARK, OVERCLOCK, SWELL, BLASTWAY, LOWPASS, HIVEBREAK, POP PALOOZA, M&CW and Isometry are ES modules, so they need to be served this way rather than opened as a file.
 
