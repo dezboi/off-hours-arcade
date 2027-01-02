@@ -4,6 +4,7 @@ import { Bot } from './bot.js';
 import { View } from './render.js';
 import { LEVELS, STAGES, WORD, BOSSES } from './levels.js';
 import * as A from './audio.js';
+import { Thumb } from './thumb.js';
 
 const $ = (id) => document.getElementById(id);
 const store = { get(k) { try { return localStorage.getItem('pop-palooza.' + k); } catch { return null; } }, set(k, v) { try { localStorage.setItem('pop-palooza.' + k, v); } catch { /* not saved */ } } };
@@ -28,13 +29,15 @@ function resize() {
 }
 
 // ---------------------------------------------------------------- keys and touch
-const keys = new Set(), pad = { x: 0, up: false, beam: false };
+const keys = new Set(), pad = { x: 0, up: false, down: false, beam: false };
+let thumb = null;
 const any = (...k) => k.some((c) => keys.has(c));
 function inputs() {
+  if (thumb?.wait(performance.now())) read();
   if (players === 2) return [
-    { x: any('KeyD') - any('KeyA'), jump: any('KeyW'), beam: any('Space', 'KeyF') },
-    { x: any('ArrowRight') - any('ArrowLeft'), jump: any('ArrowUp'), beam: any('Enter', 'NumpadEnter', 'ShiftRight', 'Slash') }];
-  return [{ x: any('ArrowRight', 'KeyD') - any('ArrowLeft', 'KeyA') || pad.x, jump: any('ArrowUp', 'KeyW', 'KeyZ') || pad.up, beam: any('Space', 'KeyX', 'ShiftLeft', 'ShiftRight') || pad.beam }];
+    { x: any('KeyD') - any('KeyA'), jump: any('KeyW'), down: any('KeyS'), beam: any('Space', 'KeyF') },
+    { x: any('ArrowRight') - any('ArrowLeft'), jump: any('ArrowUp'), down: any('ArrowDown'), beam: any('Enter', 'NumpadEnter', 'ShiftRight', 'Slash') }];
+  return [{ x: any('ArrowRight', 'KeyD') - any('ArrowLeft', 'KeyA') || pad.x, jump: any('ArrowUp', 'KeyW', 'KeyZ') || pad.up, down: any('ArrowDown', 'KeyS') || pad.down, beam: any('Space', 'KeyX', 'ShiftLeft', 'ShiftRight') || pad.beam }];
 }
 addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -52,27 +55,31 @@ addEventListener('keydown', (e) => {
   else keys.add(e.code);
 });
 addEventListener('keyup', (e) => keys.delete(e.code));
-addEventListener('blur', () => { keys.clear(); Object.assign(pad, { x: 0, up: false, beam: false }); });
+addEventListener('blur', () => { keys.clear(); letGo(); });
 
-// left thumb: put it down anywhere on the left and slide sideways to move, up to jump. right thumb: the vacuum.
-const stick = $('stick'), nub = stick.firstElementChild;
+// left thumb: a stick that stays put, left and right to move, up to jump, down to drop (thumb.js decides what counts as
+// a push). A thumb that lands well off the stick brings the stick to it. right thumb: the vacuum.
+const stick = $('stick'), nub = stick.querySelector('i');
 let sid = null, sx = 0, sy = 0;
-const REACH = 44, UP = 26; // how far the nub slides, and how far up counts as a jump
-const place = (x, y) => { stick.style.left = x + 'px'; stick.style.top = y + 'px'; };
-$('zone').addEventListener('pointerdown', (e) => { sid = e.pointerId; try { $('zone').setPointerCapture(sid); } catch { /* fine */ } sx = e.clientX; sy = e.clientY; place(e.clientX, e.clientY); stick.classList.add('on'); e.preventDefault(); });
-$('zone').addEventListener('pointermove', (e) => {
-  if (e.pointerId !== sid) return;
-  let d = e.clientX - sx, u = sy - e.clientY;
-  // the stick follows, so turning back or flicking up again is quick
-  if (Math.abs(d) > REACH) { sx += d - Math.sign(d) * REACH; d = Math.sign(d) * REACH; }
-  if (u > REACH) { sy -= u - REACH; u = REACH; } else if (u < 0) { sy -= u; u = 0; }
-  place(sx, sy);
-  pad.x = Math.abs(d) > 9 ? Math.sign(d) : 0;
-  pad.up = u > (pad.up ? UP - 8 : UP); stick.classList.toggle('up', pad.up);
-  nub.style.transform = `translate(${d}px,${-u}px)`;
+const lit = () => { for (const [k, on] of [['l', pad.x < 0], ['r', pad.x > 0], ['u', pad.up], ['d', pad.down]]) stick.querySelector('.' + k).classList.toggle('on', on); };
+const read = () => { pad.x = thumb?.x || 0; pad.up = !!thumb?.up; pad.down = !!thumb?.down; lit(); };
+function feel(e, how) {
+  const x = e.clientX - sx, y = sy - e.clientY, R = stick.offsetWidth;
+  if (how === 'press') thumb = new Thumb(R, 46);
+  thumb[how](x, y, performance.now()); read();
+  const k = Math.min(1, (R * 0.3) / (Math.hypot(x, y) || 1)); nub.style.transform = `translate(${x * k}px,${-y * k}px)`;
+}
+function letGo() { sid = null; thumb = null; pad.beam = false; $('vac').classList.remove('on'); rest(); }
+function rest() { read(); nub.style.transform = ''; stick.classList.remove('on'); stick.style.left = stick.style.top = ''; }
+$('zone').addEventListener('pointerdown', (e) => {
+  if (sid !== null) return;
+  sid = e.pointerId; try { $('zone').setPointerCapture(sid); } catch { /* fine */ }
+  const r = stick.getBoundingClientRect(); sx = r.left + r.width / 2; sy = r.top + r.height / 2;
+  if (Math.hypot(e.clientX - sx, e.clientY - sy) > r.width / 2 + 14) { sx = e.clientX; sy = e.clientY; stick.style.left = sx + 'px'; stick.style.top = sy + 'px'; }
+  stick.classList.add('on'); feel(e, 'press'); e.preventDefault();
 });
-const lift = (e) => { if (e.pointerId === sid) { sid = null; pad.x = 0; pad.up = false; nub.style.transform = ''; stick.classList.remove('on', 'up'); stick.style.left = stick.style.top = ''; } };
-for (const t of ['pointerup', 'pointercancel']) $('zone').addEventListener(t, lift);
+$('zone').addEventListener('pointermove', (e) => { if (e.pointerId === sid && thumb) feel(e, 'move'); });
+for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) $('zone').addEventListener(t, (e) => { if (e.pointerId === sid) { sid = null; thumb = null; rest(); } });
 {
   const b = $('vac');
   b.addEventListener('pointerdown', (e) => { try { b.setPointerCapture(e.pointerId); } catch { /* fine */ } pad.beam = true; b.classList.add('on'); e.preventDefault(); });

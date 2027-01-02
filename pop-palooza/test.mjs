@@ -44,6 +44,14 @@ assert(clears === runs, 'every stage can be finished');
 const empty = (o = {}) => { const g = new Game({ land: true, seed: 3, ...o }); g.w.enemies = []; g.w.map.blocks = []; g.setState('play'); g.w.nextBubble = 1e9; g.players[0].inv = 0; return g; };
 const run = (g, secs, inp = {}) => { const ev = []; for (let t = 0; t < secs; t += DT) { g.update(DT, [inp]); ev.push(...g.events); g.events.length = 0; } return ev.map((e) => e.type); };
 const dummy = (g, x, y = 0) => { const e = g.addEnemy('spitter', x, y); e.stun = 1e9; return e; };
+{ // down drops to the platform below: one push is one floor, never through the bottom, not off a low wall
+  for (const land of [true, false]) {
+    const g = empty({ land }), p = g.players[0], h = g.w.map.half; dummy(g, h - 0.5); g.w.map.floors = g.w.map.floors.map(() => ({ segs: [[-h, h]], gaps: [] }));
+    Object.assign(p, { x: 0, y: 3 * FH, on: 3 }); assert(run(g, 1.5, { down: true }).includes('dropdown')); assert.equal(p.y, 2 * FH, 'holding down is one floor');
+    for (const f of [1, 0, 0]) { run(g, 0.1); run(g, 1.2, { down: true }); assert.equal(p.y, f * FH); }
+    g.w.map.blocks = [{ f: 1, x: 0, w: 0.8, h: 0.95 }]; Object.assign(p, { x: 0, y: FH + 0.95, on: 1, vy: 0 }); run(g, 0.5); run(g, 0.5, { down: true }); assert(Math.abs(p.y - FH - 0.95) < 0.01, 'a low wall is solid');
+  }
+}
 { // beam contact must be kept up
   const g = empty(), p = g.players[0]; Object.assign(p, { x: 0, face: 1 });
   const e = dummy(g, 2); run(g, 0.3, { beam: true }); assert(e.suck > 0 && !p.load.length);

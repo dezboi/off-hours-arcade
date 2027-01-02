@@ -28,7 +28,7 @@ export class Game {
   emit(type, o = {}) { this.events.push({ type, ...o }); }
   newPlayer(i) {
     return { id: uid++, i, x: 0, y: 0, vx: 0, vy: 0, hw: 0.42, face: 1, on: 0, score: 0, lives: 3, out: false,
-      dead: 0, inv: 0, load: [], hold: 0, beam: false, range: 0, power: 0, speed: 0, jumpBuf: 0, coyote: 0, jumpHeld: false, combo: 0 };
+      dead: 0, inv: 0, load: [], hold: 0, beam: false, range: 0, power: 0, speed: 0, jumpBuf: 0, coyote: 0, jumpHeld: false, dropBuf: 0, downHeld: false, combo: 0 };
   }
   get boss() { return this.w.boss; }
   get score() { return this.players.reduce((a, p) => a + p.score, 0); }
@@ -49,7 +49,7 @@ export class Game {
   setState(s) { this.state = s; this.st = 0; }
   place(p) {
     const h = this.w.map.half;
-    Object.assign(p, { x: this.players.length > 1 ? (p.i ? 2 : -2) : (this.w.boss ? -h + 1.4 : 0), y: 0, vx: 0, vy: 0, on: 0, dead: 0, inv: 2.6, load: [], hold: 0, beam: false, jumpBuf: 0 });
+    Object.assign(p, { x: this.players.length > 1 ? (p.i ? 2 : -2) : (this.w.boss ? -h + 1.4 : 0), y: 0, vx: 0, vy: 0, on: 0, dead: 0, inv: 2.6, load: [], hold: 0, beam: false, jumpBuf: 0, dropBuf: 0 });
     if (this.w.boss && this.players.length > 1) p.x = p.i ? h - 1.4 : -h + 1.4;
     p.face = p.x > 0 ? -1 : 1;
   }
@@ -75,7 +75,7 @@ export class Game {
   }
 
   // ---------------------------------------------------------------- moving things about
-  // Platforms can be jumped up through but not dropped through; low walls are solid.
+  // Platforms can be jumped up through and, by players pushing down, dropped through; low walls are solid.
   move(b, dt, g = G) {
     const { map } = this.w, py = b.y;
     b.wall = 0;
@@ -191,6 +191,10 @@ export class Game {
     p.jumpBuf -= dt;
     p.coyote = p.on >= 0 ? 0.09 : p.coyote - dt;
     if (p.jumpBuf > 0 && p.coyote > 0) { p.vy = JUMP; p.jumpBuf = p.coyote = 0; this.emit('jump', { x: p.x, y: p.y }); }
+    // down: drop through the platform to the one below, one push at a time (the bottom is solid, and so are low walls)
+    if (inp.down && !p.downHeld) p.dropBuf = 0.13;
+    p.downHeld = !!inp.down; p.dropBuf -= dt;
+    if (p.dropBuf > 0 && p.on > 0 && p.vy <= 0 && Math.abs(p.y - p.on * FH) < 0.02) { p.y -= 0.06; p.vy = -2; p.on = -1; p.dropBuf = p.coyote = 0; this.emit('dropdown', { x: p.x, y: p.y }); }
     const air = p.on < 0;
     this.move(p, dt);
     // walking into a low wall hops it, so you can get past without jumping up to the next floor

@@ -36,7 +36,7 @@
 
   <div id="controls" class="hidden">
     <div id="shell"></div>
-    <div id="pad" aria-label="Directional pad"><s></s><b class="l">◀</b><b class="u">▲</b><b class="r">▶</b></div>
+    <div id="pad" aria-label="Direction stick"><b class="l">◀</b><b class="u">▲</b><b class="r">▶</b><b class="d">▼</b><i></i></div>
     <button id="blow" type="button" aria-label="Fire a bubble"><span>BUBBLE</span></button>
   </div>
 
@@ -52,7 +52,8 @@
     <h1><span>Morgan <em>and</em></span><span>Charlie’s</span><span class="w">Walk</span></h1>
     <p class="how">Catch them in bubbles, then touch the bubbles to pop them.<br>Stand on a bubble to ride it up.</p>
     <div class="row"><button id="play" class="go" type="button">PLAY</button><button id="resumeAt" class="go alt hidden" type="button"></button></div>
-    <p class="keys keysonly">Move: ← → or A D · Jump: ↑ or W · Bubble: space<br>Pause: P · Music: M · Sounds: N</p>
+    <p class="keys touchonly">Stick: move · Push up: jump · Push down: drop to the ledge below</p>
+    <p class="keys keysonly">Move: ← → or A D · Jump: ↑ or W · Drop down: ↓ or S · Bubble: space<br>Pause: P · Music: M · Sounds: N</p>
     <div class="row"><button class="switch" data-sound="music" type="button">MUSIC <b></b></button><button class="switch" data-sound="sfx" type="button">SOUNDS <b></b></button></div>
     <p id="best"></p>
   </main>

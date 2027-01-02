@@ -148,6 +148,8 @@ export class Game {
     }
     const y0 = p.y;
     if (inp.jump && (p.on >= 0 || p.ride)) { p.vy = JUMP; p.on = -1; if (p.ride) p.ride.dip = 0.3; p.ride = null; this.emit('jump'); }
+    // down: drop through the ledge to the one below (the ground is solid)
+    else if (inp.drop && p.on > 0) { p.y -= 0.06; p.vy = -2; p.on = -1; this.emit('dropdown'); }
     if (!p.ride) {
       const air = p.on < 0; this.body(p, dt); if (air && p.on >= 0 && p.fell > 5) this.emit('land', { x: p.x, y: p.y });
       if (p.wrapped) { p.wrapped = false; this.emit('wrap'); }
