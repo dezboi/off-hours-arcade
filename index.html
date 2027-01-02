@@ -583,6 +583,10 @@
     @media (prefers-reduced-motion: reduce) {
       .caution::after { animation: none; display: none; }
     }
+
+    /* ---- the developer notes: a plain link, so the games stay the main thing ---- */
+    .notes-link { color: #b9c2d0; font-size: 1rem; padding: .6em 1em; text-underline-offset: .25em; text-decoration-thickness: 1px; }
+    .notes-link:hover, .notes-link:focus-visible { color: #fff; }
   </style>
 </head>
 <body>
@@ -610,5 +614,6 @@
     <a class="nowhere" href="isometry/">‽ Nowhere &amp; Back Again</a>
     <a class="caution" href="bike/">‽ Caution: Kids at Play</a>
   </nav>
+  <a class="notes-link" href="notes/">Developer Notes</a>
 </body>
 </html>
