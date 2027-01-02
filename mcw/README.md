@@ -7,16 +7,17 @@ Plain JavaScript and [three.js](https://threejs.org) (r171, MIT licence, in `lib
 ## Controls
 | Touch | Keyboard | Action |
 |---|---|---|
-| Pad ◀ ▶ | Arrows or A D | Move |
-| Pad ▲, or push up from ◀ ▶ | Up or W | Jump, up through ledges too |
+| Stick left or right | Arrows or A D | Move |
+| Push the stick up | Up or W | Jump, up through ledges too |
+| Push the stick down | Down or S | Drop through the ledge to the one below |
 | BUBBLE | Space | Blow a bubble (hold to keep blowing) |
 | SUPER FIRE, one tap | Q | Super Fire (Super Mode) |
 | SUPER FIRE, two quick taps | E | Super Fire Wave, once a level (Super Mode) |
 | Buttons by the pause button | P, M, N | Pause, music on/off, game sounds on/off |
 
-A thumb on ◀ or ▶ only jumps with a deliberate push up from where it rests, so drifting upward doesn't jump, and each push is one jump (`js/thumb.js`; `PUSH` sets how far).
+The stick stays put, like one on an arcade cabinet. A jump or a drop takes a deliberate push up or down, so a drifting thumb does neither, and each push is one jump or one drop. The ground is solid, apart from its holes (`js/thumb.js`; `PUSH` sets how far).
 
-On a phone the pad and the bubble button sit on one controller: across the bottom when upright, wrapped round the picture like a handheld when sideways.
+On a phone the stick and the bubble button sit on one controller: across the bottom when upright, wrapped round the picture like a handheld when sideways.
 
 Two specks are hidden in the top corners of the title screen and the game. The left one switches Super Mode on or off. The right one turns every pop into a shower of glowing sparks that falls to the ground. Both are remembered.
 
@@ -39,7 +40,7 @@ Upright there are eight elevations a level, sideways six.
 ## Files
 - `js/levels.js` rooms, enemies, looks; `js/sim.js` the rules; `js/bot.js` a simple player for the title screen and tests
 - `js/kit.js`, `js/models.js`, `js/cave.js` shapes and lighting, characters, rooms; `js/scenes.js` the cut scenes
-- `js/render.js` drawing; `js/audio.js` sound and music; `js/main.js` screens and controls; `js/thumb.js` reads the thumb on the pad
+- `js/render.js` drawing; `js/audio.js` sound and music; `js/main.js` screens and controls; `js/thumb.js` reads the thumb on the stick (POP PALOOZA has the same file)
 
 ## Checking it
 `node mcw/test.mjs` has the bot play all 100 levels both ways up and checks the rules. To jump somewhere in the browser add `?level=20` to the address; `&super` starts in Super Mode and `&unbroken` makes the doorways appear.

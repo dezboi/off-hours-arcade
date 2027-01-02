@@ -15,6 +15,7 @@ const FILES = [
   'js/models.js',
   'js/render.js',
   'js/sim.js',
+  'js/thumb.js',
   'js/world.js',
   'lib/three.core.min.js',
   'lib/three.module.min.js',

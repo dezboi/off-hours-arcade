@@ -65,6 +65,13 @@ const has = (ev, t) => ev.some((e) => e.type === t);
 { // fall through the floor, come in at the roof
   const g = empty({ level: 9 }); const gap = g.w.map.floors[0].gaps[0]; assert(gap); g.p.x = (gap[0] + gap[1]) / 2; g.p.on = -1; g.p.y = 0.2; assert(has(run(g, 1), 'wrap')); assert(g.p.y > 2);
 }
+{ // down drops to the ledge below, one at a time, and never through the ground
+  for (const land of [true, false]) {
+    const g = empty({ land }); g.w.map = { ...g.w.map, floors: g.w.map.floors.map(() => ({ segs: [[-g.w.map.half, g.w.map.half]], gaps: [] })) };
+    Object.assign(g.p, { x: 0, y: 3 * FH, on: 3 }); assert(has(run(g, DT, { drop: 1 }), 'dropdown')); run(g, 1); assert.equal(g.p.on, 2); assert.equal(g.p.y, 2 * FH);
+    for (const f of [1, 0, 0]) { run(g, DT, { drop: 1 }); run(g, 1); assert.equal(g.p.on, f); }
+  }
+}
 { // stand on a bubble and ride it up
   const g = empty(); g.p.x = 0; g.p.y = 1.6; g.p.on = -1; g.w.map = { ...g.w.map, floors: g.w.map.floors.map((f, i) => (i ? { segs: [], gaps: [] } : f)) }; g.w.bubbles.push({ id: 1, x: 0, y: 0.5, solid: true, t: 0, life: 14, vx: 0, vy: 0, touch: 0 });
   const ev = run(g, 4); assert(has(ev, 'ride')); assert(g.p.y > 3); run(g, 0.1, { jump: 1 }); assert.equal(g.p.ride, null);
@@ -95,7 +102,8 @@ const has = (ev, t) => ev.some((e) => e.type === t);
   const g = new Game({ land: true, level: 33, seed: 5 }), bot = new Bot(g); for (let i = 0; i < 40; i++) { for (let t = 0; t < 1; t += DT) g.update(DT, bot.think(DT)); g.turn(!g.land); if (g.state === 'continue') g.insertCoin(); assert(Math.abs(g.p.x) < g.w.map.half); }
 }
 for (const [size, arm] of [[148, 46], [142, 46], [134, 42]]) { // the thumb: pushes jump, drift and wobble don't
-  const go = (from, path) => { const th = new Thumb(size, arm); let n = +th.press(...from, 0), t = 0; for (const [x, y, ms] of path) { const x0 = th.px ?? from[0], y0 = th.py ?? from[1], k = Math.max(1, Math.round(ms / 12)); for (let i = 1; i <= k; i++) { t += ms / k; n += +th.move(x0 + ((x - x0) * i) / k, y0 + ((y - y0) * i) / k, t); n += +th.wait(t); } th.px = x; th.py = y; } return [n, th.x, th.up]; };
+  const go = (from, path) => { const th = new Thumb(size, arm); let n = 0, d = 0, t = 0; const hit = (way) => { if (way > 0) n++; if (way < 0) d++; }; hit(th.press(...from, 0)); for (const [x, y, ms] of path) { const x0 = th.px ?? from[0], y0 = th.py ?? from[1], k = Math.max(1, Math.round(ms / 12)); for (let i = 1; i <= k; i++) { t += ms / k; hit(th.move(x0 + ((x - x0) * i) / k, y0 + ((y - y0) * i) / k, t)); hit(th.wait(t)); } th.px = x; th.py = y; } go.drops = d; return [n, th.x, th.up]; };
+  const drops = (...a) => [go(...a)[0], go.drops];
   assert.equal(go([0, 50], [])[0], 1, 'the up arrow is instant');
   assert.deepEqual(go([50, 0], [[56, 30, 700], [50, 60, 900]]), [0, 1, false], 'creeping up while running');
   assert.deepEqual(go([50, 26], [[52, 30, 100]]), [0, 1, false], 'landing in the corner above an arrow');
@@ -106,5 +114,15 @@ for (const [size, arm] of [[148, 46], [142, 46], [134, 42]]) { // the thumb: pus
   assert.equal(go([50, 0], [[52, 52, 120], [50, 0, 120], [52, 52, 120]])[0], 2, 'back down and up again is two');
   assert.equal(go([50, 0], [[50, 34, 900], [50, 34, 400], [52, 86, 120]])[0], 1, 'a push still works after drifting');
   assert.equal(go([0, 0], [[0, 50, 600], [0, 50, 150]])[0], 1, 'sliding slowly on to the up arrow');
+  assert.deepEqual(drops([0, -50], []), [0, 1], 'the bottom of the stick drops at once');
+  assert.deepEqual(drops([0, 0], [[0, -52, 120], [0, -54, 1500]]), [0, 1], 'holding down is one drop');
+  assert.deepEqual(drops([0, 0], [[0, -52, 120], [0, 12, 80], [0, 0, 60]]), [0, 1], 'coming back from a drop is not a jump');
+  assert.deepEqual(drops([0, 0], [[0, -52, 120], [0, 0, 900]]), [0, 1], 'coming back slowly from a drop is still one');
+  assert.deepEqual(drops([0, 0], [[0, 52, 120], [0, 0, 900]]), [1, 0], 'and from a jump');
+  assert.deepEqual(drops([0, 0], [[0, 52, 120], [0, -12, 80], [0, 0, 60]]), [1, 0], 'coming back from a jump is not a drop');
+  assert.deepEqual(drops([0, 0], [[0, -52, 120], [0, 0, 120], [0, -52, 120]]), [0, 2], 'down twice is two');
+  assert.deepEqual(drops([50, 0], [[52, -52, 120]]), [0, 1], 'a push down while running');
+  assert.deepEqual(drops([50, 0], [[56, -30, 700], [50, -60, 900]]), [0, 0], 'creeping down while running');
+  assert.deepEqual(drops([0, 0], [[64, -42, 100]]), [0, 0], 'more sideways than down is just running');
 }
 console.log('rules hold');
