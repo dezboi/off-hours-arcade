@@ -5,6 +5,7 @@ import { FIRE, CHEST, PORTAL, BOUNCE, JUMP, LIFT, STAIR, BOOK } from './spots.js
 import { EndStage, ENDSHAPES } from './endstage.js';
 import { GearStage } from './gear.js';
 import { Beams } from './beams.js';
+import { Pools } from './pools.js';
 import { explorer, headShape, dyedShape } from './explorer.js';
 import { SELF } from './selves.js';
 import { Mould, tube } from './models.js';
@@ -51,7 +52,7 @@ export class Stage {
     this.ring = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.62, 4, 1, Math.PI / 4).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xfff3c0, transparent: true, opacity: 0.55, depthWrite: false })); this.ring.visible = false; view.scene.add(this.ring);
     // the fishing line and its float, and the glow of a weapon that has been heated
     this.float = this.mesh('float'); this.string = new THREE.Line(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(27), 3)), new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8 })); this.string.frustumCulled = false; this.float.visible = this.string.visible = false; view.scene.add(this.float, this.string); this.tip = new THREE.Vector3(); this.hot = view.paint(new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0xff5a10 }), 'me');
-    this.end = new EndStage(this); this.gear = new GearStage(this); this.beams = new Beams(this); this.back = new THREE.MeshBasicMaterial({ color: 0x12343b }); this.front = new THREE.MeshBasicMaterial({ color: 0xff5a6e }); this.bar = new THREE.PlaneGeometry(1, 1);
+    this.end = new EndStage(this); this.gear = new GearStage(this); this.beams = new Beams(this); this.pools = new Pools(this); this.back = new THREE.MeshBasicMaterial({ color: 0x12343b }); this.front = new THREE.MeshBasicMaterial({ color: 0xff5a6e }); this.bar = new THREE.PlaneGeometry(1, 1);
     // the hand and the tool on the back
     const me = view.me; this.hand = new THREE.Mesh(beastShape('sword'), this.mat); this.hand.castShadow = true; this.hand.position.set(0, -0.32, 0.03); me.arms[0].add(this.hand); this.stone = new THREE.Mesh(new THREE.OctahedronGeometry(0.052), new THREE.MeshLambertMaterial({ emissiveIntensity: 0.55 })); this.stone.position.set(0, 0.13, 0.075); this.hand.add(this.stone); this.slung = new THREE.Mesh(beastShape('shovel'), this.mat); this.slung.castShadow = true; this.slung.position.set(-0.24, 0.32, -0.37); this.slung.rotation.z = -0.5; me.body.add(this.slung);
   }
@@ -76,7 +77,7 @@ export class Stage {
     this.v.scene.add(o); this.spots.set(s.id, o);
   }
   unspot(s) { const o = this.spots.get(s.id); if (o) { this.v.scene.remove(o); this.spots.delete(s.id); } }
-  wipe() { this.gear.wipe(); this.beams.wipe(); for (const b of [...this.live.keys()]) this.away(b); for (const o of this.spots.values()) this.v.scene.remove(o); this.spots.clear(); for (const m of [this.drops, this.bags, this.shots, this.end.waves, this.end.marks]) { for (const o of m.values()) this.v.scene.remove(o); m.clear(); } }
+  wipe() { this.gear.wipe(); this.beams.wipe(); this.pools.wipe(); for (const b of [...this.live.keys()]) this.away(b); for (const o of this.spots.values()) this.v.scene.remove(o); this.spots.clear(); for (const m of [this.drops, this.bags, this.shots, this.end.waves, this.end.marks]) { for (const o of m.values()) this.v.scene.remove(o); m.clear(); } }
   // keep one mesh for each thing in a list
   match(map, list, make) { const now = new Set(list); for (const [k, o] of map) if (!now.has(k)) { this.v.scene.remove(o); map.delete(k); } for (const k of list) if (!map.has(k)) { const o = make(k); map.set(k, o); this.v.scene.add(o); } }
 
@@ -105,7 +106,7 @@ export class Stage {
       if (u.rise) u.rise.children.forEach((r, i) => { const k = (t * 0.55 + i / 3) % 1; r.position.y = 0.1 + k * 1.1; r.scale.setScalar((1 - k * 0.45) * Math.min(1, k * 6, (1 - k) * 3) + 0.001); });
       if (u.star) { const k = Math.max(0, Math.sin(t * 2.2 + u.s.x)) ** 4; u.star.scale.setScalar(0.001 + k); u.star.quaternion.copy(cam.quaternion); u.star.position.y = 0.4 + k * 0.1; }
     }
-    this.rides(g.act); this.end.draw(dt); this.arms(dt, p, g.act); this.angle(p, g.act); this.gear.draw(dt, p); this.beams.draw(dt, g); const at = !busy && !g.act && !g.down ? g.target() : null; this.ring.visible = !!at; if (at) this.ring.position.set(at.x + 0.5, at.y + 0.03, at.z + 0.5);
+    this.rides(g.act); this.end.draw(dt); this.arms(dt, p, g.act); this.angle(p, g.act); this.gear.draw(dt, p); this.beams.draw(dt, g); this.pools.draw(dt, g); const at = !busy && !g.act && !g.down ? g.target() : null; this.ring.visible = !!at; if (at) this.ring.position.set(at.x + 0.5, at.y + 0.03, at.z + 0.5);
   }
   // the moving part of whatever is being ridden
   rides(a) {
@@ -159,8 +160,8 @@ export class Stage {
   // While the loading words are up: make every shape and picture, so nothing has to be made in the middle of play.
   async warm(home) {
     if (this.warmed) return; this.warmed = true; let t = performance.now(); const pause = async () => { if (performance.now() - t > 40) { await new Promise((r) => setTimeout(r, 0)); t = performance.now(); } };
-    for (const n of [...Object.keys(MONSTER), ...Object.keys(CREATURE), 'chestbox', 'chestlid', 'camp', 'glint', 'newgate', 'backgate', 'star', 'arrow', 'bounce', 'jumpring', 'snowball', 'sandball', 'lavaball', 'plasmaball', 'waterball', 'dustball', 'coffeeball', 'bolt', 'waterjet', 'swingseat0', 'swingseat1', 'seesawplank', 'roundtop', 'pooltoys', 'hearth', 'bounce_moonbase', 'bounce_skyscraper', 'bounce_city', 'bounce_suburb', 'bounce_desert', 'bounce_volcano', 'bounce_moon', 'bounce_alien', 'parcel', 'remote', 'piton', 'iceboulder', 'crystalshard', 'float', 'seedshot', 'flamepuff', 'comet', ...ENDSHAPES]) { beastShape(n); await pause(); } for (const n of [...Object.keys(NAMES), 'bag', 'portal', 'oldportal', 'remote', 'parcel', 'fist']) { this.icon(n); await pause(); }
-    const b = { name: 'wasp', bad: true, kind: {} }, o = new THREE.Group(); this.come(b); for (const m of [this.lit, this.glow, this.back, this.front, this.hoops, ...Object.values(this.halo), ...Object.values(this.end.mats), ...this.beams.mats, this.hot, ...Object.values(this.gates)]) o.add(new THREE.Mesh(this.bar, m)); o.add(new THREE.InstancedMesh(this.bar, this.beams.kinds.storm[0], 1), new THREE.Line(this.bar, this.string.material)); this.v.scene.add(o); this.v.r.compile(this.v.scene, this.v.cam); this.v.scene.remove(o); this.away(b);
+    for (const n of [...Object.keys(MONSTER), ...Object.keys(CREATURE), 'chestbox', 'chestlid', 'camp', 'glint', 'newgate', 'backgate', 'star', 'arrow', 'bounce', 'jumpring', 'snowball', 'sandball', 'lavaball', 'plasmaball', 'waterball', 'dustball', 'coffeeball', 'bolt', 'waterjet', 'swingseat0', 'swingseat1', 'seesawplank', 'roundtop', 'pooltoys', 'hearth', 'bounce_moonbase', 'bounce_skyscraper', 'bounce_city', 'bounce_suburb', 'bounce_desert', 'bounce_volcano', 'bounce_moon', 'bounce_alien', 'parcel', 'remote', 'piton', 'iceboulder', 'crystalshard', 'float', 'seedshot', 'flamepuff', 'comet', 'hollyshot', 'thornarrow', 'rubyball', 'emberbomb', 'moonbubble', 'voidorb', ...ENDSHAPES]) { beastShape(n); await pause(); } for (const n of [...Object.keys(NAMES), 'bag', 'portal', 'oldportal', 'remote', 'parcel', 'fist']) { this.icon(n); await pause(); }
+    const b = { name: 'wasp', bad: true, kind: {} }, o = new THREE.Group(); this.come(b); for (const m of [this.lit, this.glow, this.back, this.front, this.hoops, ...Object.values(this.halo), ...Object.values(this.end.mats), ...this.beams.mats, ...this.pools.mats, this.hot, ...Object.values(this.gates)]) o.add(new THREE.Mesh(this.bar, m)); o.add(new THREE.InstancedMesh(this.bar, this.beams.kinds.storm[0], 1), new THREE.Line(this.bar, this.string.material)); this.v.scene.add(o); this.v.r.compile(this.v.scene, this.v.cam); this.v.scene.remove(o); this.away(b);
     await home.build(pause); this.v.r.compile(home.scene, this.v.cam);
   }
   // a small picture of a thing, for the pack
