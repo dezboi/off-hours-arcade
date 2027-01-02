@@ -1,5 +1,5 @@
-// The warning: two low notes of our own (a falling pair, B flat then E), bowed on real strings. They play only while the creature is
-// on the move, and come quicker and louder as it gets closer. When it stops, or is seen, they stop.
+// The warning: one low note, over and over at an even beat, bowed on real strings. It plays only while the creature is
+// on the move, and comes quicker and louder as it gets closer. When it stops, or is seen, it stops.
 import { STRINGS, SQUEAK, CHAIN, STING } from './strings.js';
 import { MARKET } from './market.js';
 import { PLAY } from './play.js';
@@ -15,7 +15,7 @@ function room(ctx, out) { const into = ctx.createGain(), wet = ctx.createGain(),
 export async function tune(ctx) { const out = {}; await Promise.all(Object.entries({ ...STRINGS, squeak: SQUEAK, chain: CHAIN, sting: STING, market: MARKET, play: PLAY, school: YARD, bell: BELL, paper: PAPER, flat: FLAT, stroke: PUMP, slip: SLIP, work: WORK, ready: READY }).map(async ([k, v]) => { const d = Uint8Array.from(atob(v), (c) => c.charCodeAt(0)).buffer; out[k] = await new Promise((ok, no) => { ctx.decodeAudioData(d, ok, no); }); })); return out; }
 // One bowed note, n counting from the start of the approach. Slow notes are long bows; quick ones are short, and take turns so no two in a row are the same.
 export function bow(ctx, into, notes, n, when, long, loud) {
-  const s = ctx.createBufferSource(), v = ctx.createGain(), soft = ctx.createBiquadFilter(), k = n % 2 ? 'E' : 'B'; s.buffer = notes[k + (long > 0.55 ? 'long' : 1 + (n >> 1) % 2)]; s.playbackRate.value = 1 + (Math.random() - 0.5) * 0.008;
+  const s = ctx.createBufferSource(), v = ctx.createGain(), soft = ctx.createBiquadFilter(); s.buffer = notes['E' + (long > 0.55 ? 'long' : 1 + n % 2)]; s.playbackRate.value = 1 + (Math.random() - 0.5) * 0.008;
   soft.type = 'lowpass'; soft.frequency.value = 900 + 5000 * loud; v.gain.setValueAtTime(loud * (0.94 + Math.random() * 0.12), when); v.gain.setValueAtTime(loud, when + long); v.gain.setTargetAtTime(0, when + long, 0.07); s.connect(soft).connect(v).connect(into); s.start(when); s.stop(when + long + 0.5);
 }
 
@@ -53,5 +53,6 @@ export class Warning {
   squeak(rolled, pedaling) { const turn = Math.floor(rolled / 76); if (turn === this.turn) return; this.turn = turn; if (!turn || !pedaling || !this.notes || !this.on) return; const s = this.ctx.createBufferSource(), v = this.ctx.createGain(); s.buffer = this.notes.squeak; v.gain.value = 0.045; s.connect(v).connect(this.into); s.start(); }
   step(dt, it, far) { // called every frame
     this.idle = it.moves !== this.last && it.phase === 'stalking' ? 0 : this.idle + dt; this.last = it.moves; if (this.idle > 0.25 || far > HEAR) { this.n = 0; return; } if (!this.notes || !this.on) return;
-    const t = this.ctx.currentTime; if (t < this.next) return; const { gap, loud } = pace(far); bow(this.ctx, this.into, this.notes, this.n, t + 0.01, gap * (this.n % 2 ? 1.15 : 0.9), loud); this.next = t + gap * (this.n % 2 ? 1.25 : 0.75); this.n++; }
+    // Each note is set a moment ahead, so the beat stays even on a slow screen.
+    const t = this.ctx.currentTime; if (t < this.next - 0.06) return; const { gap, loud } = pace(far), when = Math.max(t + 0.01, this.next); bow(this.ctx, this.into, this.notes, this.n, when, gap * 0.95, loud); this.next = when + gap; this.n++; }
 }
