@@ -21,20 +21,17 @@ h1, h2, .go, #big, #where, #word, #final, #count, .pop, #score, #lives, #control
 #bossbar { position: fixed; left: 50%; transform: translateX(-50%); top: calc(env(safe-area-inset-top) + 58px); width: min(60vw, 320px); text-align: center; font-size: 13px; } #bossbar div { height: 11px; border-radius: 6px; background: rgba(8,4,20,.8); border: 2px solid #fff; overflow: hidden; } #bossfill { display: block; height: 100%; background: linear-gradient(#ffb05a, #e02848); transition: width .2s; }
 .super #bossbar { top: calc(env(safe-area-inset-top) + 102px); }
 
-/* one controller: a single body holding the stick and the bubble button */
-#shell { position: fixed; z-index: 1; pointer-events: none; left: 8px; right: 8px; bottom: calc(6px + env(safe-area-inset-bottom)); height: 156px; border-radius: 74px 74px 82px 82px; background: linear-gradient(#35597c, #1a3048 70%, #14253a); border: 3px solid #ff9a3a; box-shadow: inset 0 3px 0 rgba(255,255,255,.28), inset 0 -8px 14px rgba(0,0,0,.4), 0 6px 18px rgba(0,0,0,.5); }
-#shell::after { content: ""; position: absolute; left: 50%; bottom: 20px; width: 46px; height: 24px; margin-left: -23px; background: repeating-linear-gradient(90deg, rgba(0,0,0,.4) 0 5px, transparent 5px 10px); border-radius: 4px; }
-#pad { --a: 46px; position: fixed; z-index: 4; left: 20px; bottom: calc(10px + env(safe-area-inset-bottom)); width: 148px; height: 148px; touch-action: none; }
-#pad { border-radius: 50%; background: radial-gradient(circle, #050a12 0 24%, #101a28 25% 100%); box-shadow: inset 0 3px 8px rgba(0,0,0,.7), 0 0 0 3px rgba(255,255,255,.16); }
-#pad b { position: absolute; display: grid; place-items: center; width: 26px; height: 26px; font-size: 13px; color: rgba(255,255,255,.7); pointer-events: none; } #pad .l { left: 3px; top: calc(50% - 13px); } #pad .r { right: 3px; top: calc(50% - 13px); } #pad .u { left: calc(50% - 13px); top: 3px; } #pad .d { left: calc(50% - 13px); bottom: 3px; }
-#pad b.on { color: #ffb040; text-shadow: 0 0 8px #ff8a20; }
-#pad i { position: absolute; left: 27%; top: 27%; width: 46%; height: 46%; border-radius: 50%; pointer-events: none; background: radial-gradient(circle at 36% 28%, #ffd9a8 0 8%, #ff9a3a 34%, #d8601a 100%); box-shadow: 0 5px 8px rgba(0,0,0,.55), inset 0 -4px 6px rgba(90,20,0,.4); }
+/* the stick appears wherever the thumb lands, as in the other arcade games */
+#zone { position: fixed; inset: 0; z-index: 2; touch-action: none; }
+#stick { position: fixed; z-index: 4; width: 110px; height: 110px; margin: -55px 0 0 -55px; border-radius: 50%; border: 3px solid rgba(255,255,255,.6); background: rgba(10,14,30,.25); pointer-events: none; display: none; } #stick.on { display: block; }
+#stick i { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%; background: rgba(255,255,255,.8); }
 #blow { position: fixed; z-index: 5; right: 30px; bottom: calc(29px + env(safe-area-inset-bottom)); width: 110px; height: 110px; border-radius: 50%; border: 3px solid rgba(220,246,255,.9); background: radial-gradient(circle at 34% 28%, rgba(255,255,255,.85) 0 7%, rgba(150,225,255,.3) 24%, rgba(80,170,255,.45) 62%, rgba(255,150,230,.6) 100%); font-size: 18px; text-shadow: 0 2px 0 rgba(0,30,70,.7); box-shadow: 0 4px 0 rgba(0,0,0,.4); } #blow.on { transform: scale(.93); filter: brightness(1.35); }
-/* sideways the same body wraps round the picture, like a handheld */
-.land #shell { left: calc(150px + env(safe-area-inset-left)); right: calc(130px + env(safe-area-inset-right)); top: calc(56px + env(safe-area-inset-top)); bottom: 3px; height: auto; border-radius: 16px; background: none; border-width: 2px; box-shadow: 0 0 0 1500px #1f3a56, inset 0 0 14px rgba(0,0,0,.6); } .land #shell::after { display: none; }
-.land #pad { left: calc(4px + env(safe-area-inset-left)); width: 142px; height: 142px; } .land #blow { right: calc(12px + env(safe-area-inset-right)); }
+/* sideways, a frame round the picture */
+#shell { display: none; }
+.land #shell { display: block; position: fixed; z-index: 1; pointer-events: none; border: 2px solid #ff9a3a; left: calc(150px + env(safe-area-inset-left)); right: calc(130px + env(safe-area-inset-right)); top: calc(56px + env(safe-area-inset-top)); bottom: 3px; height: auto; border-radius: 16px; background: none; box-shadow: 0 0 0 1500px #1f3a56, inset 0 0 14px rgba(0,0,0,.6); }
+.land #blow { right: calc(12px + env(safe-area-inset-right)); }
 .land.short #shell { left: calc(140px + env(safe-area-inset-left)); right: calc(118px + env(safe-area-inset-right)); top: 2px; }
-.land.short #pad { --a: 42px; width: 134px; height: 134px; left: calc(3px + env(safe-area-inset-left)); bottom: 8px; } .land.short #blow { right: calc(12px + env(safe-area-inset-right)); bottom: 26px; width: 92px; height: 92px; font-size: 15px; }
+.land.short #blow { right: calc(12px + env(safe-area-inset-right)); bottom: 26px; width: 92px; height: 92px; font-size: 15px; }
 /* two specks in the corners, for those who know */
 .egg { position: fixed; z-index: 12; top: env(safe-area-inset-top); width: 30px; height: 42px; padding: 0; } #egg1 { left: env(safe-area-inset-left); } #egg2 { right: env(safe-area-inset-right); }
 .egg i { position: absolute; top: 7px; width: 7px; height: 7px; background: #fff; opacity: .2; } .short .egg { width: 26px; } .short #egg1 { width: 21px; } #egg1 { width: 25px; } #egg1 i { left: 7px; border-radius: 2px; } #egg2 i { right: 7px; border-radius: 50%; } #egg1.on i { background: #ff9a30; opacity: .95; box-shadow: 0 0 7px #ff8a20; } #egg2.on i { background: #a0f0ff; opacity: .95; box-shadow: 0 0 7px #ff90f0; }

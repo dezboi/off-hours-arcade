@@ -29,7 +29,7 @@ const keys = new Set(), HOLD = 130; // a push just before landing still jumps
 let jumpBy = 0, dropBy = 0, thumb = null; const pad = { x: 0, up: false, down: false, fire: false }, tap = { fire: false, jump: false, super: false, wave: false };
 const any = (...k) => k.some((c) => keys.has(c));
 function inputs() {
-  if (thumb) push(thumb.wait(performance.now())); const drop = performance.now() < dropBy; if (drop && game.state === 'play' && game.p.on > 0) dropBy = 0;
+  const drop = performance.now() < dropBy; if (drop && game.state === 'play' && game.p.on > 0) dropBy = 0;
   if (performance.now() < jumpBy) { tap.jump = true; if (game.state === 'play' && (game.p.on >= 0 || game.p.ride)) jumpBy = 0; }
   const i = { x: any('ArrowRight', 'KeyD') - any('ArrowLeft', 'KeyA') || pad.x, jump: any('ArrowUp', 'KeyW') || tap.jump, drop, fire: any('Space') || pad.fire || tap.fire, super: tap.super, wave: tap.wave };
   tap.fire = tap.jump = tap.super = tap.wave = false; return i;
@@ -49,17 +49,15 @@ addEventListener('keydown', (e) => {
   else { keys.add(e.code); if (e.code === 'Space') tap.fire = true; if (e.code === 'ArrowUp' || e.code === 'KeyW') tap.jump = true; if (e.code === 'ArrowDown' || e.code === 'KeyS') dropBy = performance.now() + HOLD; if (e.code === 'KeyQ') tap.super = true; if (e.code === 'KeyE') tap.wave = true; }
 });
 addEventListener('keyup', (e) => { keys.delete(e.code); if (e.code === 'Space' && document.activeElement?.tagName === 'BUTTON') e.preventDefault(); });
-const letGo = () => { keys.clear(); Object.assign(pad, { x: 0, up: false, down: false, fire: false }); pid = null; thumb = null; jumpBy = dropBy = 0; centre(); lit(); };
+const letGo = () => { keys.clear(); Object.assign(pad, { x: 0, up: false, down: false, fire: false }); lift(); jumpBy = dropBy = 0; };
 addEventListener('blur', letGo);
-// the stick: one push up is one jump, one push down is one drop (thumb.js decides what counts as a push)
-const P = $('pad'), lit = () => { P.querySelector('.l').classList.toggle('on', pad.x < 0); P.querySelector('.r').classList.toggle('on', pad.x > 0); P.querySelector('.u').classList.toggle('on', pad.up); P.querySelector('.d').classList.toggle('on', pad.down); };
-const knob = P.querySelector('i'), centre = () => { knob.style.transform = ''; };
-const push = (way) => { if (!way) return; if (way > 0) { jumpBy = performance.now() + HOLD; dropBy = 0; } else { dropBy = performance.now() + HOLD; jumpBy = 0; } pad.up = thumb.up; pad.down = thumb.down; lit(); };
-let pid = null;
-const feel = (e, how) => { const r = P.getBoundingClientRect(), x = e.clientX - r.left - r.width / 2, y = r.top + r.height / 2 - e.clientY; if (how === 'press') thumb = new Thumb(r.width, parseFloat(getComputedStyle(P).getPropertyValue('--a')) || 46); push(thumb[how](x, y, performance.now())); pad.x = thumb.x; pad.up = thumb.up; pad.down = thumb.down; lit(); const far = Math.hypot(x, y), k = Math.min(1, (r.width * 0.3) / (far || 1)); knob.style.transform = `translate(${x * k}px,${-y * k}px)`; };
-P.addEventListener('pointerdown', (e) => { if (pid !== null) return; pid = e.pointerId; try { P.setPointerCapture(pid); } catch { /* fine */ } feel(e, 'press'); e.preventDefault(); });
-P.addEventListener('pointermove', (e) => { if (e.pointerId === pid && thumb) feel(e, 'move'); });
-for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) P.addEventListener(t, (e) => { if (e.pointerId === pid) { pid = null; thumb = null; pad.x = 0; pad.up = pad.down = false; centre(); lit(); } });
+// touch anywhere but a button: the stick appears under the thumb. One push up is one jump, one push down is one drop (thumb.js)
+const zone = $('zone'), stick = $('stick'), knob = stick.firstElementChild; let pid = null;
+const draw = () => { pad.x = thumb.x; pad.up = thumb.up; pad.down = thumb.down; stick.style.left = thumb.ox + 'px'; stick.style.top = -thumb.oy + 'px'; knob.style.transform = `translate(${thumb.kx}px,${-thumb.ky}px)`; };
+const lift = () => { pid = null; thumb = null; pad.x = 0; pad.up = pad.down = false; stick.classList.remove('on'); };
+zone.addEventListener('pointerdown', (e) => { if (pid !== null) return; pid = e.pointerId; try { zone.setPointerCapture(pid); } catch { /* fine */ } thumb = new Thumb(e.clientX, -e.clientY, performance.now()); draw(); stick.classList.add('on'); e.preventDefault(); });
+zone.addEventListener('pointermove', (e) => { if (e.pointerId !== pid || !thumb) return; const way = thumb.move(e.clientX, -e.clientY, performance.now()); if (way) { jumpBy = dropBy = 0; if (way > 0) jumpBy = performance.now() + HOLD; else dropBy = performance.now() + HOLD; } draw(); });
+for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) zone.addEventListener(t, (e) => { if (e.pointerId === pid) lift(); });
 const bl = $('blow');
 bl.addEventListener('pointerdown', (e) => { try { bl.setPointerCapture(e.pointerId); } catch { /* fine */ } pad.fire = tap.fire = true; bl.classList.add('on'); e.preventDefault(); });
 for (const t of ['pointerup', 'pointercancel']) bl.addEventListener(t, () => { pad.fire = false; bl.classList.remove('on'); });

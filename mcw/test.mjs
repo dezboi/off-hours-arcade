@@ -101,28 +101,19 @@ const has = (ev, t) => ev.some((e) => e.type === t);
 { // turning the phone mid-room
   const g = new Game({ land: true, level: 33, seed: 5 }), bot = new Bot(g); for (let i = 0; i < 40; i++) { for (let t = 0; t < 1; t += DT) g.update(DT, bot.think(DT)); g.turn(!g.land); if (g.state === 'continue') g.insertCoin(); assert(Math.abs(g.p.x) < g.w.map.half); }
 }
-for (const [size, arm] of [[148, 46], [142, 46], [134, 42]]) { // the thumb: pushes jump, drift and wobble don't
-  const go = (from, path) => { const th = new Thumb(size, arm); let n = 0, d = 0, t = 0; const hit = (way) => { if (way > 0) n++; if (way < 0) d++; }; hit(th.press(...from, 0)); for (const [x, y, ms] of path) { const x0 = th.px ?? from[0], y0 = th.py ?? from[1], k = Math.max(1, Math.round(ms / 12)); for (let i = 1; i <= k; i++) { t += ms / k; hit(th.move(x0 + ((x - x0) * i) / k, y0 + ((y - y0) * i) / k, t)); hit(th.wait(t)); } th.px = x; th.py = y; } go.drops = d; return [n, th.x, th.up]; };
-  const drops = (...a) => [go(...a)[0], go.drops];
-  assert.equal(go([0, 50], [])[0], 1, 'the up arrow is instant');
-  assert.deepEqual(go([50, 0], [[56, 30, 700], [50, 60, 900]]), [0, 1, false], 'creeping up while running');
-  assert.deepEqual(go([50, 26], [[52, 30, 100]]), [0, 1, false], 'landing in the corner above an arrow');
-  assert.equal(go([-50, 0], [[50, 18, 160], [-50, 4, 160], [50, 20, 160]])[0], 0, 'swinging from side to side');
-  assert.equal(go([50, 0], [[52, 14, 60], [50, 0, 60], [48, 15, 60], [50, 0, 60]])[0], 0, 'wobbling');
-  assert.deepEqual(go([50, 0], [[52, 52, 120]]), [1, 1, true], 'a push while running is a running jump');
-  assert.equal(go([50, 0], [[52, 52, 120], [52, 54, 1500]])[0], 1, 'staying up there is still one jump');
-  assert.equal(go([50, 0], [[52, 52, 120], [50, 0, 120], [52, 52, 120]])[0], 2, 'back down and up again is two');
-  assert.equal(go([50, 0], [[50, 34, 900], [50, 34, 400], [52, 86, 120]])[0], 1, 'a push still works after drifting');
-  assert.equal(go([0, 0], [[0, 50, 600], [0, 50, 150]])[0], 1, 'sliding slowly on to the up arrow');
-  assert.deepEqual(drops([0, -50], []), [0, 1], 'the bottom of the stick drops at once');
-  assert.deepEqual(drops([0, 0], [[0, -52, 120], [0, -54, 1500]]), [0, 1], 'holding down is one drop');
-  assert.deepEqual(drops([0, 0], [[0, -52, 120], [0, 12, 80], [0, 0, 60]]), [0, 1], 'coming back from a drop is not a jump');
-  assert.deepEqual(drops([0, 0], [[0, -52, 120], [0, 0, 900]]), [0, 1], 'coming back slowly from a drop is still one');
-  assert.deepEqual(drops([0, 0], [[0, 52, 120], [0, 0, 900]]), [1, 0], 'and from a jump');
-  assert.deepEqual(drops([0, 0], [[0, 52, 120], [0, -12, 80], [0, 0, 60]]), [1, 0], 'coming back from a jump is not a drop');
-  assert.deepEqual(drops([0, 0], [[0, -52, 120], [0, 0, 120], [0, -52, 120]]), [0, 2], 'down twice is two');
-  assert.deepEqual(drops([50, 0], [[52, -52, 120]]), [0, 1], 'a push down while running');
-  assert.deepEqual(drops([50, 0], [[56, -30, 700], [50, -60, 900]]), [0, 0], 'creeping down while running');
-  assert.deepEqual(drops([0, 0], [[64, -42, 100]]), [0, 0], 'more sideways than down is just running');
+{ // the thumb, starting anywhere: pushes jump and drop, drift and wobble don't
+  const go = (from, ...path) => { const X = 200, Y = -500, th = new Thumb(X + from[0], Y + from[1], 0); let [px, py] = from, n = 0, d = 0, t = 0; for (const [x, y, ms] of path) { const k = Math.max(1, Math.round(ms / 12)); for (let i = 1; i <= k; i++) { t += ms / k; const way = th.move(X + px + ((x - px) * i) / k, Y + py + ((y - py) * i) / k, t); if (way > 0) n++; if (way < 0) d++; } px = x; py = y; } return [n, d, th.x]; };
+  const O = [0, 0], R = [50, 0, 120];
+  assert.deepEqual(go(O, [0, 50, 120]), [1, 0, 0], 'up'); assert.deepEqual(go(O, [0, -50, 120]), [0, 1, 0], 'down'); assert.deepEqual(go(O, [0, 0, 500]), [0, 0, 0], 'resting');
+  for (const s of [1, -1]) {
+    const one = s > 0 ? [1, 0] : [0, 1], two = one.map((v) => v * 2), is = (path, want, why) => assert.deepEqual(go(O, ...path.map(([x, y, ms]) => [x, y * s, ms])).slice(0, 2), want, `${why} (${s > 0 ? 'up' : 'down'})`);
+    is([[0, 50, 120], [0, 54, 1500]], one, 'holding is one'); is([[0, 50, 120], [0, 0, 900]], one, 'coming back slowly'); is([[0, 50, 120], [0, -6, 80], [0, 0, 60]], one, 'coming back a little too far');
+    is([[0, 50, 120], [0, 5, 120], [0, 50, 120]], two, 'twice'); is([[0, 50, 120], [0, 22, 80], [0, 54, 80]], two, 'a second flick from part way');
+    is([R, [52, 50, 120]], one, 'a push while running'); is([R, [56, 60, 900]], [0, 0], 'creeping while running'); is([R, [50, 34, 900], [50, 34, 600], [52, 84, 120]], one, 'a push after creeping');
+    is([R, [-50, 18, 160], [50, -4, 160], [-50, 20, 160]], [0, 0], 'swinging from side to side'); is([R, [52, 14, 60], [50, 0, 60], [48, 15, 60], [50, 0, 60]], [0, 0], 'wobbling');
+    is([R, [52, 52, 120], [50, 20, 100], [50, 20, 500], [50, 0, 400]], one, 'relaxing after a running push');
+  }
+  assert.deepEqual(go(O, [64, -42, 100]), [0, 0, 1], 'more sideways than down is just running');
+  assert.equal(go(O, [300, 0, 400], [235, 0, 100])[2], -1, 'the stick follows, so turning back is quick');
 }
 console.log('rules hold');

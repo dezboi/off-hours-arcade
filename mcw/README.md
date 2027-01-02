@@ -7,17 +7,17 @@ Plain JavaScript and [three.js](https://threejs.org) (r171, MIT licence, in `lib
 ## Controls
 | Touch | Keyboard | Action |
 |---|---|---|
-| Stick left or right | Arrows or A D | Move |
-| Push the stick up | Up or W | Jump, up through ledges too |
-| Push the stick down | Down or S | Drop through the ledge to the one below |
+| Touch anywhere and slide left or right | Arrows or A D | Move |
+| Slide up | Up or W | Jump, up through ledges too |
+| Slide down | Down or S | Drop through the ledge to the one below |
 | BUBBLE | Space | Blow a bubble (hold to keep blowing) |
 | SUPER FIRE, one tap | Q | Super Fire (Super Mode) |
 | SUPER FIRE, two quick taps | E | Super Fire Wave, once a level (Super Mode) |
 | Buttons by the pause button | P, M, N | Pause, music on/off, game sounds on/off |
 
-The stick stays put, like one on an arcade cabinet. A jump or a drop takes a deliberate push up or down, so a drifting thumb does neither, and each push is one jump or one drop. The ground is solid, apart from its holes (`js/thumb.js`; `PUSH` sets how far).
+As in the other arcade games, a stick appears wherever the thumb lands, anywhere but on a button, and goes when it lifts. A jump or a drop takes a deliberate push up or down, so a drifting thumb does neither, and each push is one jump or one drop. The ground is solid, apart from its holes (`js/thumb.js`; `PUSH` sets how far).
 
-On a phone the stick and the bubble button sit on one controller: across the bottom when upright, wrapped round the picture like a handheld when sideways.
+On a phone the BUBBLE button is at the bottom right; sideways, a frame goes round the picture.
 
 Two specks are hidden in the top corners of the title screen and the game. The left one switches Super Mode on or off. The right one turns every pop into a shower of glowing sparks that falls to the ground. Both are remembered.
 

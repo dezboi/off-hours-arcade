@@ -7,9 +7,9 @@ Plain JavaScript and [three.js](https://threejs.org) (r171, MIT licence, in `lib
 ## Controls
 | Touch | One player | Two players | Action |
 |---|---|---|---|
-| Stick left or right | Arrows or A D | A D / arrows | Move |
-| Push the stick up | Up or W | W / Up | Jump, up through platforms too |
-| Push the stick down | Down or S | S / Down | Drop through the platform to the one below |
+| Touch anywhere and slide left or right | Arrows or A D | A D / arrows | Move |
+| Slide up | Up or W | W / Up | Jump, up through platforms too |
+| Slide down | Down or S | S / Down | Drop through the platform to the one below |
 | Hold VACUUM | Hold Space | Hold Space / Enter | Suck up monsters |
 | Let go | Let go | Let go | Throw everything in the tank |
 | Corner buttons | P, M, N | P, M, N | Pause, music on/off, game sounds on/off |
