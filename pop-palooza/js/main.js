@@ -33,7 +33,6 @@ const keys = new Set(), pad = { x: 0, up: false, down: false, beam: false };
 let thumb = null;
 const any = (...k) => k.some((c) => keys.has(c));
 function inputs() {
-  if (thumb?.wait(performance.now())) read();
   if (players === 2) return [
     { x: any('KeyD') - any('KeyA'), jump: any('KeyW'), down: any('KeyS'), beam: any('Space', 'KeyF') },
     { x: any('ArrowRight') - any('ArrowLeft'), jump: any('ArrowUp'), down: any('ArrowDown'), beam: any('Enter', 'NumpadEnter', 'ShiftRight', 'Slash') }];
@@ -57,29 +56,23 @@ addEventListener('keydown', (e) => {
 addEventListener('keyup', (e) => keys.delete(e.code));
 addEventListener('blur', () => { keys.clear(); letGo(); });
 
-// left thumb: a stick that stays put, left and right to move, up to jump, down to drop (thumb.js decides what counts as
-// a push). A thumb that lands well off the stick brings the stick to it. right thumb: the vacuum.
-const stick = $('stick'), nub = stick.querySelector('i');
-let sid = null, sx = 0, sy = 0;
-const lit = () => { for (const [k, on] of [['l', pad.x < 0], ['r', pad.x > 0], ['u', pad.up], ['d', pad.down]]) stick.querySelector('.' + k).classList.toggle('on', on); };
-const read = () => { pad.x = thumb?.x || 0; pad.up = !!thumb?.up; pad.down = !!thumb?.down; lit(); };
-function feel(e, how) {
-  const x = e.clientX - sx, y = sy - e.clientY, R = stick.offsetWidth;
-  if (how === 'press') thumb = new Thumb(R, 46);
-  thumb[how](x, y, performance.now()); read();
-  const k = Math.min(1, (R * 0.3) / (Math.hypot(x, y) || 1)); nub.style.transform = `translate(${x * k}px,${-y * k}px)`;
+// touch anywhere but a button: the stick appears under the thumb. Left and right move, up jumps, down drops (thumb.js
+// decides what counts as a push). The other thumb holds the vacuum.
+const zone = $('zone'), stick = $('stick'), nub = stick.firstElementChild;
+let sid = null;
+function draw() {
+  pad.x = thumb.x; pad.up = thumb.up; pad.down = thumb.down;
+  stick.style.left = thumb.ox + 'px'; stick.style.top = -thumb.oy + 'px'; nub.style.transform = `translate(${thumb.kx}px,${-thumb.ky}px)`;
 }
-function letGo() { sid = null; thumb = null; pad.beam = false; $('vac').classList.remove('on'); rest(); }
-function rest() { read(); nub.style.transform = ''; stick.classList.remove('on'); stick.style.left = stick.style.top = ''; }
-$('zone').addEventListener('pointerdown', (e) => {
+function lift() { sid = null; thumb = null; pad.x = 0; pad.up = pad.down = false; stick.classList.remove('on'); }
+function letGo() { lift(); pad.beam = false; $('vac').classList.remove('on'); }
+zone.addEventListener('pointerdown', (e) => {
   if (sid !== null) return;
-  sid = e.pointerId; try { $('zone').setPointerCapture(sid); } catch { /* fine */ }
-  const r = stick.getBoundingClientRect(); sx = r.left + r.width / 2; sy = r.top + r.height / 2;
-  if (Math.hypot(e.clientX - sx, e.clientY - sy) > r.width / 2 + 14) { sx = e.clientX; sy = e.clientY; stick.style.left = sx + 'px'; stick.style.top = sy + 'px'; }
-  stick.classList.add('on'); feel(e, 'press'); e.preventDefault();
+  sid = e.pointerId; try { zone.setPointerCapture(sid); } catch { /* fine */ }
+  thumb = new Thumb(e.clientX, -e.clientY, performance.now()); draw(); stick.classList.add('on'); e.preventDefault();
 });
-$('zone').addEventListener('pointermove', (e) => { if (e.pointerId === sid && thumb) feel(e, 'move'); });
-for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) $('zone').addEventListener(t, (e) => { if (e.pointerId === sid) { sid = null; thumb = null; rest(); } });
+zone.addEventListener('pointermove', (e) => { if (e.pointerId === sid && thumb) { thumb.move(e.clientX, -e.clientY, performance.now()); draw(); } });
+for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) zone.addEventListener(t, (e) => { if (e.pointerId === sid) lift(); });
 {
   const b = $('vac');
   b.addEventListener('pointerdown', (e) => { try { b.setPointerCapture(e.pointerId); } catch { /* fine */ } pad.beam = true; b.classList.add('on'); e.preventDefault(); });
