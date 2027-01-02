@@ -1,0 +1,23 @@
+// The Chubby Bullet in 3D, turned from Mark's side elevation. Built around its own axis: nose to +x, up +y, about 1300 long.
+import { THREE, paint, build, weld, inkLine, LINE, GLOW } from './kit.js';
+export const KS = 2.234, AXIS = 304; // units per drawing point, and how high the axis stands above the ground
+const X = (px) => (372 - px) * KS; // drawing x (nose left) to model x (nose right)
+const HULL = [[598, 50], [596, 53], [585, 56], [570, 59], [540, 66], [500, 73.5], [447, 81], [400, 85], [350, 86.5], [300, 84], [254, 77.5], [220, 69], [186, 57.5], [164, 44], [147, 30], [143, 25], [130, 16.5], [126, 10], [124, 0]];
+const FIN = [[448, 170], [462, 161], [480, 149], [500, 130], [530, 113], [560, 107.5], [615, 107.5], [650, 113], [650, 117], [615, 123], [596, 134], [583, 150], [577, 166], [576, 196], [520, 186]];
+export const RED = '#b8483a', STEEL = '#cfd3cf', COPPER = '#c4814f';
+export function shipModel(tex, { gear = false, line = LINE } = {}) {
+  const o = new THREE.Group(), uv = (g, k = .95) => { const p = g.attributes.position, u = new Float32Array(p.count * 2); for (let i = 0; i < p.count; i++) { u[i * 2] = (p.getX(i) / KS + 372 - 74) * 3; u[i * 2] = (1746 - (372 - p.getX(i) / KS - 74) * 3) / 1746; u[i * 2 + 1] = 1 - (444 - p.getY(i) / KS * 3 * k) / 858; } g.setAttribute('uv', new THREE.BufferAttribute(u, 2)); return g; }, mat = paint({ map: tex }, .3);
+  const add = (g) => { const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; o.add(m, new THREE.Mesh(weld(g), line)); return m; };
+  const hull = new THREE.LatheGeometry(HULL.map(([x, r]) => new THREE.Vector2(r * KS, X(x))), 40); hull.rotateZ(-Math.PI / 2); add(uv(hull, .93));
+  const fin = () => { const g = new THREE.ExtrudeGeometry(new THREE.Shape(FIN.map(([x, y]) => new THREE.Vector2(X(x), (248 - y) * KS))), { depth: 11, bevelEnabled: true, bevelSize: 2, bevelThickness: 4, bevelSegments: 1 }); g.translate(0, 0, -5.5); uv(g, 1); g.setIndex([...Array(g.attributes.position.count).keys()]); return g; };
+  for (const a of [0, 1, 2, 3]) { const g = fin(); g.rotateX(a * Math.PI / 2); add(g); }
+  o.add(build((b) => {
+    b.at(X(598), 0, 0, () => { for (let i = 0; i < 7; i++) { const a = i * Math.PI / 3, r = i === 6 ? 0 : 27 * KS; b.spin(COPPER, [[5 * KS, 6], [8 * KS, -4], [9 * KS, -30], [11.5 * KS, -58], [10 * KS, -58], [6 * KS, -20]], 0, Math.sin(a) * r, Math.cos(a) * r, { rz: -Math.PI / 2 }, 18); } });
+    b.spin('#d2a95c', [[17.5 * KS, 0], [17.5 * KS, 12], [11 * KS, 30], [0, 32]], X(143), 0, 0, { rz: -Math.PI / 2 }); b.rod('#d2a95c', [X(130), 0, 0], [X(86), 0, 0], 4.5); b.ball('#d2a95c', X(83), 0, 0, 10); for (const [x, r] of [[118, 14], [110, 10], [103, 7.5]]) b.tube('#d2a95c', X(x), 0, 0, r * KS, 3, { rz: Math.PI / 2 }, r * KS, 20);
+    for (const z of [1, -1]) for (const x of [291, 351.5, 413]) { const r = 86 - Math.abs(x - 350) * .025, y = 29, zz = Math.sqrt(r * r - y * y); b.at(X(x), y * KS, z * zz * KS, () => { b.ring('#8d989c', 0, 0, z * 2, 17 * KS, 7); b.ball('#7fdbe4', 0, 0, 0, 14.5 * KS, { s: [1, 1, .22] }); }, z * -.33); }
+    b.ball('#8ad8d4', X(328), 84 * KS, 0, 1, { s: [44 * KS, 17 * KS, 26 * KS] }, 26); b.ring('#aab4b6', X(328), 82 * KS, 0, 1, .045, { rx: Math.PI / 2, s: [44 * KS, 27 * KS, 60] }); b.ring('#aab4b6', X(318), 82 * KS, 0, 26 * KS, 2.4, { ry: Math.PI / 2, s: [1, .64, 1] }, Math.PI);
+    if (gear) for (const x of [300, 510]) for (const z of [1, -1]) { const X0 = X(x), foot = [X0, -AXIS + 12, z * 150]; for (const s of [-1, 1]) { b.rod('#9fa9ad', [X0 + s * 46, -70 * KS, z * 78], foot, 10); b.rod('#cfd6d8', [X0 + s * 27, -96 * KS, z * 110], foot, 6.500); } b.pipe('#aeb8bb', [[X0 - 108, -AXIS + 24, z * 150], [X0 - 88, -AXIS + 7, z * 150], [X0, -AXIS + 5, z * 150], [X0 + 88, -AXIS + 7, z * 150], [X0 + 108, -AXIS + 24, z * 150]], 7); b.ball('#8d989c', ...foot, 15); }
+    if (gear) b.at(0, 0, 0, () => { const y = -47 * KS, z = Math.sqrt(86.5 ** 2 - 47 ** 2) * KS; b.at(0, y, z, () => { b.soft('#d49a58', 0, 0, 0, 76, 128, 16, 20); b.ring('#a56f3a', 0, 6, 10, 15, 3); b.box('#a56f3a', 0, 6, 10, 30, 4, 4); }, .5); for (const s of [-1, 1]) b.rod('#8d989c', [s * 25, -AXIS + 2, z - 4], [s * 25, y - 40, z - 24], 4); for (let i = 0; i < 9; i++) b.rod('#aab4b6', [-25, -AXIS + 16 + i * 17, z - 6 - i * 2], [25, -AXIS + 16 + i * 17, z - 6 - i * 2], 3); });
+  }, { line }));
+  const fire = build((b) => { for (let i = 0; i < 7; i++) { const a = i * Math.PI / 3, r = i === 6 ? 0 : 27 * KS; b.add(new THREE.ConeGeometry(20, 150, 12), i % 2 ? '#ffb347' : '#ffe08a', X(598) - 130, Math.sin(a) * r, Math.cos(a) * r, { rz: Math.PI / 2 }); } }, { line: null, shadow: false, material: GLOW }); o.add(fire); o.fire = fire; fire.visible = false; return o;
+}
