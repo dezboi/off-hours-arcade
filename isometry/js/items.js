@@ -59,7 +59,7 @@ export const WEAPON = {
   stormstaff: { name: 'Storm staff', hurt: 6, reach: 9.5, arc: 0.5, time: 0.62, shove: 5, shoots: 'storm', chain: 3 },
   // the two made from what is fished up (the user's design, 2026-12-31). seek: its shots curve toward monsters
   magmawhip: { name: 'Magma whip', hurt: 4, reach: 2.7, arc: 1.4, time: 0.4, shove: 5, burn: 4 }, starcaller: { name: 'Starcaller', hurt: 2, reach: 9, arc: 0.5, time: 0.6, shove: 3, shoots: 'starling', fast: 11, spray: 3, wide: 0.4, seek: 1 },
-  ...ARMS, // the seed scatterer, the flame sprayer and the comet cannon
+  ...ARMS, // the seed scatterer and all that came after it
   durendal: { name: 'Durendal the Super Sword', hurt: 100, reach: 1.7, arc: 1.6, time: 0.3, shove: 8 }, // only from the secret menu at home
 };
 // breaks: how many blows bring down a rock, as for the pickaxe below. Only the two best can do it, and the rest of the numbers are for that swing
@@ -68,7 +68,8 @@ export const DIGGER = { shovel: { name: 'Shovel-pick', digs: 3, luck: 0 }, coppe
 export const WORN = { rope: { name: 'Rope', does: 'Climb down any cliff, however deep', how: 'Just walk over the edge.' }, pcad: { name: 'P-CAD', does: 'The Pneumatic Climbing Assistance Device shoots a piton to the top of any cliff and pulls you up', how: 'Face a cliff and press Climb.' }, vest: { name: 'Shell vest', does: 'Hits hurt half as much' }, boots: { name: 'Springy boots', does: 'Walk faster' }, finder: { name: 'Treasure finder', does: 'Points to the nearest treasure' }, armour: { name: 'Iron armour', does: 'Hits hurt a third as much' }, cloak: { name: 'Gliding cloak', does: 'Float down from any height' },
   striders: { name: 'Sand striders', does: 'Walk much faster' }, ward: { name: 'Ember ward', does: 'Lava and fire can’t hurt you' }, moonboots: { name: 'Moon boots', does: 'Jump up onto ledges two steps high' }, belt: { name: 'Shield belt', does: 'Stops one hit every ten seconds' },
   skates: { name: 'Roller skates', does: 'The fastest way to get about' }, umbrella: { name: 'Sturdy umbrella', does: 'Thrown and squirted things bounce off' }, wellies: { name: 'Yellow wellies', does: 'Water never slows you down' }, gloves: { name: 'Garden gloves', does: 'Pick twice as much fruit and twice as many flowers' },
-  magnet: { name: 'Pocket magnet', does: 'Whatever you find flies to you from further away' }, medipack: { name: 'Medical backpack', does: 'Hearts slowly come back by themselves' }, goldbadge: { name: 'Executive badge', does: 'Every old coin you find counts as two' }, slippers: { name: 'Hotel slippers', does: 'Monsters don’t notice you until you are close' } };
+  magnet: { name: 'Pocket magnet', does: 'Whatever you find flies to you from further away' }, medipack: { name: 'Medical backpack', does: 'Hearts slowly come back by themselves' }, goldbadge: { name: 'Executive badge', does: 'Every old coin you find counts as two' }, slippers: { name: 'Hotel slippers', does: 'Monsters don’t notice you until you are close' },
+  bracer: { name: 'Marksman’s bracer', does: 'Weapons that shoot hit a quarter harder' }, pearlpendant: { name: 'Pearl pendant', does: 'Saves you from a fall with half your hearts', how: 'It works by itself, and then needs five minutes to glow again.' } };
 // tools that are used with the button beside a rock or a pond. breaks: how many blows bring down a rock
 export const TOOL = {
   pickaxe: { name: 'Pickaxe', does: 'Breaks up the rocks that stand about, for the minerals inside', how: 'Stand by a rock and press Break.', hurt: 1.5, reach: 1.25, arc: 1.5, time: 0.5, shove: 8, breaks: 4 },
@@ -83,6 +84,8 @@ export const POTION = {
   emberbrew: { name: 'Ember potion', does: 'Your weapon burns monsters for three minutes', gives: 'heated', time: 180, learned: 1, world: 'volcano' }, moonbrew: { name: 'Seeker potion', does: 'Points to treasure for two minutes', gives: 'scan', time: 120, learned: 1, world: 'moon' }, oddbrew: { name: 'Bouncy potion', does: 'Jump much higher for a minute', gives: 'bouncy', time: 60, learned: 1, world: 'alien' },
   // frost: how far around it freezes monsters, and `time` for how long
   dustbrew: { name: 'Hiding potion', does: 'Monsters don’t notice you for a minute, unless you hit them', gives: 'hidden', time: 60, learned: 1, world: 'moon' }, icebrew: { name: 'Freezing potion', does: 'Freezes the monsters around you for six seconds', frost: 6.5, time: 6, learned: 1, world: 'moon' },
+  // fill: every heart comes back at once
+  bloomelixir: { name: 'Blossom elixir', does: 'Fills all your hearts, and they keep coming back for three minutes', gives: 'mend', time: 180, fill: 1 },
 };
 export const OTHER = { ...POTION, ...FITTINGS,
   candle: { name: 'Strange candle', does: 'It will not light by itself. Look under Make' }, litcandle: { name: 'Lit candle', does: 'Takes you to the prison planet of Saturn. It never burns down' } };
@@ -152,7 +155,7 @@ export const MOVES = {
   stoneskin: { name: 'Stone skin', does: 'Hits hurt half as much', how: 'It works by itself.', lesson: 1 },
 };
 // plans for weapons, torn into scraps of paper: how many scraps make up each one. PLANNED: the plans that scraps found in a world belong to, one after another, until they are whole
-export const PLANS = { boltthrower: 3, watercannon: 4, raygun: 5, stormstaff: 5, ...Object.fromEntries(Object.entries(ARMPLANS).map(([k, o]) => [k, o.scraps])) }, PLANNED = { city: ['boltthrower'], suburb: ['watercannon', 'seedscatterer'], moonbase: ['raygun'], volcano: ['stormstaff', 'flamesprayer'], moon: ['stormstaff', 'cometcannon'] }, PAPER = { scrap: { name: 'Scrap of paper', does: 'Part of a plan for a weapon' }, page: { name: 'Potion scroll', does: 'Teaches you to mix a new potion' } };
+export const PLANS = { boltthrower: 3, watercannon: 4, raygun: 5, stormstaff: 5, ...Object.fromEntries(Object.entries(ARMPLANS).filter(([, o]) => o.scraps).map(([k, o]) => [k, o.scraps])) }, PLANNED = { mountain: ['hollysling'], desert: ['cactusbow'], city: ['boltthrower', 'pinball'], suburb: ['watercannon', 'seedscatterer'], moonbase: ['raygun'], volcano: ['stormstaff', 'flamesprayer'], moon: ['stormstaff', 'cometcannon'] }, PAPER = { scrap: { name: 'Scrap of paper', does: 'Part of a plan for a weapon' }, page: { name: 'Potion scroll', does: 'Teaches you to mix a new potion' } };
 // the order in which potion scrolls teach, but for those of a world that has not been seen yet
 export const LESSONS = ['swiftbrew', 'charm', 'luckbrew', 'guardbrew', 'sunbrew', 'emberbrew', 'moonbrew', 'oddbrew', 'dustbrew', 'icebrew', 'mightbrew'];
 // The city's stores and carts, used from the street, with their prices in old coins. n: how many come for that price. parts: a clothes store, and what it sells
@@ -236,8 +239,10 @@ export const RECIPES = [
   { make: 'scissors', world: 'skyscraper', need: { chrome: 8, staples: 3, topaz: 1 }, does: hearts(3.5) + ', and the quickest of all' }, { make: 'goldbadge', world: 'skyscraper', need: { paperclip: 4, inkpot: 3, crispfold: 2, topaz: 1 }, does: WORN.goldbadge.does }, { make: 'slippers', world: 'skyscraper', need: { caster: 2, coffeebeans: 1, chrome: 3, inkpot: 2 }, does: WORN.slippers.does },
   { make: 'magmawhip', world: 'volcano', need: { firepearl: 2, magmaeel: 2, obsidian: 6, magmagel: 3 }, does: hearts(4) + ', a wide swing from much further away, and sets monsters alight' }, { make: 'starcaller', world: 'alien', need: { starpearl: 2, starsquid: 2, alloy: 6, voidgem: 1 }, does: 'Three little stars at once, ' + hearts(2) + ' from each, that chase monsters' },
   { make: 'plasmasword', world: 'alien', need: { voidgem: 3, alloy: 8, lens: 1 }, does: hearts(5) + ', and quick' }, { make: 'stardrill', world: 'alien', need: { alloy: 6, circuit: 5, sap: 2 }, does: 'Digs, or breaks a rock, in one strike and finds more than any other' }, { make: 'belt', world: 'alien', need: { circuit: 4, goo: 4, voidgem: 1 }, does: WORN.belt.does },
-  // worlds: every one of them has to have been seen
-  ...Object.entries(ARMPLANS).map(([make, o]) => ({ make, world: o.world, need: o.need, does: (WEAPON[make].spray ? hearts(WEAPON[make].hurt) + ' from each seed. ' : WEAPON[make].burn ? hearts(WEAPON[make].hurt) + ', many times a second. ' : '') + o.does })),
+  // what the rarest finds also make (the user's request, 2027-01-02). worlds: every one of them has to have been seen
+  { make: 'bloomelixir', worlds: ['mountain', 'desert', 'volcano', 'moon', 'alien'], need: { hollyberries: 3, desertbloom: 3, emberbuds: 3, moonbloom: 3, oddbloom: 3 }, does: OTHER.bloomelixir.does },
+  { make: 'bracer', worlds: ['desert', 'skyscraper'], need: { turquoise: 2, scale: 2, sting: 2, topaz: 1 }, does: WORN.bracer.does }, { make: 'pearlpendant', worlds: ['volcano', 'alien', 'city', 'moon'], need: { firepearl: 1, starpearl: 1, ruby: 1, silk: 2 }, does: WORN.pearlpendant.does },
+  ...Object.entries(ARMPLANS).map(([make, o]) => ({ make, world: o.world, need: o.need, does: (WEAPON[make].spray ? hearts(WEAPON[make].hurt) + ' from each seed. ' : WEAPON[make].stream ? hearts(WEAPON[make].hurt) + ', many times a second. ' : '') + o.does })),
   ...Object.entries(FITTINGS).map(([make, o]) => ({ make, worlds: o.worlds, need: o.need, does: `${o.does}. For weapons that ${o.fits === 'shoots' ? 'shoot' : 'you swing'}` })),
 ];
 // the groups on the Make page, in order. short: the words on its button. A new recipe finds its own group by what it makes
